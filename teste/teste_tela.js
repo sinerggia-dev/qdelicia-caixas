@@ -32215,5 +32215,30 @@ console.log('\n# cadastro de usuário: e-mail opcional, perfil cobrado no campo,
     'a mensagem leva o endereço, o usuário e a senha provisória', t);
 })();
 
+console.log('\n# recuperar a senha pelo e-mail, e a senha sem maiúscula automática');
+(function(){
+  var idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  function cartao(h){ var i = h.indexOf('<div class="card" id="cardRecuperar"');
+    return i < 0 ? '' : h.slice(i, h.indexOf('<div class="card" id="cardPrimeiro"', i)); }
+  ok(cartao(idx).length > 500 && cartao(idx) === cartao(adm),
+    'o cartão de recuperar é o MESMO nas duas telas — a porta é uma só');
+  ok(/id="linkEsqueci"/.test(idx) && /id="linkEsqueci"/.test(adm),
+    'e as duas telas têm o "Esqueci a senha" na porta');
+  [idx, adm].forEach(function(h, i){
+    var campo = (h.match(/<input id="inSegredo"[^>]*>/) || [''])[0];
+    ok(/autocapitalize="none"/.test(campo) && /autocorrect="off"/.test(campo),
+      (i ? 'admin.html' : 'index.html') + ': o campo da senha não deixa o teclado pôr maiúscula — ' +
+      'com o olho aberto ele vira texto, e "nvs…" virava "Nvs…" (28/11/2026)');
+  });
+  var olho = fonteDaFuncao(app, 'olhoDeSenha');
+  ok(/autocapitalize', 'none'/.test(olho),
+    'e o olho tranca a maiúscula em TODO campo de senha, não só no da entrada');
+  ok(/acao: 'pedirCodigo'/.test(app) && /acao: 'redefinirComCodigo'/.test(app) &&
+     /if \(\$\('linkEsqueci'\) && \$\('cardRecuperar'\)\)/.test(app),
+    'o cartão fala com as duas rotas, e só se liga se existir — ouvinte em elemento ausente mataria o Entrar');
+})();
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
 process.exit(falhas ? 1 : 0);

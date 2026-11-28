@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=4061dfb7">
+<link rel="stylesheet" href="styles.css?v=0c5cf520">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -105,10 +105,12 @@
            mesma funcao, um do lado do outro, parecem defeito — e sao. O do app saiu;
            o do navegador fica, onde o navegador o oferecer. -->
       <input id="inSegredo" class="pin" type="password" autocomplete="current-password"
+             autocapitalize="none" autocorrect="off" spellcheck="false"
              aria-describedby="dicaSegredo" enterkeyhint="go">
     </div>
 
     <button type="button" class="btn-entrar" id="btnEntrar">Entrar</button>
+    <button type="button" class="link-esqueci" id="linkEsqueci">Esqueci a senha</button>
 
     <!-- A ASSINATURA DE QUEM FEZ, no PE' DO CARTAO.
          ELA MOROU NO CANTO DE CIMA, e o motivo era bom: a tela centraliza tudo
@@ -147,6 +149,42 @@
   <!-- Primeiro acesso / esqueci: abre NA PROPRIA TELA, e nao num modal. O modal so
        existia no painel, e no celular um bloco que desce e melhor do que uma janela
        por cima do teclado. -->
+  <!-- RECUPERAR A SENHA PELO E-MAIL (28/11/2026). O codigo vai para o e-mail do cadastro e
+       vale 30 minutos, uma vez so'. A senha ANTIGA continua valendo ate' a pessoa usar o
+       codigo: pedir codigo nao tranca ninguem — senao qualquer um que soubesse o usuario
+       de alguem o derrubaria so' clicando aqui. A resposta e' a mesma exista o usuario ou
+       nao, tenha e-mail ou nao. -->
+  <div class="card" id="cardRecuperar" hidden>
+    <h2 style="margin:0 0 4px;font-size:17px">Recuperar a senha</h2>
+    <p style="font-size:12.5px;color:var(--txt2);margin:0 0 10px">Mandamos um código para o
+      e-mail do seu cadastro. Sem e-mail cadastrado, o escritório é avisado e manda uma senha
+      nova pelo WhatsApp.</p>
+    <div class="campo">
+      <label class="rot" for="rcIdent">Usuário ou e-mail</label>
+      <input id="rcIdent" type="text" autocomplete="username" autocapitalize="none"
+             autocorrect="off" spellcheck="false">
+    </div>
+    <button type="button" class="btn-entrar" id="rcPedir">Enviar código</button>
+    <div id="rcEtapa2" hidden>
+      <hr style="border:0;border-top:1px solid var(--linha);margin:18px 0 12px">
+      <div class="campo">
+        <label class="rot" for="rcCodigo">Código do e-mail</label>
+        <span class="dica">6 números · vale 30 minutos</span>
+        <input id="rcCodigo" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+      </div>
+      <div class="campo">
+        <label class="rot" for="rcPin">Senha nova do app</label>
+        <span class="dica">6 números</span>
+        <input id="rcPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+      </div>
+      <div class="campo">
+        <label class="rot" for="rcSenha">Senha nova do painel</label>
+        <span class="dica">só se você entra no painel · pelo menos 6 caracteres · pode deixar em branco</span>
+        <input id="rcSenha" type="password" autocomplete="new-password">
+      </div>
+      <button type="button" class="btn-entrar" id="rcSalvar">Salvar senha nova</button>
+    </div>
+  </div>
   <div class="card" id="cardPrimeiro" hidden>
     <h2 style="margin:0 0 4px;font-size:17px">Definir senha</h2>
     <div class="campo">
@@ -1976,7 +2014,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=966a9d5f"></script>
+<script src="app.js?v=bf493902"></script>
 <script>
 (function(){
   'use strict';

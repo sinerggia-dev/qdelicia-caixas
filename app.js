@@ -2951,6 +2951,59 @@
       });
     });
 
+    /* ---- recuperar pelo e-mail --------------------------------------------- */
+    /* OS OUVINTES SO' SE LIGAM SE O CARTAO EXISTE: um `addEventListener` em elemento
+       ausente mata o resto deste bloco, e com ele o botao Entrar (ver acima). */
+    if ($('linkEsqueci') && $('cardRecuperar')) {
+      $('linkEsqueci').addEventListener('click', function () {
+        var c = $('cardRecuperar');
+        c.hidden = !c.hidden;
+        if (!c.hidden) {
+          $('rcIdent').value = $('inUsuario').value.trim();
+          try { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+          ($('rcIdent').value ? $('rcPedir') : $('rcIdent')).focus();
+        }
+      });
+      $('rcPedir').addEventListener('click', function () {
+        var b = this, ident = $('rcIdent').value.trim();
+        if (!ident) { $('rcIdent').focus(); return toast('Escreva seu usuário ou e-mail.', 'erro'); }
+        b.disabled = true; b.textContent = 'Enviando…';
+        post({ acao: 'pedirCodigo', identificador: ident }).then(function (r) {
+          b.disabled = false; b.textContent = 'Enviar outro código';
+          if (!r || r.ok === false) return toast((r && r.erro) || 'Não consegui enviar.', 'erro');
+          $('rcEtapa2').hidden = false;
+          $('rcCodigo').focus();
+          /* A MESMA FRASE para todo mundo: dizer "esse usuario nao tem e-mail" contaria a
+             quem estiver testando quem trabalha aqui. */
+          toast('Se houver e-mail no cadastro, o código chega em instantes — confira o spam. ' +
+                'Sem e-mail, o escritório foi avisado.', 'ok');
+        }).catch(function (e) {
+          b.disabled = false; b.textContent = 'Enviar código'; toast(e.message, 'erro');
+        });
+      });
+      $('rcSalvar').addEventListener('click', function () {
+        var b = this;
+        var pin = $('rcPin').value.trim(), nova = $('rcSenha').value;
+        if (!/^\d{6}$/.test($('rcCodigo').value.trim())) { $('rcCodigo').focus(); return toast('O código tem 6 números.', 'erro'); }
+        if (!pin && !nova) { $('rcPin').focus(); return toast('Escreva a senha nova.', 'erro'); }
+        if (pin && !/^\d{6}$/.test(pin)) { $('rcPin').focus(); return toast('A senha do app tem 6 números.', 'erro'); }
+        b.disabled = true; b.textContent = 'Salvando…';
+        post({ acao: 'redefinirComCodigo', identificador: $('rcIdent').value.trim(),
+               codigo: $('rcCodigo').value.trim(), novoPin: pin, novaSenha: nova }).then(function (r) {
+          b.disabled = false; b.textContent = 'Salvar senha nova';
+          if (!r || r.ok === false) return toast((r && r.erro) || 'Não consegui salvar.', 'erro');
+          $('cardRecuperar').hidden = true;
+          $('rcCodigo').value = $('rcPin').value = $('rcSenha').value = '';
+          $('inUsuario').value = $('rcIdent').value.trim();
+          $('inSegredo').value = '';
+          $('inSegredo').focus();
+          toast(r.aviso || 'Senha nova salva. Entre com ela agora.', 'ok');
+        }).catch(function (e) {
+          b.disabled = false; b.textContent = 'Salvar senha nova'; toast(e.message, 'erro');
+        });
+      });
+    }
+
     /* ---- abertura ---------------------------------------------------------- */
     if (semApi()) {
       mostrarErro('Configure o endereço da API em config.js antes de usar.');
@@ -3303,6 +3356,13 @@
   function olhoDeSenha(input) {
     if (!input || input.dataset.olho) return;
     input.dataset.olho = '1';
+    /* SEM MAIUSCULA AUTOMATICA, e por isto o olho e' o lugar certo: com a senha a vista o
+       campo vira `type=text`, e o teclado do Android poe a PRIMEIRA LETRA em maiuscula
+       sozinho. Senha que a pessoa digita certa e o teclado entrega errada e' recusada sem
+       pista nenhuma — "Nvs..." no lugar de "nvs..." (28/11/2026, o admin trancado fora). */
+    input.setAttribute('autocapitalize', 'none');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('spellcheck', 'false');
 
     var cx = document.createElement('span');
     cx.className = 'com-olho';

@@ -71,9 +71,11 @@ function resumoDoPedido(p) {
 var ultimoEnvio = 0, seguradas = 0;
 var INTERVALO_MS = 60 * 1000;
 
-async function enviarEmail(assunto, html) {
+/* `destino` e' opcional: sem ele vai para o administrador (`ALERTA_EMAIL`). Com ele,
+   vai para quem pediu — e' o codigo de recuperar a senha. */
+async function enviarEmail(assunto, html, destino) {
   var chave = process.env.RESEND_API_KEY || '';
-  var para = process.env.ALERTA_EMAIL || '';
+  var para = destino || process.env.ALERTA_EMAIL || '';
   if (!chave || !para) return { enviado: false, motivo: 'sem RESEND_API_KEY ou ALERTA_EMAIL' };
   var de = process.env.ALERTA_REMETENTE || 'Controle de Caixas <onboarding@resend.dev>';
   var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;

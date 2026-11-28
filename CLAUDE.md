@@ -299,6 +299,21 @@ formulário também ganhou "sortear" ao lado do campo da senha, e cobra Nome, Pe
 **na tela**, rolando até o campo (`faltou()`): só o servidor cobrava o perfil, o toast aparecia no pé
 de um formulário longo, e quem cadastrava achou que o e-mail era obrigatório.
 
+**E pelo e-mail, se houver (28/11/2026, a pedido).** O "Esqueci a senha" voltou à porta e abre o
+`#cardRecuperar` — idêntico nas duas telas, e o `teste_tela` compara. `pedirCodigo` manda um código de
+6 números para o **e-mail do cadastro** (30 min, uso único, 5 tentativas, 3 por hora, só o hash na
+tabela `codigos_senha`); `redefinirComCodigo` grava a senha do app e, para quem entra no painel, a do
+painel — as duas como **próprias**, e com `credencial_em` novo, que derruba sessão aberta com a
+velha. **Pedir código não muda a senha**: senão saber o usuário de alguém bastaria para trancá-lo
+fora. A resposta é a mesma exista o usuário ou não. Sem e-mail no cadastro, **ou com o e-mail
+recusado**, vira `pedidos_senha` para o escritório, e o código que ninguém recebeu é anulado. Atenção:
+**sem domínio verificado no Resend, ele só entrega ao dono da conta** — para os outros o caminho
+cai sempre no pedido ao escritório.
+
+**O teclado punha maiúscula na senha.** Com o olho aberto o campo vira `type=text`, e o Android
+capitaliza a primeira letra sozinho: a senha certa chegava errada, sem pista. `olhoDeSenha()` agora
+põe `autocapitalize=none`, `autocorrect=off` e `spellcheck=false` em todo campo de senha.
+
 `pedirSenha` responde **sempre** `{ok:true}`, exista o identificador ou não, e ignora repetição
 do mesmo identificador. Diferenciar as respostas transformaria a tela de login pública num
 listório de quem trabalha na empresa. Se mexer ali, mantenha isso.

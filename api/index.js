@@ -432,6 +432,8 @@ async function rotaPost(p) {
   if (acao === 'definirSenha') return await definirSenha(p);
   if (acao === 'definirPin') return await definirPin(p);
   if (acao === 'pedirSenha') return await pedirSenha(p);
+  if (acao === 'pedirCodigo') return await pedirCodigo(p);
+  if (acao === 'redefinirComCodigo') return await redefinirComCodigo(p);
   if (acao === 'resolverPedidoSenha') return await resolverPedidoSenha(p);
 
   if (acao === 'movimento') return await gravarMovimento(p);
@@ -613,6 +615,119 @@ async function gravarMovimento(p) {
  * identificador ou não: dizer "esse e-mail não existe" entrega quem trabalha aqui a
  * quem estiver testando endereços.
  */
+/* ================= RECUPERAR A SENHA PELO E-MAIL (28/11/2026) =================
+ * Duas rotas publicas — quem esqueceu a senha nao esta' logado. Por isso cada decisao
+ * aqui e' sobre o que um ESTRANHO consegue fazer com elas:
+ *   - a resposta do pedido e' sempre a mesma: nao conta se o usuario existe nem se tem
+ *     e-mail;
+ *   - pedir codigo NAO muda a senha: a antiga vale ate' o codigo ser usado. Senao,
+ *     saber o usuario de alguem bastaria para tranca'-lo fora;
+ *   - o codigo vale 30 minutos, uma vez, e aguenta 5 tentativas erradas; pedir outro
+ *     anula o anterior; no maximo 3 por hora por pessoa;
+ *   - o banco guarda so' o hash do codigo.
+ * Sem e-mail no cadastro, ou com o e-mail recusado (o Resend, sem dominio verificado,
+ * so' entrega ao dono da conta), o pedido cai no caminho antigo: `pedidos_senha`, que o
+ * admin ve' em Cadastros e resolve pelo WhatsApp. */
+var CODIGO_MIN = 30, CODIGO_TENTATIVAS = 5, CODIGO_POR_HORA = 3;
+function hashCodigo(id, codigo) {
+  return require('crypto').createHash('sha256').update(String(id) + ':' + String(codigo)).digest('hex');
+}
+async function pedidoAoEscritorio(ident) {
+  var d = await db.carregarTudo();
+  var jaTem = (d.pedidosSenha || []).some(function (x) {
+    return String(x.identificador).toLowerCase() === ident.toLowerCase();
+  });
+  if (!jaTem) {
+    await db.insert('pedidos_senha', [{
+      id: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      identificador: ident.slice(0, 120)
+    }]);
+  }
+}
+async function pedirCodigo(p, agora) {
+  agora = agora || new Date();
+  var ident = String(p.identificador || '').trim();
+  if (!ident) return { ok: false, erro: 'Escreva seu usuário ou e-mail.' };
+  var d = await db.carregarTudo();
+  var u = L.acharPorIdentificador(d.usuarios, ident);
+  var email = u ? String(u.Email || '').trim() : '';
+  if (!u || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (u) await pedidoAoEscritorio(ident);       // existe e nao tem e-mail: o escritorio resolve
+    return { ok: true };
+  }
+  var codigos = (await db.selectAll('codigos_senha')) || [];
+  var deles = codigos.filter(function (c) { return String(c.usuario_id) === String(u.ID); });
+  var umaHora = agora.getTime() - 3600 * 1000;
+  if (deles.filter(function (c) { return new Date(c.criado_em).getTime() > umaHora; }).length >= CODIGO_POR_HORA) {
+    return { ok: true };                          // calado: e' o freio, e o freio nao se anuncia
+  }
+  for (var i = 0; i < deles.length; i++) {        // o novo anula os anteriores
+    if (!deles[i].usado) await db.update('codigos_senha', deles[i].id, { usado: true });
+  }
+  var codigo = String(require('crypto').randomInt(0, 1000000));
+  while (codigo.length < 6) codigo = '0' + codigo;
+  var id = 'C' + agora.getTime().toString(36) + require('crypto').randomBytes(4).toString('hex');
+  await db.insert('codigos_senha', [{
+    id: id, usuario_id: u.ID, codigo_hash: hashCodigo(id, codigo),
+    expira_em: new Date(agora.getTime() + CODIGO_MIN * 60000).toISOString(),
+    usado: false, tentativas: 0, criado_em: agora.toISOString()
+  }]);
+  var r = await alerta.enviarEmail('Seu código para redefinir a senha — Controle de Caixas',
+    '<div style="font-family:Arial,sans-serif;font-size:15px;color:#111">' +
+    '<p>Olá, ' + String(u.Nome || '').split(' ')[0].replace(/[<>&"]/g, '') + '.</p>' +
+    '<p>Seu código para criar uma senha nova no Controle de Caixas:</p>' +
+    '<p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:10px 0">' + codigo + '</p>' +
+    '<p>Ele vale ' + CODIGO_MIN + ' minutos e só uma vez. Se não foi você que pediu, ignore ' +
+    'este e-mail: a sua senha atual continua valendo.</p></div>', email);
+  if (!r || !r.enviado) {
+    await db.update('codigos_senha', id, { usado: true });   // codigo que ninguem recebeu nao fica vivo
+    await pedidoAoEscritorio(ident);
+  }
+  return { ok: true };
+}
+async function redefinirComCodigo(p, agora) {
+  agora = agora || new Date();
+  var ERRO = 'Código inválido ou vencido. Peça outro.';
+  var d = await db.carregarTudo();
+  var u = L.acharPorIdentificador(d.usuarios, String(p.identificador || '').trim());
+  if (!u) return { ok: false, erro: ERRO };
+  var codigos = ((await db.selectAll('codigos_senha')) || []).filter(function (c) {
+    return String(c.usuario_id) === String(u.ID) && !c.usado &&
+           new Date(c.expira_em).getTime() > agora.getTime();
+  }).sort(function (a, b) { return String(b.criado_em).localeCompare(String(a.criado_em)); });
+  var c = codigos[0];
+  if (!c) return { ok: false, erro: ERRO };
+  var dado = String(p.codigo || '').trim();
+  var certo = require('crypto').timingSafeEqual(Buffer.from(hashCodigo(c.id, dado)), Buffer.from(String(c.codigo_hash)));
+  if (!certo) {
+    var t = (Number(c.tentativas) || 0) + 1;
+    await db.update('codigos_senha', c.id, { tentativas: t, usado: t >= CODIGO_TENTATIVAS });
+    return { ok: false, erro: t >= CODIGO_TENTATIVAS ? 'Código errado muitas vezes. Peça outro.' : ERRO };
+  }
+  var novoPin = String(p.novoPin || '').trim();
+  var novaSenha = String(p.novaSenha || '');
+  if (!novoPin && !novaSenha) return { ok: false, erro: 'Escreva a senha nova.' };
+  if (novoPin && !/^\d{6}$/.test(novoPin)) return { ok: false, erro: 'A senha do app tem 6 números.' };
+  var patch = {}, avisos = [];
+  if (novoPin) { patch.pin = novoPin; patch.pin_provisorio = false; }
+  if (novaSenha) {
+    if (!L.podeVerPainel(u)) {
+      avisos.push('A senha do painel não foi gravada: você não tem acesso ao painel.');
+    } else {
+      try { patch.senha_hash = senha.gerar(novaSenha); }
+      catch (e) { return { ok: false, erro: e.message }; }
+      patch.senha_provisoria = false;
+    }
+  }
+  if (!Object.keys(patch).length) return { ok: false, erro: avisos[0] || 'Nada para salvar.' };
+  /* O carimbo derruba quem estiver logado com a senha velha: se alguem a descobriu e por
+     isso a pessoa trocou, a sessao dele nao pode continuar aberta. */
+  patch.credencial_em = agora.toISOString();
+  await db.update('usuarios', u.ID, patch);
+  await db.update('codigos_senha', c.id, { usado: true });
+  return { ok: true, aviso: avisos.length ? 'Senha do app salva. ' + avisos[0] : '' };
+}
+
 async function pedirSenha(p) {
   var ident = String(p.identificador || '').trim();
   if (!ident) return { ok: false, erro: 'Informe seu e-mail ou usuário.' };

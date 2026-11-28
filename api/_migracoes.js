@@ -975,5 +975,22 @@ module.exports = [
       ");",
       "alter table public.falhas_gravacao enable row level security;"
     ].join('\n')
+  },
+  {
+    id: '2026-11-28-codigos-de-senha',
+    nota: 'codigos de uso unico para redefinir a senha pelo e-mail',
+    sql: [
+      "-- So' o HASH do codigo fica aqui. Vale 30 minutos, uma vez, 5 tentativas.",
+      "create table if not exists public.codigos_senha (",
+      "  id          text primary key,",
+      "  usuario_id  text not null,",
+      "  codigo_hash text not null,",
+      "  expira_em   timestamptz not null,",
+      "  usado       boolean not null default false,",
+      "  tentativas  integer not null default 0,",
+      "  criado_em   timestamptz not null default now()",
+      ");",
+      "alter table public.codigos_senha enable row level security;"
+    ].join('\n')
   }
 ];

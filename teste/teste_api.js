@@ -91,6 +91,9 @@ const tabelas = {
   pedidos_senha: [],
   /* As falhas de gravacao: e' aqui que o alerta registra o que o banco recusou. */
   falhas_gravacao: [],
+  /* Os codigos de recuperar a senha. Fica FORA do `carregarTudo`: so' as duas rotas
+     publicas de recuperar a leem, e cada uma pergunta por ela. */
+  codigos_senha: [],
   config: [
     { chave: 'empresa', valor: 'Qdelícia Frutas' },
     { chave: 'diasPrazoPadrao', valor: '7' }
@@ -1198,6 +1201,80 @@ async function main() {
     const ki = await POST({ acao: 'chaveAcesso', id: alvoW.id, usuarioId: 'U001' });
     alvoW.ativo = true;
     ok(ki.ok === false && /desativad/.test(ki.erro), 'e não manda chave para quem está desativado', ki);
+
+    /* ===== RECUPERAR A SENHA PELO E-MAIL (28/11/2026) ===== */
+    {
+      const adm = tabelas.usuarios.find((u) => u.id === 'U001');
+      const pinAntes = adm.pin;
+      const pedidosNoInicio = tabelas.pedidos_senha.length;
+      const mandados = [];
+      const fAntes3 = global.fetch;
+      process.env.RESEND_API_KEY = 're_teste';
+      global.fetch = async (url, op) => { mandados.push(JSON.parse(op.body)); return { ok: true, status: 200 }; };
+      const r1 = await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      const linhaC = tabelas.codigos_senha[tabelas.codigos_senha.length - 1] || {};
+      const codigo = ((mandados[0] || {}).html || '').match(/>(\d{6})</);
+      ok(r1.ok && mandados.length === 1 && mandados[0].to[0] === 'admin@qdelicia.com.br' && codigo,
+        'o código vai para o e-mail DO CADASTRO, e só para ele', mandados[0] && mandados[0].to);
+      ok(String(adm.pin) === String(pinAntes),
+        'pedir código NÃO muda a senha — senão bastaria saber o usuário de alguém para trancá-lo fora');
+      ok(linhaC.codigo_hash && linhaC.codigo_hash.length === 64 && !JSON.stringify(linhaC).includes(codigo[1]),
+        'o banco guarda só o hash do código, nunca o código');
+      const rx = await POST({ acao: 'pedirCodigo', identificador: 'ninguem-com-esse-nome' });
+      ok(JSON.stringify(rx) === JSON.stringify(r1) && mandados.length === 1,
+        'quem não existe recebe a MESMA resposta, e nenhum e-mail sai', rx);
+
+      const e1 = await POST({ acao: 'redefinirComCodigo', identificador: 'admin', codigo: '000000', novoPin: '135790' });
+      ok(e1.ok === false && String(adm.pin) === String(pinAntes) && linhaC.tentativas === 1,
+        'código errado não grava, e conta a tentativa', e1);
+      const certo = codigo[1] === '000000' ? '000001' : codigo[1];
+      const r2 = await POST({ acao: 'redefinirComCodigo', identificador: 'admin', codigo: certo,
+                              novoPin: '135790', novaSenha: 'nova-do-painel-1' });
+      ok(r2.ok && adm.pin === '135790' && adm.pin_provisorio === false && /^s1\$/.test(adm.senha_hash || '') &&
+         adm.senha_provisoria === false && linhaC.usado === true,
+        'com o código certo grava as duas senhas da pessoa, como PRÓPRIAS, e o código morre', r2);
+      const lg = await POST({ acao: 'login', identificador: 'admin', segredo: 'nova-do-painel-1' });
+      ok(lg.ok && lg.via === 'senha', 'e a senha nova do painel entra de verdade', lg);
+      const r3 = await POST({ acao: 'redefinirComCodigo', identificador: 'admin', codigo: certo, novoPin: '246802' });
+      ok(r3.ok === false && adm.pin === '135790', 'o mesmo código não serve duas vezes', r3);
+
+      mandados.length = 0;
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      const c5 = tabelas.codigos_senha[tabelas.codigos_senha.length - 1];
+      for (let i = 0; i < 5; i++) {
+        await POST({ acao: 'redefinirComCodigo', identificador: 'admin', codigo: 'x' + i, novoPin: '999999' });
+      }
+      const real5 = mandados[0].html.match(/>(\d{6})</)[1];
+      const r5 = await POST({ acao: 'redefinirComCodigo', identificador: 'admin', codigo: real5, novoPin: '999999' });
+      ok(r5.ok === false && c5.usado === true && adm.pin === '135790',
+        'depois de 5 erros o código morre — até o certo é recusado', r5);
+
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      const velho = tabelas.codigos_senha[tabelas.codigos_senha.length - 1];
+      velho.expira_em = new Date(Date.now() - 1000).toISOString();
+      const realV = mandados[mandados.length - 1].html.match(/>(\d{6})</)[1];
+      const rv = await POST({ acao: 'redefinirComCodigo', identificador: 'admin', codigo: realV, novoPin: '999999' });
+      ok(rv.ok === false && adm.pin === '135790', 'código vencido é recusado', rv);
+
+      const antesHora = mandados.length;
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      ok(mandados.length === antesHora,
+        'no máximo 3 códigos por hora por pessoa — o quarto não sai, e a resposta não diz', mandados.length);
+
+      /* SEM O RESEND, o pedido vira pedido ao escritório, e o código não fica vivo. */
+      tabelas.codigos_senha.length = 0;
+      delete process.env.RESEND_API_KEY;
+      const antesP = tabelas.pedidos_senha.length;
+      const rs = await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      ok(rs.ok && tabelas.pedidos_senha.length === antesP + 1 &&
+         tabelas.codigos_senha.every((c) => c.usado === true),
+        'e-mail que não sai vira pedido ao escritório, e o código que ninguém recebeu é anulado',
+        { pedidos: tabelas.pedidos_senha.length, codigos: tabelas.codigos_senha });
+      global.fetch = fAntes3;
+      adm.pin = pinAntes; adm.senha_hash = null; adm.pin_provisorio = false;
+      tabelas.codigos_senha.length = 0;
+      tabelas.pedidos_senha.length = pedidosNoInicio;   // o bloco de pedidos, mais abaixo, conta do zero
+    }
   }
 
   console.log('\n== a tabela tem teto, as contas nao (06/11/2026) ==');
