@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=6029d360">
+<link rel="stylesheet" href="styles.css?v=4061dfb7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -13546,6 +13546,9 @@
           '<button class="opcao" type="button" data-editar-user="'+Q.esc(u.ID)+'">'+
             '<span>Editar cadastro<small>nome, perfil, e-mail, senha, local padrão</small>'+
             '</span></button>'+
+          '<button class="opcao" type="button" data-whats-user="'+Q.esc(u.ID)+'">'+
+            '<span>Mandar nova senha pelo WhatsApp<small>sorteia uma senha provisória do app '+
+            'de campo; a pessoa cria a dela ao entrar</small></span></button>'+
           '<button class="opcao" type="button" data-copiar-user="'+Q.esc(u.ID)+'">'+
             '<span>Cadastrar outro igual a este<small>vêm as permissões; o nome, o '+
             'usuário e a senha são da pessoa nova</small></span></button>'+
@@ -13569,6 +13572,88 @@
         });
         abrirFolha('folhaUser');
       });
+    });
+  }
+
+  /* O CAMPO QUE FALTOU vem para a frente: o formulario de usuario e' longo, e um toast
+     no pe' da tela nao diz ONDE esta' o que falta. */
+  function faltou(id, texto){
+    var el = document.getElementById(id);
+    if (el) {
+      try { el.scrollIntoView({ block:'center', behavior:'smooth' }); } catch(e) { el.scrollIntoView(); }
+      el.focus();
+      el.classList.add('campo-faltou');
+      el.addEventListener('input', function tira(){ el.classList.remove('campo-faltou');
+        el.removeEventListener('input', tira); });
+    }
+    Q.toast(texto, 'erro');
+  }
+  function sortearPin(){
+    var n = new Uint32Array(1);
+    (window.crypto || window.msCrypto).getRandomValues(n);
+    var s = String(n[0] % 1000000);
+    while (s.length < 6) s = '0' + s;
+    return s;
+  }
+  /* O NUMERO DO WHATSAPP: so' digitos, e com o 55 do Brasil quando o cadastro foi
+     escrito do jeito de sempre (81 98151-7703). Sem telefone, o link abre o WhatsApp
+     para a pessoa escolher o contato. */
+  function numeroWhatsapp(tel){
+    var n = String(tel || '').replace(/\D/g, '');
+    if (n.length === 10 || n.length === 11) n = '55' + n;
+    return (n.length >= 12 && n.length <= 13) ? n : '';
+  }
+  function mensagemDaChave(r, origem){
+    var primeiro = String(r.nome || '').split(' ')[0];
+    return 'Olá' + (primeiro ? ', ' + primeiro : '') + '! Seu acesso ao Controle de Caixas Qdelícia:\n\n' +
+      'Endereço: ' + origem + '/\n' +
+      'Usuário: ' + r.usuario + '\n' +
+      'Senha provisória: ' + r.chave + '\n\n' +
+      'No primeiro acesso o app vai pedir para você criar a sua própria senha de 6 números. ' +
+      'A provisória deixa de valer quando você criar a sua.';
+  }
+  /* A CHAVE PELO WHATSAPP. Pergunta antes (a senha atual deixa de valer), e a pergunta
+     mora num modal, nao inline: na folha do celular o botao fecha a folha ao toque, e
+     uma confirmacao ali ficaria escondida. Quem envia e' o admin, pelo WhatsApp dele:
+     o link so' abre a conversa com a mensagem pronta. */
+  function mandarChaveWhatsapp(u){
+    modal('<h2>Nova senha para ' + Q.esc(u.Nome) + '</h2>' +
+      '<p>O sistema sorteia uma senha provisória de 6 números para o <b>app de campo</b> e ' +
+      'monta a mensagem para você mandar pelo WhatsApp. <b>A senha atual dela deixa de valer.</b></p>' +
+      '<p style="font-size:13px;color:var(--txt2)">No primeiro acesso a pessoa cria a própria senha. ' +
+      'A senha do painel, se ela tiver, não muda.</p>' +
+      '<div class="linha-btn"><button class="btn" type="button" id="btnGerarChave">Sortear senha</button></div>');
+    document.getElementById('btnGerarChave').addEventListener('click', function(){
+      var b = this, s = Q.sessao();
+      b.disabled = true;
+      Q.post({ acao:'chaveAcesso', id:u.ID, usuarioId: s && s.id }).then(function(r){
+        if (!r || r.ok === false) { b.disabled = false; return Q.toast((r && r.erro) || 'Não consegui gerar a chave.', 'erro'); }
+        var texto = mensagemDaChave(r, location.origin);
+        var num = numeroWhatsapp(r.telefone);
+        var link = 'https://wa.me/' + num + '?text=' + encodeURIComponent(texto);
+        modal('<h2>Senha provisória de ' + Q.esc(r.nome) + '</h2>' +
+          '<p style="font-size:30px;font-family:var(--mono,monospace);letter-spacing:4px;margin:6px 0 4px"><b>' +
+            Q.esc(r.chave) + '</b></p>' +
+          '<p style="font-size:13px;color:var(--txt2);margin:0 0 12px">Já está gravada: a senha antiga ' +
+            'deixou de valer. ' + (num ? 'O WhatsApp abre no número ' + Q.esc(r.telefone) + '.'
+                                      : 'Sem telefone válido no cadastro — o WhatsApp abre para você escolher o contato.') + '</p>' +
+          '<textarea id="txtChave" rows="7" readonly style="width:100%">' + Q.esc(texto) + '</textarea>' +
+          '<div class="linha-btn" style="margin-top:10px">' +
+            '<button class="btn" type="button" id="btnAbrirWhats">Abrir WhatsApp</button>' +
+            '<button class="btn neutro" type="button" id="btnCopiarChave">Copiar mensagem</button>' +
+          '</div>');
+        /* BOTAO, e nao <a>: o visual do botao principal e' de `button.btn`. O clique e'
+           do proprio admin, entao o navegador nao trata a janela nova como pop-up. */
+        document.getElementById('btnAbrirWhats').addEventListener('click', function(){
+          window.open(link, '_blank', 'noopener');
+        });
+        document.getElementById('btnCopiarChave').addEventListener('click', function(){
+          var t = document.getElementById('txtChave');
+          if (navigator.clipboard) navigator.clipboard.writeText(texto).then(function(){ Q.toast('Mensagem copiada.','ok'); });
+          else { t.select(); document.execCommand('copy'); Q.toast('Mensagem copiada.','ok'); }
+        });
+        carregarEquipe();
+      }).catch(function(e){ b.disabled = false; Q.toast(e.message, 'erro'); });
     });
   }
 
@@ -13607,6 +13692,13 @@
           Q.toast(ligando?'Usuário ativado.':'Usuário desativado.','ok');
           carregarEquipe();
         }).catch(function(e){ b.disabled=false; Q.toast(e.message,'erro'); });
+      });
+    });
+    document.querySelectorAll('[data-whats-user]').forEach(function(b){
+      if (b._ligado) return; b._ligado = true;
+      b.addEventListener('click', function(){
+        var u = EQUIPE.filter(function(x){ return String(x.ID)===b.dataset.whatsUser; })[0];
+        if (u) mandarChaveWhatsapp(u);
       });
     });
     document.querySelectorAll('[data-editar-user]').forEach(function(b){
@@ -14970,6 +15062,7 @@
           '<td class="folga"></td>'+
           '<td class="col-acoes"><button class="mini acao" data-editar-user="'+u.ID+'">editar</button> '+
               '<button class="mini" data-copiar-user="'+u.ID+'">copiar</button> '+
+              (on ? '<button class="mini" data-whats-user="'+u.ID+'" title="Sorteia uma senha provisória e abre o WhatsApp">WhatsApp</button> ' : '')+
               '<button class="mini'+(on?' perigo':'')+'" data-ativar="'+u.ID+'" data-para="'+(on?'NAO':'SIM')+'">'+
                 (on?'desativar':'ativar')+'</button> '+
               botaoExcluirUsuario(u)+'</td></tr>';
@@ -16543,8 +16636,11 @@
       '<input type="text" id="fLogin" autocapitalize="none" value="'+Q.esc(u.Usuario||'')+'" placeholder="ex.: nestor">'+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">Curto e sem espaço. Vale para o app de lançamento e para o painel.</p>'+
       '<label>Senha do app de campo <span style="font-weight:400;color:var(--txt3)">— 6 números</span></label>'+
-      '<input type="text" inputmode="numeric" id="fPin" maxlength="6" value="" placeholder="'+
-        (u.ID?'em branco mantém · escreva para redefinir':'ex.: 246813')+'">'+
+      '<div style="display:flex;gap:8px;align-items:center">'+
+        '<input type="text" inputmode="numeric" id="fPin" maxlength="6" value="" style="flex:1" placeholder="'+
+          (u.ID?'em branco mantém · escreva para redefinir':'ex.: 246813')+'">'+
+        '<button class="mini" type="button" id="btnSortearPin" style="flex:none">sortear</button>'+
+      '</div>'+
       // Escrever aqui É o reset. Sem esta linha o campo parecia só de criação, e quem
       // procurava como redefinir a senha de alguém não achava.
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
@@ -16567,7 +16663,7 @@
         '<option value="ESCOLHIDOS"'+(inicial==='ESCOLHIDOS'?' selected':'')+'>sim — vê de pessoas escolhidas abaixo</option>'+
       '</select>'+
 '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px" id="fPainelNota"></p>'+
-      '<label>E-mail</label><input type="email" id="fEmail" value="'+Q.esc(u.Email||'')+'" placeholder="voce@empresa.com.br">'+
+      '<label>E-mail <span style="font-weight:400;color:var(--txt3)">— opcional</span></label><input type="email" id="fEmail" value="'+Q.esc(u.Email||'')+'" placeholder="voce@empresa.com.br">'+
       '<label>Senha <span style="font-weight:400;color:var(--txt3)">— mínimo 6 caracteres</span></label>'+
       '<input type="password" id="fSenha" autocomplete="new-password" placeholder="'+
         (u.ID?'em branco mantém · escreva para redefinir':'')+'">'+
@@ -16999,6 +17095,10 @@
     document.getElementById('fVerLanc').addEventListener('change', ajustarPainel);
     ajustarPainel();
     ligarCampoFoto();
+    document.getElementById('btnSortearPin').addEventListener('click', function(){
+      var f = document.getElementById('fPin');
+      f.value = sortearPin(); f.classList.remove('campo-faltou');
+    });
     /* A CAIXA DE CADA LIVRO, lida pelo id dele. Pelo id do elemento, acrescentar uma
        base pediria um `getElementById` novo escrito em dois lugares — e o segundo é o
        que se esquece. */
@@ -17044,7 +17144,11 @@
       reg.Usuario = document.getElementById('fLogin').value.trim();
       var novaSenha = document.getElementById('fSenha').value;
       if (novaSenha) reg.Senha = novaSenha;   // vai em texto e volta hash — nunca é guardada assim
-      if (!reg.Nome) return Q.toast('Informe o nome.','erro');
+      if (!reg.Nome) return faltou('fNome', 'Informe o nome.');
+      /* O PERFIL TAMBEM E' COBRADO AQUI, e com o campo em foco. So' o servidor cobrava:
+         a recusa chegava num toast no pe' de um formulario longo, com o campo la' no
+         topo, e quem estava cadastrando achou que o problema era o e-mail (28/11/2026). */
+      if (!String(reg.Perfil || '').trim()) return faltou('fPerfil', 'Informe o perfil (ex.: Motorista, Conferente).');
       /* SEM BASE NENHUMA NÃO SALVA. Desmarcar as duas parece "tirar a pessoa das
          bases", mas o efeito seria o contrário: sem piso de ensaio, o lançamento dela
          cairia na produção. A API recusa de novo — isto aqui é para a pessoa saber na
@@ -17052,9 +17156,9 @@
       if (!BASES.some(function(b){ return reg[b.campo] === true; })) {
         return Q.toast('Marque ao menos uma base para esta pessoa.','erro');
       }
-      if (!reg.ID && !pin) return Q.toast('Defina a senha do app de campo para o novo usuário.','erro');
+      if (!reg.ID && !pin) return faltou('fPin', 'Defina a senha do app de campo — pode usar "sortear".');
       // Sem usuário a pessoa não entra em lugar nenhum: nem no app, nem no painel.
-      if (!reg.Usuario) return Q.toast('Informe o usuário: é com ele que a pessoa entra no app.','erro');
+      if (!reg.Usuario) return faltou('fLogin', 'Informe o usuário: é com ele que a pessoa entra no app.');
       if (/\s/.test(reg.Usuario)) return Q.toast('O usuário não pode ter espaço.','erro');
       // A API valida de novo: esta checagem e so para a pessoa saber na hora, sem
       // esperar a ida ao servidor.

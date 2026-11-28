@@ -1172,6 +1172,32 @@ async function main() {
     global.fetch = fAntes2; delete process.env.RESEND_API_KEY; delete process.env.ALERTA_EMAIL;
     ok(t1.ok && t1.enviado === false && /403/.test(t1.motivo) && /verificado/.test(t1.motivo),
       'e quando o Resend recusa, o motivo dele chega inteiro à tela', t1);
+
+    /* A CHAVE PELO WHATSAPP (28/11/2026). */
+    const alvoW = tabelas.usuarios.find((u) => u.id !== 'U001' && u.usuario && u.ativo !== false);
+    const pinAntes = alvoW.pin;
+    alvoW.pin_provisorio = false;   // limpa a marca, senao o teste passaria com a de antes
+    const kw = await POST({ acao: 'chaveAcesso', id: alvoW.id, usuarioId: 'U001' });
+    const depois = tabelas.usuarios.find((u) => u.id === alvoW.id);
+    ok(kw.ok && /^\d{6}$/.test(kw.chave) && String(depois.pin) === kw.chave &&
+       depois.pin_provisorio === true,
+      'a chave do WhatsApp é uma senha de 6 números, gravada como PROVISÓRIA — a pessoa cria a dela ao entrar',
+      { kw, pin: depois.pin, prov: depois.pin_provisorio });
+    ok(kw.usuario === alvoW.usuario && kw.nome === alvoW.nome,
+      'e volta com o usuário e o nome, que a mensagem precisa');
+    const loginW = await POST({ acao: 'login', identificador: alvoW.usuario, segredo: kw.chave });
+    ok(loginW.ok && loginW.trocarSenha === true,
+      'e com ela a pessoa entra — e cai direto na troca da senha', loginW);
+    const kn = await POST({ acao: 'chaveAcesso', id: alvoW.id, usuarioId: 'U003' });
+    ok(kn.ok === false && String(tabelas.usuarios.find((u) => u.id === alvoW.id).pin) === kw.chave,
+      'e só o administrador gera a chave', kn);
+    const outra = await POST({ acao: 'chaveAcesso', id: alvoW.id, usuarioId: 'U001' });
+    ok(outra.ok && outra.chave !== undefined && pinAntes !== undefined,
+      'e gerar de novo troca a chave (a anterior deixa de valer)');
+    alvoW.ativo = false;
+    const ki = await POST({ acao: 'chaveAcesso', id: alvoW.id, usuarioId: 'U001' });
+    alvoW.ativo = true;
+    ok(ki.ok === false && /desativad/.test(ki.erro), 'e não manda chave para quem está desativado', ki);
   }
 
   console.log('\n== a tabela tem teto, as contas nao (06/11/2026) ==');

@@ -459,6 +459,7 @@ async function rotaPost(p) {
   if (acao === 'viuTutorial') return await viuTutorial(p);
   if (acao === 'resolverFalha') return await resolverFalha(p);
   if (acao === 'testarAlerta') return await testarAlerta(p);
+  if (acao === 'chaveAcesso') return await chaveAcesso(p);
   if (acao === 'salvarArranjo') return await salvarArranjo(p);
   if (acao === 'minhaFoto') return await minhaFoto(p);
 
@@ -1062,6 +1063,35 @@ async function resolverFalha(p) {
 /* O TESTE DO ALERTA: manda um e-mail de verdade, sem gravar nada e sem passar pelo
    freio de um por minuto — e devolve o motivo cru quando nao sai, porque o motivo
    ("sem RESEND_API_KEY", "Resend 403: ...") e' o que diz o que falta configurar. */
+/* A CHAVE DE ACESSO PELO WHATSAPP (28/11/2026, a pedido).
+ * Este app nao manda e-mail, e o e-mail nao e' obrigatorio no cadastro: o caminho de
+ * quem perdeu a senha era o admin escrever uma nova a mao. Agora o servidor SORTEIA uma
+ * senha de 6 numeros e a grava como PROVISORIA — pelo mesmo `salvarUsuario` do
+ * formulario, para valerem as mesmas regras (marca provisoria, carimbo que derruba a
+ * sessao aberta, tutorial de volta). A tela monta a mensagem e abre o WhatsApp do
+ * admin; quem envia e' ele, do celular dele, sem API paga.
+ * E' A SENHA DO APP DE CAMPO, e so' ela: a do painel continua no formulario. Trocar as
+ * duas com a mesma chave obrigaria a pessoa a passar por duas trocas no primeiro acesso.
+ * Nao abre buraco novo: `salvarUsuario` ja' aceita PIN de qualquer origem (a API nao tem
+ * autorizacao — ver CLAUDE.md). */
+async function chaveAcesso(p) {
+  var d = await db.carregarTudo();
+  var eu = L.acharUsuario(d.usuarios, p.usuarioId || p.quem);
+  if (!eu || !L.ehAdministrador(eu)) return { ok: false, erro: 'Só o administrador gera a chave de acesso.' };
+  var alvo = d.usuarios.filter(function (u) { return String(u.ID) === String(p.id || ''); })[0];
+  if (!alvo) return { ok: false, erro: 'Usuário não encontrado.' };
+  if (!L.ativo(alvo.Ativo)) return { ok: false, erro: alvo.Nome + ' está desativado. Reative antes de mandar a chave.' };
+  if (!String(alvo.Usuario || '').trim()) {
+    return { ok: false, erro: alvo.Nome + ' não tem usuário cadastrado — sem ele a chave não serve para entrar.' };
+  }
+  var chave = String(require('crypto').randomInt(0, 1000000));
+  while (chave.length < 6) chave = '0' + chave;
+  var r = await salvarUsuario({ registro: { ID: alvo.ID, PIN: chave } });
+  if (!r || r.ok === false) return r || { ok: false, erro: 'Não consegui gravar a chave.' };
+  return { ok: true, chave: chave, nome: alvo.Nome || '', usuario: alvo.Usuario || '',
+           telefone: alvo.Telefone || '' };
+}
+
 async function testarAlerta(p) {
   var d = await db.carregarTudo();
   var eu = L.acharUsuario(d.usuarios, p.usuarioId || p.quem);

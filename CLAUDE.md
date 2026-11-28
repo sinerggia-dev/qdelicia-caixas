@@ -288,6 +288,17 @@ offline mandando os campos antigos, e recusá-los tirava gente do ar no dia do d
 PIN ou a senha antiga se resolve sozinho na tela; quem não tem nenhum dos dois grava um pedido
 em `pedidos_senha`, e o admin vê em Cadastros → Pedidos de senha e cadastra a senha nova à mão.
 
+**A nova senha vai pelo WhatsApp (28/11/2026, a pedido).** O e-mail é opcional no cadastro, então o
+caminho de quem perdeu a senha é o admin clicar em **WhatsApp** na lista de usuários (no celular,
+"Mandar nova senha pelo WhatsApp" na folha do usuário). A rota `chaveAcesso` (só ADMIN) sorteia 6
+números com `crypto.randomInt` e grava **pelo próprio `salvarUsuario`** — assim valem as regras de
+sempre: `PinProvisorio`, `CredencialEm` derrubando a sessão aberta, tutorial de volta. A tela monta a
+mensagem e abre `wa.me/55…` no WhatsApp do admin; quem envia é ele, sem API paga. É **só a senha do
+app de campo**: a do painel continua no formulário, para a pessoa não passar por duas trocas. O
+formulário também ganhou "sortear" ao lado do campo da senha, e cobra Nome, Perfil, Senha e Usuário
+**na tela**, rolando até o campo (`faltou()`): só o servidor cobrava o perfil, o toast aparecia no pé
+de um formulário longo, e quem cadastrava achou que o e-mail era obrigatório.
+
 `pedirSenha` responde **sempre** `{ok:true}`, exista o identificador ou não, e ignora repetição
 do mesmo identificador. Diferenciar as respostas transformaria a tela de login pública num
 listório de quem trabalha na empresa. Se mexer ali, mantenha isso.

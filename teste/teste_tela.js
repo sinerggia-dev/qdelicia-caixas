@@ -32189,5 +32189,31 @@ console.log('\n# a faixa das falhas de gravação');
     'o celular guarda na fila o que o servidor disse que NÃO gravou');
 })();
 
+console.log('\n# cadastro de usuário: e-mail opcional, perfil cobrado no campo, chave pelo WhatsApp');
+(function(){
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var fu = fonteDaFuncao(adm, 'formUsuario');
+  ok(/E-mail <span[^>]*>— opcional/.test(fu) && !/id="fEmail"[^>]*required/.test(fu),
+    'o e-mail diz que é opcional e não é exigido');
+  ok(!/!reg\.Email\b[^&]*\)\s*return/.test(fu.replace(/!reg\.Email && !reg\.Usuario/, '')),
+    'e nenhuma checagem do salvar recusa por falta de e-mail');
+  ok(/faltou\('fPerfil'/.test(fu) && fu.indexOf("faltou('fPerfil'") < fu.indexOf("salvar('salvarUsuario'"),
+    'o perfil é cobrado na tela, antes de ir ao servidor, levando o foco ao campo');
+  var falt = fonteDaFuncao(adm, 'faltou');
+  ok(/scrollIntoView/.test(falt) && /focus\(\)/.test(falt),
+    'e o campo que faltou rola para a vista e ganha foco — o toast sozinho não diz onde está');
+  ok(/data-whats-user=/.test(adm) && /\[data-whats-user\]/.test(adm) && /acao:'chaveAcesso'/.test(adm),
+    'a lista de usuários tem o botão do WhatsApp, ligado à rota que sorteia a chave');
+  var num = new Function(fonteDaFuncao(adm, 'numeroWhatsapp') + '\n return numeroWhatsapp;')();
+  ok(num('81 98151-7703') === '5581981517703' && num('+55 (81) 3333-4444') === '558133334444' &&
+     num('') === '' && num('123') === '',
+    'o número vira o formato do WhatsApp (55 + DDD + número), e sem número válido não inventa um',
+    [num('81 98151-7703'), num('+55 (81) 3333-4444')]);
+  var msg = new Function(fonteDaFuncao(adm, 'mensagemDaChave') + '\n return mensagemDaChave;')();
+  var t = msg({ nome: 'Nestor Neto', usuario: 'nestor', chave: '012345' }, 'https://x.app');
+  ok(/Nestor!/.test(t) && /Usuário: nestor/.test(t) && /012345/.test(t) && /https:\/\/x\.app\//.test(t),
+    'a mensagem leva o endereço, o usuário e a senha provisória', t);
+})();
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
 process.exit(falhas ? 1 : 0);
