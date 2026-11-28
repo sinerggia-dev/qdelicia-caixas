@@ -1278,6 +1278,15 @@ async function main() {
          tabelas.codigos_senha.every((c) => c.usado === true),
         'e-mail que não sai vira pedido ao escritório, e o código que ninguém recebeu é anulado',
         { pedidos: tabelas.pedidos_senha.length, codigos: tabelas.codigos_senha });
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      process.env.RESEND_API_KEY = 're_teste';
+      const antesCota = mandados.length;
+      await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      delete process.env.RESEND_API_KEY;
+      ok(mandados.length === antesCota + 1,
+        'tentativas com o e-mail desligado não gastam a cota: ligado o e-mail, o código sai na hora');
       global.fetch = fAntes3;
       adm.pin = pinAntes; adm.senha_hash = null; adm.pin_provisorio = false;
       tabelas.codigos_senha.length = 0;

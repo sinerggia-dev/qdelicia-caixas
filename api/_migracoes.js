@@ -992,5 +992,13 @@ module.exports = [
       ");",
       "alter table public.codigos_senha enable row level security;"
     ].join('\n')
+  },
+  {
+    id: '2026-11-28-codigo-enviado',
+    nota: 'marca o codigo cujo e-mail nao saiu, para ele nao gastar a cota da hora',
+    sql: [
+      "alter table public.codigos_senha",
+      "  add column if not exists enviado boolean not null default true;"
+    ].join('\n')
   }
 ];

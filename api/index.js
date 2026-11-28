@@ -665,7 +665,12 @@ async function pedirCodigo(p, agora) {
   var codigos = (await db.selectAll('codigos_senha')) || [];
   var deles = codigos.filter(function (c) { return String(c.usuario_id) === String(u.ID); });
   var umaHora = agora.getTime() - 3600 * 1000;
-  if (deles.filter(function (c) { return new Date(c.criado_em).getTime() > umaHora; }).length >= CODIGO_POR_HORA) {
+  /* SO' CONTA O QUE SAIU (`enviado`). Codigo cujo e-mail falhou nao gasta a cota: senao,
+     quem tentou enquanto o e-mail estava desligado ficaria uma hora trancado depois de ele
+     ser ligado. */
+  if (deles.filter(function (c) {
+        return new Date(c.criado_em).getTime() > umaHora && c.enviado !== false;
+      }).length >= CODIGO_POR_HORA) {
     return { ok: true };                          // calado: e' o freio, e o freio nao se anuncia
   }
   for (var i = 0; i < deles.length; i++) {        // o novo anula os anteriores
@@ -687,7 +692,7 @@ async function pedirCodigo(p, agora) {
     '<p>Ele vale ' + CODIGO_MIN + ' minutos e só uma vez. Se não foi você que pediu, ignore ' +
     'este e-mail: a sua senha atual continua valendo.</p></div>', email);
   if (!r || !r.enviado) {
-    await db.update('codigos_senha', id, { usado: true });   // codigo que ninguem recebeu nao fica vivo
+    await db.update('codigos_senha', id, { usado: true, enviado: false });   // morto, e fora da cota
     await pedidoAoEscritorio(ident);
     /* O MOTIVO VAI PARA A FAIXA DO ADMIN: sem ele, "nao chegou" nao diz se falta a chave
        ou se o Resend recusou o endereco. Sem o codigo e sem o endereco, so' o motivo. */
