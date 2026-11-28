@@ -1265,7 +1265,15 @@ async function main() {
       tabelas.codigos_senha.length = 0;
       delete process.env.RESEND_API_KEY;
       const antesP = tabelas.pedidos_senha.length;
+      const falhasAntes = tabelas.falhas_gravacao.length;
       const rs = await POST({ acao: 'pedirCodigo', identificador: 'admin' });
+      const fl = tabelas.falhas_gravacao[tabelas.falhas_gravacao.length - 1] || {};
+      ok(tabelas.falhas_gravacao.length === falhasAntes + 1 && /RESEND_API_KEY/.test(fl.erro || '') &&
+         !/\d{6}/.test(JSON.stringify(fl)),
+        'e o motivo vai para a faixa do admin — sem o código', fl);
+      const est = await GET({ acao: 'estadoEmail' });
+      ok(est.ok && est.chave === false && !JSON.stringify(est).includes('re_'),
+        'e o estado do e-mail diz só sim ou não, nunca a chave', est);
       ok(rs.ok && tabelas.pedidos_senha.length === antesP + 1 &&
          tabelas.codigos_senha.every((c) => c.usado === true),
         'e-mail que não sai vira pedido ao escritório, e o código que ninguém recebeu é anulado',

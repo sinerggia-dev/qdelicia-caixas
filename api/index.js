@@ -326,6 +326,13 @@ async function rotaGet(p) {
        um lançamento não o encontra aqui para restaurar. */
     /* AS FALHAS DE GRAVACAO ainda nao resolvidas — a faixa vermelha do painel. So' para
        quem e' ADMIN: o registro guarda o que a pessoa tentou lancar. */
+    /* SE O E-MAIL ESTA' LIGADO — so' sim ou nao, nunca a chave nem o endereco. Existe
+       porque "o codigo nao chegou" tem tres causas que de fora parecem iguais (sem
+       chave, Resend recusando, e-mail errado no cadastro), e sem isto a unica forma de
+       separar era abrir o painel da Vercel. */
+    case 'estadoEmail':
+      return { ok: true, chave: !!process.env.RESEND_API_KEY, alerta: !!process.env.ALERTA_EMAIL,
+               remetenteProprio: !!process.env.ALERTA_REMETENTE };
     case 'falhas':
       var euF = L.acharUsuario(d.usuarios, p.quem);
       if (!euF || !L.ehAdministrador(euF)) return { ok: true, falhas: [] };
@@ -682,6 +689,13 @@ async function pedirCodigo(p, agora) {
   if (!r || !r.enviado) {
     await db.update('codigos_senha', id, { usado: true });   // codigo que ninguem recebeu nao fica vivo
     await pedidoAoEscritorio(ident);
+    /* O MOTIVO VAI PARA A FAIXA DO ADMIN: sem ele, "nao chegou" nao diz se falta a chave
+       ou se o Resend recusou o endereco. Sem o codigo e sem o endereco, so' o motivo. */
+    try {
+      await db.insert('falhas_gravacao', [{ acao: 'pedirCodigo', usuario_id: String(u.ID),
+        erro: 'E-mail do código de senha não saiu: ' + String((r && r.motivo) || 'sem motivo'),
+        payload: { identificador: ident.slice(0, 120) } }]);
+    } catch (e) { /* registrar e' melhor que nada, mas nao pode derrubar a resposta */ }
   }
   return { ok: true };
 }
