@@ -331,7 +331,8 @@ async function rotaGet(p) {
        chave, Resend recusando, e-mail errado no cadastro), e sem isto a unica forma de
        separar era abrir o painel da Vercel. */
     case 'estadoEmail':
-      return { ok: true, chave: !!process.env.RESEND_API_KEY, alerta: !!process.env.ALERTA_EMAIL,
+      return { ok: true, ligado: alerta.emailLigado(), microsoft: alerta.graphOk(),
+               chave: !!process.env.RESEND_API_KEY, alerta: !!process.env.ALERTA_EMAIL,
                remetenteProprio: !!process.env.ALERTA_REMETENTE };
     case 'falhas':
       var euF = L.acharUsuario(d.usuarios, p.quem);
@@ -469,6 +470,7 @@ async function rotaPost(p) {
   if (acao === 'resolverFalha') return await resolverFalha(p);
   if (acao === 'testarAlerta') return await testarAlerta(p);
   if (acao === 'chaveAcesso') return await chaveAcesso(p);
+  if (acao === 'enviarAcessoEmail') return await enviarAcessoEmail(p);
   if (acao === 'salvarArranjo') return await salvarArranjo(p);
   if (acao === 'minhaFoto') return await minhaFoto(p);
 
@@ -1224,6 +1226,30 @@ async function chaveAcesso(p) {
   if (!r || r.ok === false) return r || { ok: false, erro: 'Não consegui gravar a chave.' };
   return { ok: true, chave: chave, nome: alvo.Nome || '', usuario: alvo.Usuario || '',
            telefone: alvo.Telefone || '' };
+}
+
+/* "ENVIAR E-MAIL AGORA" da janela de acesso (29/11/2026, no molde do Manual Digital).
+ * So' o ADMIN, e so' para alguem do cadastro: a rota nao e' um carteiro generico — sem
+ * o `id` de um usuario de verdade ela recusa. O texto e' o que o admin editou na tela,
+ * escapado e com as quebras de linha preservadas. */
+var ultimoAcessoEmail = 0;
+async function enviarAcessoEmail(p) {
+  var d = await db.carregarTudo();
+  var eu = L.acharUsuario(d.usuarios, p.usuarioId || p.quem);
+  if (!eu || !L.ehAdministrador(eu)) return { ok: false, erro: 'Só o administrador envia o acesso.' };
+  var alvo = d.usuarios.filter(function (u) { return String(u.ID) === String(p.id || ''); })[0];
+  if (!alvo) return { ok: false, erro: 'Usuário não encontrado.' };
+  var para = String(p.para || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(para)) return { ok: false, erro: 'E-mail inválido.' };
+  if (Date.now() - ultimoAcessoEmail < 5000) return { ok: false, erro: 'Espere alguns segundos e tente de novo.' };
+  ultimoAcessoEmail = Date.now();
+  var texto = String(p.texto || '').slice(0, 4000);
+  var assunto = String(p.assunto || 'Seu acesso ao Controle de Caixas — Qdelícia Frutas').slice(0, 200);
+  var html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#16171A;white-space:pre-line">' +
+    texto.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) + '</div>';
+  var r = await alerta.enviarEmail(assunto, html, para);
+  if (!r.enviado) return { ok: false, erro: 'O e-mail não saiu: ' + r.motivo };
+  return { ok: true, aviso: 'E-mail enviado para ' + para + '.' };
 }
 
 async function testarAlerta(p) {

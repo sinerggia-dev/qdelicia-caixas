@@ -1767,6 +1767,21 @@ tfoot tr.lin-total:hover td{background:var(--surface-2)}
 .aviso-box{padding:11px 13px;border-radius:10px;font-size:14px;margin:10px 0}
 .aviso-box.ok{background:var(--verde-claro);color:var(--verde-esc)}
 .aviso-box.erro{background:var(--vermelho-claro);color:var(--vermelho)}
+/* A janela "Enviar acesso": larga no computador, uma coluna no celular. */
+.modal .box.box--larga{max-width:980px}
+.envio__nota{font-size:13px;color:var(--txt2);margin:0 0 10px}
+.envio__grade{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.envio__msg{display:grid;gap:6px}
+.envio__msg textarea{width:100%;min-height:260px;resize:vertical}
+.envio__msg small,.envio__pe{font-size:12px;color:var(--txt2)}
+.envio__lado{display:grid;gap:8px}
+.envio__lado label{display:grid;gap:6px;margin-top:4px}
+.envio__dados{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:12px 14px;border-radius:10px;
+  background:var(--surface-2)}
+.envio__dados span{font-size:11px;letter-spacing:.08em;color:var(--txt2);align-self:center}
+.envio__dados code{font-family:var(--mono,monospace);font-size:14px;word-break:break-all}
+.envio__outros{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:720px){ .envio__grade{grid-template-columns:1fr} }
 /* "Esqueci a senha": texto, nao botao — e' a saida de quem nao conseguiu entrar, e nao
    pode competir com o Entrar. 44px de alvo mesmo assim: no celular, de luva. */
 .link-esqueci{display:block;margin:10px auto 0;min-height:44px;padding:0 12px;background:none;

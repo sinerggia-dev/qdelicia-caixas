@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=0c5cf520">
+<link rel="stylesheet" href="styles.css?v=7dfeb9a0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -2146,11 +2146,19 @@
     if (!faixa) return;
     if (!FALHAS.length) { faixa.hidden = true; faixa.innerHTML = ''; return; }
     faixa.hidden = false;
+    /* DOIS TIPOS NA MESMA FAIXA, e o titulo diz quais: um lancamento recusado e' dado
+       fora do sistema; um codigo de senha que nao saiu e' so' e-mail desligado. Chamar o
+       segundo de "lancamento que nao esta' no sistema" assusta sem motivo. */
+    var deEmail = FALHAS.filter(function(f){ return f.acao === 'pedirCodigo'; }).length;
+    var deGrav = FALHAS.length - deEmail;
     faixa.innerHTML =
-      '<div class="aviso-box erro"><b>⚠ ' + Q.num(total || FALHAS.length) +
-      ' gravação(ões) recusada(s) pelo banco</b> — estes lançamentos NÃO estão no sistema. ' +
-      'O celular de quem lançou guarda e reenvia sozinho; confira se entraram e marque como ' +
-      'resolvido. <details style="margin-top:6px"><summary>ver lista</summary>' +
+      '<div class="aviso-box erro"><b>⚠ ' +
+      (deGrav ? Q.num(deGrav) + ' gravação(ões) recusada(s) pelo banco' : '') +
+      (deGrav && deEmail ? ' · ' : '') +
+      (deEmail ? Q.num(deEmail) + ' código(s) de senha que não saíram por e-mail' : '') + '</b> — ' +
+      (deGrav ? 'lançamento recusado NÃO está no sistema: o celular de quem lançou guarda e reenvia sozinho; confira se entrou. ' : '') +
+      (deEmail ? 'código que não saiu quer dizer e-mail desligado ou recusado; o pedido foi para Cadastros → Pedidos de senha. ' : '') +
+      'Depois, marque como resolvido. <details style="margin-top:6px"><summary>ver lista</summary>' +
       FALHAS.map(function(f){
         return '<div class="falha-linha" style="margin:6px 0;padding-top:6px;border-top:1px solid var(--linha)">' +
           '<b>' + Q.esc(Q.dataHoraBR(f.em)) + '</b> · ' + Q.esc(nomeDeId(EQUIPE, f.usuario_id)) +
@@ -13666,33 +13674,142 @@
       b.disabled = true;
       Q.post({ acao:'chaveAcesso', id:u.ID, usuarioId: s && s.id }).then(function(r){
         if (!r || r.ok === false) { b.disabled = false; return Q.toast((r && r.erro) || 'Não consegui gerar a chave.', 'erro'); }
-        var texto = mensagemDaChave(r, location.origin);
-        var num = numeroWhatsapp(r.telefone);
-        var link = 'https://wa.me/' + num + '?text=' + encodeURIComponent(texto);
-        modal('<h2>Senha provisória de ' + Q.esc(r.nome) + '</h2>' +
-          '<p style="font-size:30px;font-family:var(--mono,monospace);letter-spacing:4px;margin:6px 0 4px"><b>' +
-            Q.esc(r.chave) + '</b></p>' +
-          '<p style="font-size:13px;color:var(--txt2);margin:0 0 12px">Já está gravada: a senha antiga ' +
-            'deixou de valer. ' + (num ? 'O WhatsApp abre no número ' + Q.esc(r.telefone) + '.'
-                                      : 'Sem telefone válido no cadastro — o WhatsApp abre para você escolher o contato.') + '</p>' +
-          '<textarea id="txtChave" rows="7" readonly style="width:100%">' + Q.esc(texto) + '</textarea>' +
-          '<div class="linha-btn" style="margin-top:10px">' +
-            '<button class="btn" type="button" id="btnAbrirWhats">Abrir WhatsApp</button>' +
-            '<button class="btn neutro" type="button" id="btnCopiarChave">Copiar mensagem</button>' +
-          '</div>');
-        /* BOTAO, e nao <a>: o visual do botao principal e' de `button.btn`. O clique e'
-           do proprio admin, entao o navegador nao trata a janela nova como pop-up. */
-        document.getElementById('btnAbrirWhats').addEventListener('click', function(){
-          window.open(link, '_blank', 'noopener');
-        });
-        document.getElementById('btnCopiarChave').addEventListener('click', function(){
-          var t = document.getElementById('txtChave');
-          if (navigator.clipboard) navigator.clipboard.writeText(texto).then(function(){ Q.toast('Mensagem copiada.','ok'); });
-          else { t.select(); document.execCommand('copy'); Q.toast('Mensagem copiada.','ok'); }
-        });
+        abrirEnvioAcesso(u, r);
         carregarEquipe();
       }).catch(function(e){ b.disabled = false; Q.toast(e.message, 'erro'); });
     });
+  }
+
+  /* ================= A JANELA "ENVIAR ACESSO" (29/11/2026, a pedido) =================
+   * No molde da do Manual Digital, que o usuario ja' usa: a mensagem editavel a esquerda;
+   * a direita o quadro LINK / USUARIO / SENHA, o WhatsApp, o e-mail da pessoa e os
+   * caminhos de mandar por e-mail — agora pelo servidor, pelo Outlook, pelo Gmail, por
+   * outro programa ou copiando. Todos usam o texto COMO ESTA' na caixa, editado ou nao.
+   * A senha ja' esta' gravada quando a janela abre: fechar sem mandar nao desfaz nada,
+   * e por isso a frase de cima diz que ela so' aparece agora. */
+  function aparelhoAtual(){
+    var ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'android';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    return '';
+  }
+  function emailValido(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim()); }
+  function linksDeEmail(para, assunto, texto){
+    function q(k, v){ return k + '=' + encodeURIComponent(v); }
+    return {
+      outlook: 'https://outlook.office.com/mail/deeplink/compose?' + [q('to', para), q('subject', assunto), q('body', texto)].join('&'),
+      gmail:   'https://mail.google.com/mail/?view=cm&fs=1&' + [q('to', para), q('su', assunto), q('body', texto)].join('&'),
+      mailto:  'mailto:' + para + '?' + [q('subject', assunto), q('body', texto)].join('&'),
+      appOutlook: 'ms-outlook://compose?' + [q('to', para), q('subject', assunto), q('body', texto)].join('&')
+    };
+  }
+  var ASSUNTO_ACESSO = 'Seu acesso ao Controle de Caixas — Qdelícia Frutas';
+  function abrirEnvioAcesso(u, r){
+    var aparelho = aparelhoAtual(), celular = aparelho !== '';
+    var num = numeroWhatsapp(r.telefone);
+    modal(
+      '<div class="envio">'+
+        '<h2 style="margin:0 0 6px">Enviar acesso para ' + Q.esc(r.nome) + '</h2>'+
+        '<p class="envio__nota">A senha temporária abaixo já está valendo e a anterior deixou de funcionar. '+
+          'Ela só aparece agora: envie antes de fechar.</p>'+
+        '<div id="envioAviso" class="aviso-box" hidden></div>'+
+        '<div class="envio__grade">'+
+          '<label class="envio__msg"><b>Mensagem</b>'+
+            '<textarea id="envioTexto" rows="12">' + Q.esc(mensagemDaChave(r, location.origin)) + '</textarea>'+
+            '<small>Pode editar antes de enviar.</small></label>'+
+          '<div class="envio__lado">'+
+            '<div class="envio__dados">'+
+              '<span>LINK</span><code>' + Q.esc(location.origin + '/') + '</code>'+
+              '<span>USUÁRIO</span><code>' + Q.esc(r.usuario) + '</code>'+
+              '<span>SENHA</span><code>' + Q.esc(r.chave) + '</code>'+
+            '</div>'+
+            '<button class="btn" type="button" id="envioWhats">' + (num ? 'Enviar no WhatsApp' : 'Abrir no WhatsApp') + '</button>'+
+            (num ? '<small class="envio__pe">Para +' + Q.esc(num) + '</small>' : '<small class="envio__pe">Sem celular válido no cadastro — você escolhe o contato.</small>')+
+            '<label><b>E-mail da pessoa</b><input type="email" id="envioEmail" value="' + Q.esc(u.Email || '') + '" placeholder="nome@empresa.com.br" autocomplete="off"></label>'+
+            '<button class="btn neutro" type="button" id="envioAgora">Enviar e-mail agora</button>'+
+            '<button class="btn neutro" type="button" id="envioOutlook">' +
+              (aparelho === 'android' ? 'Enviar pelo Outlook (app de e-mail)' : celular ? 'Enviar pelo app do Outlook' : 'Enviar pelo Outlook') + '</button>'+
+            '<div class="envio__outros">'+
+              '<button class="mini" type="button" id="envioGmail">Gmail</button>'+
+              (aparelho === 'android' ? '' : '<button class="mini" type="button" id="envioOutro">' + (celular ? 'App de e-mail do celular' : 'Outro programa') + '</button>')+
+              '<button class="mini" type="button" id="envioCopiarEmail">Copiar e-mail</button>'+
+            '</div>'+
+            '<small class="envio__pe">' + (aparelho === 'android'
+              ? 'No Android abre a mensagem pronta no aplicativo de e-mail; se aparecer a lista, escolha o Outlook.'
+              : celular ? '“Enviar pelo app do Outlook” precisa do aplicativo instalado. Sem ele, use “App de e-mail do celular”.'
+              : '“Enviar pelo Outlook” abre a mensagem pronta no Outlook do navegador, na sua conta da Sinergia.') +
+              ' Para guardar o e-mail no cadastro, use Editar.</small>'+
+            '<button class="btn neutro" type="button" id="envioCopiar">Copiar mensagem</button>'+
+            '<button class="mini" type="button" id="envioFeito">✓ Marcar como enviado (mandei por outro meio)</button>'+
+          '</div>'+
+        '</div>'+
+      '</div>');
+    document.getElementById('modalBox').className = 'box box--larga';
+    function $e(id){ return document.getElementById(id); }
+    function texto(){ return $e('envioTexto').value; }
+    function para(){ return $e('envioEmail').value.trim(); }
+    function aviso(t, erro){ var a = $e('envioAviso'); a.textContent = t; a.className = 'aviso-box' + (erro ? ' erro' : ''); a.hidden = !t; }
+    function exigirEmail(){ if (emailValido(para())) return true; aviso('Informe um e-mail válido.', true); $e('envioEmail').focus(); return false; }
+    function concluir(){ setTimeout(fecharModal, 400); }
+    function copiar(t, ok){
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ aviso(ok); },
+        function(){ aviso('Não consegui copiar. Selecione o texto e copie com Ctrl+C.', true); });
+      else { aviso('Não consegui copiar. Selecione o texto e copie com Ctrl+C.', true); }
+    }
+    $e('envioWhats').addEventListener('click', function(){
+      window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(texto()), '_blank', 'noopener');
+      concluir();
+    });
+    $e('envioAgora').addEventListener('click', function(){
+      if (!exigirEmail()) return;
+      var b = this, s = Q.sessao();
+      b.disabled = true; b.textContent = 'Enviando…'; aviso('');
+      Q.post({ acao:'enviarAcessoEmail', id:u.ID, para:para(), assunto:ASSUNTO_ACESSO, texto:texto(), usuarioId: s && s.id })
+        .then(function(x){
+          b.disabled = false; b.textContent = 'Enviar e-mail agora';
+          if (!x || x.ok === false) return aviso((x && x.erro) || 'Não foi possível enviar agora. Use o Outlook ou o Gmail.', true);
+          aviso(x.aviso || 'E-mail enviado.');
+        }).catch(function(){ b.disabled = false; b.textContent = 'Enviar e-mail agora';
+          aviso('Não foi possível enviar agora. Tente de novo ou use o Outlook.', true); });
+    });
+    $e('envioOutlook').addEventListener('click', function(){
+      if (!exigirEmail()) return;
+      var l = linksDeEmail(para(), ASSUNTO_ACESSO, texto());
+      if (!celular) {
+        var w = window.open(l.outlook, '_blank');
+        if (w) { w.opener = null; concluir(); }
+        else aviso('O navegador bloqueou a janela do Outlook. Permita janelas deste site ou use “Copiar mensagem”.', true);
+        return;
+      }
+      /* CELULAR: o Outlook da web nao abre a mensagem nova no navegador do telefone. No
+         Android, `ms-outlook://` falha no Chrome, entao vai `mailto:` (o Outlook aparece
+         na lista de apps); no iPhone, o app do Outlook abre direto. */
+      var saiu = false;
+      function ver(){ if (document.visibilityState === 'hidden') saiu = true; }
+      document.addEventListener('visibilitychange', ver);
+      setTimeout(function(){ document.removeEventListener('visibilitychange', ver); if (saiu) concluir(); }, 1500);
+      if (aparelho === 'android') { location.href = l.mailto; return; }
+      location.href = l.appOutlook;
+      setTimeout(function(){ if (!saiu && document.visibilityState === 'visible')
+        aviso('Se o aplicativo do Outlook não abriu, use “App de e-mail do celular” ou “Copiar e-mail”.', true); }, 2000);
+    });
+    $e('envioGmail').addEventListener('click', function(){
+      if (!exigirEmail()) return;
+      window.open(linksDeEmail(para(), ASSUNTO_ACESSO, texto()).gmail, '_blank', 'noopener');
+    });
+    if ($e('envioOutro')) $e('envioOutro').addEventListener('click', function(){
+      if (!exigirEmail()) return;
+      location.href = linksDeEmail(para(), ASSUNTO_ACESSO, texto()).mailto;
+    });
+    $e('envioCopiarEmail').addEventListener('click', function(){
+      if (!exigirEmail()) return;
+      copiar('Para: ' + para() + '\nAssunto: ' + ASSUNTO_ACESSO + '\n\n' + texto(),
+             'E-mail copiado (destinatário, assunto e texto). Cole numa mensagem nova.');
+    });
+    $e('envioCopiar').addEventListener('click', function(){
+      copiar(texto(), 'Mensagem copiada. Cole no WhatsApp ou onde preferir.');
+    });
+    $e('envioFeito').addEventListener('click', function(){ Q.toast('Marcado como enviado.', 'ok'); concluir(); });
   }
 
   function ligarBotoesUsuarios(){

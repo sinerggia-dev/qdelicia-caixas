@@ -32240,5 +32240,23 @@ console.log('\n# recuperar a senha pelo e-mail, e a senha sem maiúscula automá
     'o cartão fala com as duas rotas, e só se liga se existir — ouvinte em elemento ausente mataria o Entrar');
 })();
 
+console.log('\n# a janela "Enviar acesso", no molde do Manual Digital');
+(function(){
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var f = fonteDaFuncao(adm, 'abrirEnvioAcesso');
+  ['envioTexto','envioWhats','envioEmail','envioAgora','envioOutlook','envioGmail','envioCopiarEmail','envioCopiar','envioFeito']
+    .forEach(function(id){ ok(f.indexOf('id="' + id + '"') >= 0 && f.indexOf("'" + id + "'") >= 0,
+      'a janela tem e liga o ' + id); });
+  ok(/acao:'enviarAcessoEmail'/.test(f) && /texto:texto\(\)/.test(f),
+    '"Enviar e-mail agora" manda o texto COMO ESTÁ na caixa, editado ou não');
+  ok(/abrirEnvioAcesso\(u, r\)/.test(fonteDaFuncao(adm, 'mandarChaveWhatsapp')),
+    'e é ela que abre depois de sortear a senha');
+  var l = new Function(fonteDaFuncao(adm, 'linksDeEmail') + '\n return linksDeEmail;')()('a@b.com', 'Assunto', 'Linha 1\nLinha 2');
+  ok(/^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?to=a%40b\.com&subject=Assunto&body=Linha%201%0ALinha%202$/.test(l.outlook) &&
+     /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=a%40b\.com&su=Assunto/.test(l.gmail) &&
+     /^mailto:a@b\.com\?subject=Assunto&body=/.test(l.mailto),
+    'os links do Outlook, do Gmail e do mailto levam destinatário, assunto e texto', l);
+})();
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
 process.exit(falhas ? 1 : 0);

@@ -1202,6 +1202,48 @@ async function main() {
     alvoW.ativo = true;
     ok(ki.ok === false && /desativad/.test(ki.erro), 'e não manda chave para quem está desativado', ki);
 
+    /* ===== MICROSOFT 365 PRIMEIRO, E O "ENVIAR E-MAIL AGORA" (29/11/2026) ===== */
+    {
+      const chamadas = [];
+      const fAntesG = global.fetch;
+      global.fetch = async (url, op) => {
+        chamadas.push({ url, body: op && op.body });
+        if (/login\.microsoftonline/.test(url)) return { ok: true, status: 200, json: async () => ({ access_token: 'tk', expires_in: 3600 }) };
+        if (/graph\.microsoft\.com/.test(url)) return { ok: true, status: 202, json: async () => ({}) };
+        return { ok: true, status: 200 };
+      };
+      Object.assign(process.env, { MS_TENANT_ID: 't', MS_CLIENT_ID: 'c', MS_CLIENT_SECRET: 's', MS_REMETENTE: 'alertas@sinerggia.com.br',
+                                   RESEND_API_KEY: 're_x' });
+      const alvoE = tabelas.usuarios.find((u) => u.id !== 'U001' && u.usuario);
+      const e1 = await POST({ acao: 'enviarAcessoEmail', id: alvoE.id, usuarioId: 'U001', para: 'Pessoa@Empresa.com.br',
+                              assunto: 'Seu acesso', texto: 'Olá <b>X</b>\nSenha: 123' });
+      const graph = chamadas.find((c) => /graph\.microsoft\.com\/v1\.0\/users\/alertas%40sinerggia\.com\.br\/sendMail/.test(c.url));
+      const corpo = graph ? JSON.parse(graph.body) : {};
+      ok(e1.ok && graph && !chamadas.some((c) => /resend/.test(c.url)),
+        'com as variáveis da Microsoft, o e-mail sai pela caixa da Sinergia — e não pelo Resend', chamadas.map((c) => c.url));
+      ok(corpo.message && corpo.message.toRecipients[0].emailAddress.address === 'pessoa@empresa.com.br' &&
+         /Olá &lt;b&gt;X&lt;\/b&gt;/.test(corpo.message.body.content) && /pre-line/.test(corpo.message.body.content),
+        'vai para o endereço digitado, com o texto escapado e as quebras de linha preservadas', corpo.message);
+      const e2 = await POST({ acao: 'enviarAcessoEmail', id: alvoE.id, usuarioId: 'U003', para: 'a@b.com', texto: 'x' });
+      ok(e2.ok === false, 'só o administrador manda o acesso por e-mail', e2);
+      const e3 = await POST({ acao: 'enviarAcessoEmail', id: 'NAOEXISTE', usuarioId: 'U001', para: 'a@b.com', texto: 'x' });
+      ok(e3.ok === false && /não encontrado/.test(e3.erro), 'e só para alguém do cadastro — a rota não é um carteiro genérico', e3);
+      const e4 = await POST({ acao: 'enviarAcessoEmail', id: alvoE.id, usuarioId: 'U001', para: 'sem-arroba', texto: 'x' });
+      ok(e4.ok === false && /inválido/.test(e4.erro), 'e-mail inválido é recusado', e4);
+      const est = await GET({ acao: 'estadoEmail' });
+      ok(est.ligado === true && est.microsoft === true, 'o estado do e-mail diz que a Microsoft está ligada', est);
+      global.fetch = async (url) => /login/.test(url)
+        ? { ok: false, status: 401, json: async () => ({ error_description: 'AADSTS7000215: Invalid client secret provided.\r\nTrace' }) }
+        : { ok: true, status: 202, json: async () => ({}) };
+      require('../api/_alerta.js')._zerarToken && require('../api/_alerta.js')._zerarToken();
+      await new Promise((r) => setTimeout(r, 5100));
+      const e5 = await POST({ acao: 'enviarAcessoEmail', id: alvoE.id, usuarioId: 'U001', para: 'a@b.com', texto: 'x' });
+      ok(e5.ok === false && /Invalid client secret/.test(e5.erro) && !/Trace/.test(e5.erro),
+        'quando a Microsoft recusa, o motivo dela chega inteiro à tela', e5);
+      ['MS_TENANT_ID', 'MS_CLIENT_ID', 'MS_CLIENT_SECRET', 'MS_REMETENTE', 'RESEND_API_KEY'].forEach((k) => delete process.env[k]);
+      global.fetch = fAntesG;
+    }
+
     /* ===== RECUPERAR A SENHA PELO E-MAIL (28/11/2026) ===== */
     {
       const adm = tabelas.usuarios.find((u) => u.id === 'U001');

@@ -310,6 +310,18 @@ recusado**, vira `pedidos_senha` para o escritório, e o código que ninguém re
 **sem domínio verificado no Resend, ele só entrega ao dono da conta** — para os outros o caminho
 cai sempre no pedido ao escritório.
 
+**A janela "Enviar acesso" segue a do Manual Digital (29/11/2026, a pedido).** Depois de sortear a
+senha, `abrirEnvioAcesso()` mostra a mensagem editável, o quadro LINK/USUÁRIO/SENHA, o WhatsApp e os
+caminhos de e-mail: **Enviar e-mail agora** (rota `enviarAcessoEmail`, só ADMIN, só para alguém do
+cadastro), Outlook (web no computador; `mailto:` no Android, `ms-outlook://` no iPhone), Gmail,
+outro programa e copiar. Todos usam o texto **como está na caixa**. "Marcar como enviado" só fecha —
+diferente do Manual, aqui não há registro de envio.
+
+**O e-mail sai pela Microsoft 365 primeiro.** `_alerta.js` tenta o Graph (`MS_TENANT_ID`,
+`MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_REMETENTE` — o mesmo app do Entra que o Manual Digital usa) e só
+cai no Resend sem elas. Pelo Graph entrega para qualquer endereço; o Resend sem domínio, só ao dono
+da conta. `estadoEmail` diz `ligado` e `microsoft`, nunca os valores.
+
 **O teclado punha maiúscula na senha.** Com o olho aberto o campo vira `type=text`, e o Android
 capitaliza a primeira letra sozinho: a senha certa chegava errada, sem pista. `olhoDeSenha()` agora
 põe `autocapitalize=none`, `autocorrect=off` e `spellcheck=false` em todo campo de senha.

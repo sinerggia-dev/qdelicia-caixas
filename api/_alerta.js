@@ -71,12 +71,70 @@ function resumoDoPedido(p) {
 var ultimoEnvio = 0, seguradas = 0;
 var INTERVALO_MS = 60 * 1000;
 
+/* DOIS CAMINHOS, e o primeiro configurado vale (29/11/2026):
+ *  1) MICROSOFT 365, pelo Microsoft Graph — a caixa da Sinergia, o mesmo app registrado no
+ *     Entra que o Manual Digital ja' usa: MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET e
+ *     MS_REMETENTE. Entrega para QUALQUER endereco, sai com o nome da empresa;
+ *  2) RESEND — RESEND_API_KEY. Sem dominio verificado ele so' entrega ao dono da conta.
+ * Nenhuma chave mora no repositorio: as quatro (ou a uma) vivem nas variaveis da Vercel. */
+function graphOk() {
+  return !!(process.env.MS_TENANT_ID && process.env.MS_CLIENT_ID &&
+            process.env.MS_CLIENT_SECRET && process.env.MS_REMETENTE);
+}
+function emailLigado() { return graphOk() || !!process.env.RESEND_API_KEY; }
+
+var tokenMs = null;
+async function comPrazo(url, opcoes, ms) {
+  var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var t = ctl ? setTimeout(function () { ctl.abort(); }, ms) : null;
+  try { opcoes.signal = ctl ? ctl.signal : undefined; return await fetch(url, opcoes); }
+  finally { if (t) clearTimeout(t); }
+}
+async function tokenGraph() {
+  if (tokenMs && tokenMs.ate > Date.now() + 60000) return tokenMs.valor;
+  var corpo = 'client_id=' + encodeURIComponent(process.env.MS_CLIENT_ID) +
+    '&client_secret=' + encodeURIComponent(process.env.MS_CLIENT_SECRET) +
+    '&scope=' + encodeURIComponent('https://graph.microsoft.com/.default') +
+    '&grant_type=client_credentials';
+  var r = await comPrazo('https://login.microsoftonline.com/' +
+    encodeURIComponent(process.env.MS_TENANT_ID) + '/oauth2/v2.0/token',
+    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo }, 8000);
+  var j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || !j.access_token) {
+    throw new Error('Microsoft recusou o login do aplicativo: ' +
+      String(j.error_description || r.status).split('\r')[0].slice(0, 200));
+  }
+  tokenMs = { valor: j.access_token, ate: Date.now() + (j.expires_in || 3000) * 1000 };
+  return tokenMs.valor;
+}
+async function enviarGraph(para, assunto, html) {
+  var r = await comPrazo('https://graph.microsoft.com/v1.0/users/' +
+    encodeURIComponent(process.env.MS_REMETENTE) + '/sendMail', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + (await tokenGraph()), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { subject: assunto, body: { contentType: 'HTML', content: html },
+      toRecipients: para.map(function (x) { return { emailAddress: { address: x } }; }) },
+      saveToSentItems: false })
+  }, 8000);
+  if (r.status !== 202) {
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    throw new Error(('Microsoft Graph ' + r.status + ': ' + ((j.error && j.error.code) || '') + ' ' +
+      ((j.error && j.error.message) || '')).slice(0, 240));
+  }
+}
+
 /* `destino` e' opcional: sem ele vai para o administrador (`ALERTA_EMAIL`). Com ele,
-   vai para quem pediu — e' o codigo de recuperar a senha. */
+   vai para quem pediu — o codigo de recuperar a senha, o acesso de alguem novo. */
 async function enviarEmail(assunto, html, destino) {
-  var chave = process.env.RESEND_API_KEY || '';
   var para = destino || process.env.ALERTA_EMAIL || '';
-  if (!chave || !para) return { enviado: false, motivo: 'sem RESEND_API_KEY ou ALERTA_EMAIL' };
+  if (!emailLigado()) return { enviado: false, motivo: 'e-mail desligado: faltam as variáveis da Microsoft (MS_*) ou a RESEND_API_KEY na Vercel' };
+  if (!para) return { enviado: false, motivo: 'sem destinatário (ALERTA_EMAIL vazio)' };
+  var lista = para.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  if (graphOk()) {
+    try { await enviarGraph(lista, assunto, html); return { enviado: true, motivo: '' }; }
+    catch (e) { return { enviado: false, motivo: String(e && e.message || e) }; }
+  }
+  var chave = process.env.RESEND_API_KEY;
   var de = process.env.ALERTA_REMETENTE || 'Controle de Caixas <onboarding@resend.dev>';
   var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   var t = ctl ? setTimeout(function () { ctl.abort(); }, 4000) : null;
@@ -84,8 +142,7 @@ async function enviarEmail(assunto, html, destino) {
     var r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + chave, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: de, to: para.split(',').map(function (x) { return x.trim(); }),
-                             subject: assunto, html: html }),
+      body: JSON.stringify({ from: de, to: lista, subject: assunto, html: html }),
       signal: ctl ? ctl.signal : undefined
     });
     var detalhe = '';
@@ -150,7 +207,9 @@ async function falhaDeGravacao(db, p, e, agora) {
 }
 
 module.exports = {
+  emailLigado: emailLigado, graphOk: graphOk,
   falhaDeGravacao: falhaDeGravacao, limparPayload: limparPayload,
   resumoDoPedido: resumoDoPedido, enviarEmail: enviarEmail,
-  _zerarFreio: function () { ultimoEnvio = 0; seguradas = 0; }
+  _zerarFreio: function () { ultimoEnvio = 0; seguradas = 0; },
+  _zerarToken: function () { tokenMs = null; }
 };
