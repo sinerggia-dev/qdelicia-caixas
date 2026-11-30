@@ -122,6 +122,24 @@ devolve o usuário, mas as chamadas seguintes não carregam prova de quem é. Um
 própria chave. Herdado do Apps Script e mantido na migração. Enquanto for app de teste, tudo
 bem; virando operação real, é Supabase Auth com checagem de perfil em cada rota.
 
+## Painel Vitrine e Painel Decisão (30/11/2026, a pedido)
+
+Duas páginas do painel logo abaixo do Painel de Ativos (`pgVitrine`, `pgDecisao`), vindas dos
+modelos aprovados no artefato de design. Moram num `<script>` próprio no fim do `admin.html`
+(`window.abrirPainelUnidade`), e **não têm rota nova**: calculam na tela a partir de
+`movimentos` (`resumo:1`), `painel` e `dados`, guardados por 60s para as duas páginas.
+
+- **Matriz** = FILIAL cujo nome começa com "Matriz" (GALPAO, se um dia existir). As outras FILIAL
+  são as filiais. Na Matriz: saiu/voltou; na filial: recebeu/devolveu. Fora: cancelado, teste,
+  declaração. A quantidade é a régua `qtdQueConta` do painel, exportada em `window`.
+- O **saldo** da Decisão vem do `painel` (o mesmo do Painel de Ativos); a Vitrine soma o período.
+- **Cor por unidade** = tokens `--un1..--un5` (+ `-s`), mapa fixo por id (L001, L019, L021, L016,
+  L017 — as do modelo); unidade nova pega a próxima livre.
+- Alertas: rota com caixa >30 dias (urgente) ou 16–30 (atenção); taxa 7 dias <60% urgente,
+  60–80% atenção; filial acumulando 6 de 6 semanas; rotas com saldo negativo; tipos negativos.
+- Aba nova nasce negada: a migração `2026-11-30-abas-vitrine-decisao` marcou só os ADMIN. Para
+  gerente ver, marcar no cadastro.
+
 ## Não existe valor em dinheiro
 
 Removido em setembro/2026 a pedido do usuário. Não há preço de caixa, KPI de valor exposto, coluna
