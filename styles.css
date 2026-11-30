@@ -4768,7 +4768,7 @@ tr.lin-item > td:first-child{padding-left:30px;
 .k-verde{--kc:var(--verde);--kt:var(--verde)} .k-azul{--kc:var(--azul);--kt:var(--azul)}
 .k-verm{--kc:var(--vermelho);--kt:var(--vermelho)} .k-ambar{--kc:var(--ambar);--kt:var(--ambar)}
 .k-neutro{--kc:var(--neutro)} .t-verde{--kt:var(--verde)} .t-verm{--kt:var(--vermelho)} .t-ambar{--kt:var(--ambar)}
-.pu-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.pu-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
 .pu-card{text-align:left;padding:0;font:inherit;background:var(--surface);border:1px solid var(--linha);border-radius:14px;
   overflow:hidden;cursor:pointer;color:var(--txt);display:flex;flex-direction:column;min-width:0;box-shadow:var(--sombra)}
 .pu-card[aria-pressed="true"]{border:2px solid var(--uc)}
@@ -4818,7 +4818,7 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-nota{margin:0;font-size:12px;color:var(--txt3)}
 .pu-aviso{display:flex;gap:12px;align-items:flex-start;background:var(--ambar-claro);border:1px solid var(--ambar);
   border-radius:12px;padding:12px 16px;font-size:13px;color:var(--txt)}
-.pu-alertas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.pu-alertas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
 .pu-alerta{background:var(--surface);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .pu-alerta .pu-acab{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--txt2)}
 .pu-alerta .onde{display:flex;align-items:center;gap:6px}
@@ -4833,7 +4833,7 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-h2 span{font-size:13px;color:var(--txt2)}
 .pu-pilha{display:flex;height:28px;border-radius:8px;overflow:hidden;gap:2px}
 .pu-pilha div{min-width:2px;background:var(--fc,var(--neutro))}
-.pu-onde{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 20px}
+.pu-onde{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px 20px}
 .pu-onde .r{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txt2)}
 .pu-onde .r i{width:10px;height:10px;border-radius:3px;background:var(--fc,var(--neutro));flex:none}
 .pu-onde .v{font-size:19px;font-weight:600}
@@ -4869,3 +4869,53 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-link{border:0;background:none;padding:0;font:inherit;color:var(--marca-txt);text-decoration:underline;cursor:pointer}
 .pu-campo{flex-wrap:wrap;max-width:100%;box-sizing:border-box}
 .pu-campo input{min-width:0;flex:1 1 120px}
+/* NO CELULAR (Android e iPhone). A tabela vira um cartao por unidade, com o nome da
+   coluna ao lado de cada numero: rolar de lado uma tabela de oito colunas com o dedo
+   esconde justamente a coluna que se procura. Campos em 16px porque o Safari do iPhone
+   da zoom sozinho em campo menor. Alvos de toque com 44px, como no resto do app. */
+@media (max-width:720px){
+  .pu{gap:12px}
+  .pu-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;width:100%}
+  .pu-chip{flex:none;min-height:44px}
+  .pu-ctl{width:100%}
+  .pu-ctl > *{flex:1 1 auto}
+  .pu-seg button{min-height:44px;flex:1}
+  .pu-campo{width:100%;padding:6px 8px 6px 12px}
+  .pu-campo input,.pu-campo select,.pu-busca input{font-size:16px;min-height:40px}
+  .pu-busca{width:100%} .pu-busca input{width:100%}
+  .pu-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pu-kpi{padding:10px 12px} .pu-kpi .v{font-size:21px}
+  .pu-box__cab,.pu-box__corpo{padding:12px 14px}
+  .pu-tab--cartao thead{display:none}
+  .pu-tab--cartao tr{display:block;padding:10px 14px;border-top:1px solid var(--linha)}
+  .pu-tab--cartao td{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:4px 0;border:0;text-align:right}
+  .pu-tab--cartao td:first-child{display:block;padding:0 0 6px;text-align:left}
+  .pu-tab--cartao td[data-r]::before{content:attr(data-r);font-size:12px;color:var(--txt3);text-align:left;
+    font-family:var(--fonte)}
+  .pu-tab--cartao td.pu-num > div{display:inline}
+  .pu-tab--cartao td.pu-num > div + div::before{content:' / ';color:var(--txt3)}
+  .pu-tab--cartao td[data-r="6 semanas"]{flex-wrap:wrap}
+  .pu-tab--cartao .pu-sem-t{width:100%;text-align:right}
+  .pu-tempo{grid-template-columns:1fr;gap:6px}
+  .pu-rodape{flex-direction:column}
+}
+@media (max-width:720px){
+  /* Hoje e Caixa dividem uma linha; o periodo ganha a sua, com o rotulo em cima — lado a
+     lado, as duas datas nao cabiam e o ano saia cortado. */
+  .pu-campo--per{order:3;display:grid;grid-template-columns:1fr auto 1fr;gap:6px 8px}
+  .pu-campo--per .pu-campo__t{grid-column:1/-1}
+  .pu-campo--per input{width:100%}
+  /* O cartao da unidade fica mais baixo: anel ao lado da legenda, tipos em duas colunas. */
+  .pu-card__corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px;padding:12px 14px}
+  .pu-anel{flex-direction:column;align-items:flex-start;gap:6px}
+  .pu-leg{justify-content:center}
+  .pu-tipos{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+  .pu-tipos .t{grid-column:1/-1}
+}
+@media (max-width:720px){
+  .pu-ctl > .pu-seg{flex:0 0 96px}
+  .pu-ctl > .pu-campo:not(.pu-campo--per){width:auto;flex:1 1 0}
+  .pu-tab--cartao td.pu-num{display:grid;grid-template-columns:1fr auto auto;gap:0 4px}
+}
+@media (max-width:720px){ .pu-tab--cartao td[data-r]::before{font-weight:400} }

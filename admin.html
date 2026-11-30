@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=e61268b6">
+<link rel="stylesheet" href="styles.css?v=8cb39e03">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17767,9 +17767,9 @@
       var saldo = s === 0 ? '0' : (s > 0 ? (v.u.matriz ? '−' : '+') : (v.u.matriz ? '+' : '−')) + f(Math.abs(s));
       var cs = s === 0 ? '' : v.u.matriz ? (s > 0 ? ' t-verm' : ' t-verde') : ' t-ambar';
       return '<tr class="pu-u' + v.u.cor + '"><td><div class="nome">' + esc(v.u.curto) + '</div><div class="sub">' + r.a.toLowerCase() + ' / ' + r.b.toLowerCase() + '</div></td>' +
-        v.x.porTipo.map(function(p){ return '<td class="pu-num"><div>' + (p.a ? f(p.a) : '—') + '</div><div class="sub">' + (p.b ? f(p.b) : '—') + '</div></td>'; }).join('') +
-        '<td class="pu-num forte"><div>' + (sa ? f(sa) : '—') + '</div><div class="sub">' + (sb ? f(sb) : '—') + '</div></td>' +
-        '<td class="pu-num forte pu-kv' + cs + '">' + saldo + '</td></tr>';
+        v.x.porTipo.map(function(p){ return '<td class="pu-num" data-r="' + esc(p.t) + '"><div>' + (p.a ? f(p.a) : '—') + '</div><div class="sub">' + (p.b ? f(p.b) : '—') + '</div></td>'; }).join('') +
+        '<td class="pu-num forte" data-r="Total"><div>' + (sa ? f(sa) : '—') + '</div><div class="sub">' + (sb ? f(sb) : '—') + '</div></td>' +
+        '<td class="pu-num forte pu-kv' + cs + '" data-r="Saldo">' + saldo + '</td></tr>';
     }).join('') || '<tr><td colspan="' + (BASE.tipos.length + 3) + '" class="pu-vazio">Nenhuma unidade com esse nome.</td></tr>';
 
     var segs = [['todas', 'Todas'], ['matriz', 'Matriz'], ['filiais', 'Filiais']].map(function(s){
@@ -17789,7 +17789,7 @@
       '<div class="pu-barra"><div class="pu-chips" role="group" aria-label="Unidade">' + chips + '</div>' +
         '<div class="pu-ctl">' +
           '<div class="pu-seg"><button type="button" data-pu-hoje aria-pressed="' + EST.hoje + '">Hoje</button></div>' +
-          '<label class="pu-campo">Período <input type="date" data-pu-de value="' + per[0] + '" aria-label="Data inicial"> até ' +
+          '<label class="pu-campo pu-campo--per"><span class="pu-campo__t">Período</span> <input type="date" data-pu-de value="' + per[0] + '" aria-label="Data inicial"> <span>até</span> ' +
             '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
           '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
         '</div></div>' +
@@ -17800,7 +17800,7 @@
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
         '<div class="pu-seg" role="group" aria-label="Mostrar">' + segs + '</div>' +
         '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button></div></div>' +
-        '<div class="pu-rolar"><table class="pu-tab"><thead><tr><th>Unidade</th>' +
+        '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th>' +
           BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
         ', o primeiro lançamento — sem a contagem inicial, por isso a Matriz aparece negativa.</p>';
@@ -17950,15 +17950,15 @@
       var dias = v.ultDia ? diasEntre(v.ultDia, h) : null;
       var tend = v.acum === 6 ? (v.u.matriz ? 'saiu mais do que voltou nas 6' : 'acumulou nas 6 semanas') : 'acumulou em ' + v.acum + ' de 6';
       return '<tr class="pu-u' + v.u.cor + '"><td><div class="nome">' + esc(v.u.curto) + '</div><div class="sub">' + (v.u.matriz ? 'Matriz' : 'Filial') + '</div></td>' +
-        '<td class="pu-num forte' + (v.u.matriz && v.saldo < 0 ? ' pu-kv t-verm' : '') + '">' + (v.u.matriz ? (v.saldo < 0 ? f(-v.saldo) + ' fora' : sinal(v.saldo)) : (v.saldo > 0 ? '+' : '') + sinal(v.saldo)) + '</td>' +
-        '<td class="pu-num">' + (v.u.matriz ? f(v.b7) + ' / ' + f(v.a7) : f(v.a7) + ' / ' + f(v.b7)) + '</td>' +
-        '<td class="pu-num forte pu-kv ' + corTaxa(v.t7) + '">' + pct(v.t7) + '</td>' +
-        '<td class="pu-num sub">' + pct(v.tt) + '</td>' +
-        '<td class="esq"><div class="pu-sem" role="img" aria-label="' + esc(tend) + '">' + v.net.map(function(n){
+        '<td class="pu-num forte' + (v.u.matriz && v.saldo < 0 ? ' pu-kv t-verm' : '') + '" data-r="Saldo">' + (v.u.matriz ? (v.saldo < 0 ? f(-v.saldo) + ' fora' : sinal(v.saldo)) : (v.saldo > 0 ? '+' : '') + sinal(v.saldo)) + '</td>' +
+        '<td class="pu-num" data-r="7 dias: entrou / saiu">' + (v.u.matriz ? f(v.b7) + ' / ' + f(v.a7) : f(v.a7) + ' / ' + f(v.b7)) + '</td>' +
+        '<td class="pu-num forte pu-kv ' + corTaxa(v.t7) + '" data-r="Taxa 7 dias">' + pct(v.t7) + '</td>' +
+        '<td class="pu-num sub" data-r="Taxa desde ' + br(BASE.inicio) + '">' + pct(v.tt) + '</td>' +
+        '<td class="esq" data-r="6 semanas"><div class="pu-sem" role="img" aria-label="' + esc(tend) + '">' + v.net.map(function(n){
           return '<div><div class="c"><i style="height:' + (n > 0 ? Math.round(n / max * 20) : 0) + 'px"></i></div><div class="b"><i style="height:' + (n < 0 ? Math.round(-n / max * 20) : 0) + 'px"></i></div></div>';
         }).join('') + '</div><div class="pu-sem-t">' + esc(tend) + '</div></td>' +
-        '<td class="esq' + (dias !== null && dias >= 3 ? ' ult-velho' : '') + '">' + (dias === null ? '—' : dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : 'há ' + dias + ' dias (' + br(v.ultDia) + ')') + '</td>' +
-        '<td class="esq"><span class="pu-st ' + st[1] + '">' + st[0] + '</span></td></tr>';
+        '<td class="esq' + (dias !== null && dias >= 3 ? ' ult-velho' : '') + '" data-r="Último movimento">' + (dias === null ? '—' : dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : 'há ' + dias + ' dias (' + br(v.ultDia) + ')') + '</td>' +
+        '<td class="esq" data-r="Situação"><span class="pu-st ' + st[1] + '">' + st[0] + '</span></td></tr>';
     }).join('');
 
     /* ---- ha quanto tempo estao fora ---- */
@@ -17988,7 +17988,7 @@
           (semOrigem ? '<span>' + f(semOrigem) + ' caixas voltaram à Matriz sem origem registrada.</span>' : '') + '</div>' : '') +
         '</div></section>' +
       '<section class="pu-box"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span></div>' +
-        '<div class="pu-rolar"><table class="pu-tab"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
+        '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
         '<th class="esq">6 semanas</th><th class="esq">Último movimento</th><th class="esq">Situação</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
         '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que devolveu mais do que recebeu</span>' +
         '<span>semanas de ' + br(semanas[0][0]) + ' a ' + br(semanas[5][1]) + '</span></div></section>' +
