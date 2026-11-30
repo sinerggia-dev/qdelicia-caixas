@@ -138,6 +138,12 @@ var OPERACOES = [
    o proprio erro. */
 var ABAS = [
   { ID: 'pgRetornos',   Nome: 'Painel de Ativos' },
+  /* AS DUAS LEITURAS POR UNIDADE (30/11/2026, a pedido), logo abaixo do Painel de
+     Ativos: a Vitrine mostra os numeros da Matriz e de cada filial; a Decisao, o que pede
+     acao. Nao sao `sensivel`: so leem. Como toda aba nova, nascem NEGADAS para quem tem
+     lista — a migracao `2026-11-30-abas-vitrine-decisao` marcou os administradores. */
+  { ID: 'pgVitrine',    Nome: 'Painel Vitrine' },
+  { ID: 'pgDecisao',    Nome: 'Painel Decisão' },
   { ID: 'pgPainel',     Nome: 'Painel' },
   { ID: 'pgExtrato',    Nome: 'Extratos' },
   /* `sensivel` nao quer mais dizer "so admin" — o administrador pode conceder estas

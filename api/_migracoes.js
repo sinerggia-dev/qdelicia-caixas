@@ -1000,5 +1000,20 @@ module.exports = [
       "alter table public.codigos_senha",
       "  add column if not exists enviado boolean not null default true;"
     ].join('\n')
+  },
+  {
+    id: '2026-11-30-abas-vitrine-decisao',
+    nota: 'o Painel Vitrine e o Painel Decisao entram na lista de abas dos administradores',
+    sql: [
+      "-- Aba nova nasce NEGADA para quem tem lista (marcar e conceder). Os administradores",
+      "-- pediram as duas; os outros recebem quando o escritorio marcar no cadastro.",
+      "-- Admin de lista VAZIA ja ve tudo e fica como esta. Repetivel: so acrescenta o que falta.",
+      "update public.usuarios set abas = abas || '[\"pgVitrine\"]'::jsonb",
+      "  where upper(coalesce(perfil,'')) = 'ADMIN' and jsonb_array_length(abas) > 0",
+      "    and not (abas @> '[\"pgVitrine\"]'::jsonb);",
+      "update public.usuarios set abas = abas || '[\"pgDecisao\"]'::jsonb",
+      "  where upper(coalesce(perfil,'')) = 'ADMIN' and jsonb_array_length(abas) > 0",
+      "    and not (abas @> '[\"pgDecisao\"]'::jsonb);"
+    ].join('\n')
   }
 ];

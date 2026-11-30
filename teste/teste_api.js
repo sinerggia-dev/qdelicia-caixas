@@ -3903,7 +3903,10 @@ console.log('\n== quais abas do painel a pessoa ve ==');
      mostram dado de operação: elas explicam o sistema. Estão aqui porque é ESTE
      catálogo que enche a lista de abas do formulário — fora dele, não haveria como
      concedê-las a ninguém, e elas nasceriam invisíveis para sempre. */
-  ok(F.ABAS.length === 15 && F.ABAS[0].ID === 'pgRetornos',
+  /* DEZESSETE desde 30/11/2026: o Painel Vitrine e o Painel Decisao entraram logo
+     depois do Painel de Ativos. */
+  ok(F.ABAS.length === 17 && F.ABAS[0].ID === 'pgRetornos' &&
+     F.ABAS[1].ID === 'pgVitrine' && F.ABAS[2].ID === 'pgDecisao',
     'a lista de abas mora no servidor, uma so para o formulario e para a tela',
     F.ABAS.map((a) => a.ID));
   /* Ajustes e Cadastros vem marcadas como SENSIVEIS na propria lista. Deixar isso

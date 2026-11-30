@@ -16962,6 +16962,9 @@ console.log('\n== a navegação separada por módulo ==');
    * encontrou as telas de lancar. Ele desceu para o fim da fila dos tutoriais porque e'
    * o unico que mostra os dois gestos seguidos: quem quer um so' acha antes. */
   ok(pares === 'pgRetornos>Painel de Ativos' +
+                /* AS DUAS LEITURAS POR UNIDADE logo abaixo do Painel de Ativos, a pedido
+                   (30/11/2026): primeiro a Vitrine, depois a Decisao. */
+                ' | pgVitrine>Painel Vitrine | pgDecisao>Painel Decisão' +
                 ' | pgMovimentos>Movimentos Gerais' +
                 ' | pgLancamentosMotorista>Movimentos Motoristas' +
                 /* A TELA CURTA LOGO DEPOIS DA LONGA: as duas leem a mesma lista, e

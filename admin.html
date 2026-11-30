@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=7dfeb9a0">
+<link rel="stylesheet" href="styles.css?v=e61268b6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -350,6 +350,20 @@
         </svg>
         <span class="nav-rotulo">Painel de Ativos</span>
       </button>
+      <button data-grupo="Operação" style="display:none" data-pagina="pgVitrine" data-acima="Operação">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+        </svg>
+        <span class="nav-rotulo">Painel Vitrine</span>
+      </button>
+      <button data-grupo="Operação" style="display:none" data-pagina="pgDecisao" data-acima="Operação">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>
+        </svg>
+        <span class="nav-rotulo">Painel Decisão</span>
+      </button>
       <button data-grupo="Operação" style="display:none" data-pagina="pgMovimentos" data-acima="Consulta">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -673,6 +687,21 @@
       <h2>Estoque nas unidades<span class="sub">Galpões e filiais. Precisa de um lançamento de Ajuste inicial para ficar correto.</span></h2>
       <div id="tabelaGalpoes"></div>
     </div>
+  </section>
+
+  <!-- ---------- PAINEL VITRINE ----------
+       Os numeros de cada unidade (Matriz e filiais): o que saiu e voltou na Matriz, o que
+       a filial recebeu e devolveu. Tudo e calculado na tela, a partir dos lancamentos —
+       quem desenha e `paineisUnidade`, no fim deste arquivo. -->
+  <section id="pgVitrine" class="pagina">
+    <div class="pu" id="puVitrine"><div class="pu-vazio">Carregando…</div></div>
+  </section>
+
+  <!-- ---------- PAINEL DECISAO ----------
+       A mesma conta, lida pelo que pede acao: alertas, onde estao as caixas, quem
+       acumula e ha quanto tempo. -->
+  <section id="pgDecisao" class="pagina">
+    <div class="pu" id="puDecisao"><div class="pu-vazio">Carregando…</div></div>
   </section>
 
   <!-- ---------- RETORNOS ---------- -->
@@ -2975,6 +3004,7 @@
     if (p==='pgLancamentosMotorista') { TELA_PARES = TELA_DECL; carregarDecl(); }
     if (p==='pgLancamentoMotorista')  { TELA_PARES = TELA_LANC; carregarDecl(); }
     if (p==='pgColunas') desenharColunas();
+    if ((p==='pgVitrine' || p==='pgDecisao') && window.abrirPainelUnidade) window.abrirPainelUnidade(p);
   };
 
   /* ---------------- selects e itens ---------------- */
@@ -10853,6 +10883,9 @@
       ? m.qtdEfetiva : m.qtd;
     return Number(q) || 0;
   }
+  /* A MESMA REGUA para o Painel Vitrine e o Painel Decisao, que moram noutro <script>
+     no fim do arquivo: uma segunda conta ali somaria a declarada crua. */
+  window.qtdQueConta = qtdQueConta;
 
   function sentidoDoMov(m){
     var t = String(m.tipo || '').toUpperCase();
@@ -17435,6 +17468,567 @@
   ligarArrastarFiltros();
 
   if (podeEntrar(Q.sessao())) abrirApp(); else iniciarLogin(motivoDaRecusa(Q.sessao()));
+})();
+</script>
+<script>
+/* ================== PAINEL VITRINE e PAINEL DECISAO ==================
+ *
+ * Duas leituras da MESMA conta por unidade — a Matriz e as filiais —, aprovadas como
+ * modelo em 30/11/2026 e trazidas para o painel a pedido, logo abaixo do Painel de
+ * Ativos. A Vitrine mostra os numeros; a Decisao mostra o que pede acao.
+ *
+ * A CONTA, nas duas:
+ *   - na MATRIZ o primeiro numero e o que SAIU dela e o segundo o que VOLTOU; a taxa e
+ *     voltou / saiu (taxa de retorno);
+ *   - na FILIAL o primeiro e o que ela RECEBEU e o segundo o que DEVOLVEU; a taxa e
+ *     devolveu / recebeu (taxa de devolucao).
+ *   Ficam fora: cancelado, teste e declaracao de motorista — nenhum mexe em caixa.
+ *
+ * TUDO E CALCULADO AQUI, a partir de tres leituras que ja existem (`movimentos` com
+ * `resumo`, `painel` e `dados`). Nenhuma rota nova: o servidor continua sendo um so, e
+ * o saldo que aparece e o MESMO que o Painel de Ativos mostra (vem do `painel`).
+ *
+ * QUEM E A MATRIZ: o local do tipo FILIAL cujo nome comeca com "Matriz" (hoje a Matriz
+ * Sao Vicente, L001). As outras FILIAL sao as filiais. Se um dia houver GALPAO, ele
+ * vale como Matriz.
+ *
+ * A COR DA UNIDADE e a mesma nas duas telas e foi a aprovada no modelo; unidade nova
+ * pega a proxima cor livre. As cores sao tokens (`--un1`..`--un5`), porque cor solta
+ * nao passa pela medicao de contraste nem acompanha o tema.
+ * ==================================================================== */
+(function(){
+  var Q = window.QDC;
+  var COR_FIXA = { L001: 1, L019: 2, L021: 3, L016: 4, L017: 5 };
+  var BASE = null, PEDINDO = null;
+  var EST = { u: 'todas', hoje: false, tipo: 'todas', de: '', ate: '', busca: '', seg: 'todas' };
+
+  function f(n){ return Number(n || 0).toLocaleString('pt-BR'); }
+  function sinal(n){ return (n < 0 ? '−' : '') + f(Math.abs(n)); }
+  function pct(t){ return (t === null || !isFinite(t)) ? '—' : (t * 100).toFixed(1).replace('.', ',') + '%'; }
+  function taxa(a, b){ return a ? b / a : null; }
+  function esc(t){ return Q.esc(String(t == null ? '' : t)); }
+  function dd(n){ return (n < 10 ? '0' : '') + n; }
+  function isoDe(d){ return d.getFullYear() + '-' + dd(d.getMonth() + 1) + '-' + dd(d.getDate()); }
+  function hoje(){ return isoDe(new Date()); }
+  function soma(iso, n){
+    var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    d.setDate(d.getDate() + n); return isoDe(d);
+  }
+  function diasEntre(a, b){
+    var pa = a.split('-'), pb = b.split('-');
+    return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 864e5);
+  }
+  function br(iso){ return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '—'; }
+  function semPrefixo(n){ return String(n || '').replace(/^(Matriz|Filial)\s+/i, ''); }
+  function alvo(p){ return document.getElementById(p === 'pgDecisao' ? 'puDecisao' : 'puVitrine'); }
+
+  /* ------------------------------ a carga ------------------------------ */
+  /* UMA CARGA PARA AS DUAS PAGINAS, guardada por um minuto: quem passa da Vitrine para
+     a Decisao nao espera a rede de novo, e o botao Atualizar sempre busca. */
+  function abrir(p, forcar){
+    if (BASE && !forcar && Date.now() - BASE.t < 60000) return desenhar(p);
+    var el = alvo(p);
+    if (!BASE && el) el.innerHTML = '<div class="pu-vazio">Carregando os lançamentos…</div>';
+    if (PEDINDO) return;
+    PEDINDO = Promise.all([
+      Q.get(Q.lendo({ acao: 'movimentos', resumo:1, limit: 1 })),
+      Q.get(Q.lendo({ acao: 'painel' })),
+      Q.get({ acao: 'dados' })
+    ]).then(function(r){
+      PEDINDO = null;
+      for (var i = 0; i < r.length; i++) if (!r[i] || r[i].ok === false) throw new Error((r[i] && r[i].erro) || 'falha ao ler');
+      BASE = preparar(r[0], r[1].painel || r[1], r[2]);
+      desenhar(p);
+    }).catch(function(e){
+      PEDINDO = null;
+      if (el) el.innerHTML = '<div class="aviso-box erro">Não deu para montar o painel: ' + esc(e.message) +
+        ' <button type="button" class="btn sec" data-pu-atualizar>Tentar de novo</button></div>';
+    });
+  }
+  window.abrirPainelUnidade = abrir;
+
+  function preparar(rm, painel, dados){
+    var locais = (dados && dados.locais) || [];
+    var porId = {}; locais.forEach(function(l){ porId[l.ID] = l; });
+    var tipos = ((dados && dados.tipos) || []).filter(function(t){ return Q.ativo ? Q.ativo(t.Ativo) : t.Ativo !== false; })
+      .map(function(t){ return { id: t.ID, nome: t.Nome }; });
+    var nomeTipo = {}; tipos.forEach(function(t){ nomeTipo[t.id] = t.nome; });
+
+    /* As unidades sao os galpoes do painel (o saldo deles ja vem do servidor). */
+    var gal = (painel && painel.galpoes) || [];
+    if (!gal.length) gal = locais.filter(function(l){ return /^(FILIAL|GALPAO)$/i.test(l.Tipo) && l.Ativo !== false; })
+      .map(function(l){ return { id: l.ID, nome: l.Nome, saldo: null, porTipo: {} }; });
+    var mat = gal.filter(function(g){ return porId[g.id] && /^GALPAO$/i.test(porId[g.id].Tipo); })[0] ||
+              gal.filter(function(g){ return /^matriz/i.test(g.nome); })[0] || gal[0];
+    var usadas = {}, livres = [1, 2, 3, 4, 5];
+    gal.forEach(function(g){ if (COR_FIXA[g.id]) usadas[COR_FIXA[g.id]] = true; });
+    livres = livres.filter(function(c){ return !usadas[c]; });
+    var unid = gal.map(function(g, i){
+      var cor = COR_FIXA[g.id] || livres.shift() || ((i % 5) + 1);
+      return { id: g.id, nome: g.nome, curto: semPrefixo(g.nome), matriz: mat && g.id === mat.id,
+               saldo: g.saldo, porTipoSaldo: g.porTipo || {}, cor: cor };
+    });
+    var ehUnid = {}; unid.forEach(function(u){ ehUnid[u.id] = u; });
+
+    function grupo(id){
+      if (!id) return 'Sem origem';
+      if (mat && id === mat.id) return 'Matriz';
+      if (ehUnid[id]) return 'Filiais';
+      var l = porId[id];
+      if (!l) return 'Outros';
+      if (/fornecedor/i.test(l.Nome)) return 'Fornecedor';
+      if (/^ROTA$/i.test(l.Tipo)) return 'Rotas';
+      if (/^CLIENTE$/i.test(l.Tipo)) return 'Clientes';
+      return 'Outros';
+    }
+
+    var movs = ((rm && rm.resumo) || (rm && rm.movimentos) || []).filter(function(m){
+      return !m.cancelado && !m.teste && !m.declaracao;
+    }).map(function(m){
+      var q = window.qtdQueConta(m);
+      return { o: m.origemId || '', d: m.destinoId || '', t: m.tipoCaixa || nomeTipo[m.tipoCaixaId] || '—',
+               q: q || 0, dia: String(m.dataRef || m.dataHora || '').slice(0, 10),
+               em: String(m.dataHora || m.dataRef || '') };
+    }).filter(function(m){ return m.q && m.dia; });
+
+    /* As filiais em ordem do que mais recebem: a maior primeiro, como no modelo. */
+    var recebido = {};
+    movs.forEach(function(m){ if (ehUnid[m.d]) recebido[m.d] = (recebido[m.d] || 0) + m.q; });
+    unid.sort(function(a, b){ return (b.matriz - a.matriz) || ((recebido[b.id] || 0) - (recebido[a.id] || 0)); });
+
+    var inicio = movs.reduce(function(m, x){ return !m || x.dia < m ? x.dia : m; }, '');
+    var tiposVistos = {};
+    movs.forEach(function(m){ tiposVistos[m.t] = true; });
+    var listaTipos = tipos.map(function(t){ return t.nome; }).filter(function(n){ return tiposVistos[n]; });
+    Object.keys(tiposVistos).forEach(function(n){ if (listaTipos.indexOf(n) < 0) listaTipos.push(n); });
+
+    return { t: Date.now(), movs: movs, unid: unid, grupo: grupo, tipos: listaTipos, nomeTipo: nomeTipo,
+             rotas: (painel && painel.rotas) || [], locaisPainel: (painel && painel.locais) || [],
+             inicio: inicio || hoje(), matriz: mat ? mat.id : '' };
+  }
+
+  /* Soma por unidade e por tipo. `s` saiu da unidade, `e` entrou; `pS` diz para onde
+     saiu e `dE` de onde entrou, pelo grupo do outro lado. */
+  function somar(movs, filtro){
+    var A = {};
+    BASE.unid.forEach(function(u){ A[u.id] = { tipos: {}, ult: '', ultDia: '' }; });
+    function t(u, tipo){
+      var x = A[u].tipos[tipo];
+      if (!x) x = A[u].tipos[tipo] = { s: 0, e: 0, pS: {}, dE: {} };
+      return x;
+    }
+    movs.forEach(function(m){
+      if (filtro && !filtro(m)) return;
+      if (A[m.o]){
+        var x = t(m.o, m.t), g = BASE.grupo(m.d);
+        x.s += m.q; x.pS[g] = (x.pS[g] || 0) + m.q;
+        if (m.em > A[m.o].ult) A[m.o].ult = m.em;
+        if (m.dia > A[m.o].ultDia) A[m.o].ultDia = m.dia;
+      }
+      if (A[m.d]){
+        var y = t(m.d, m.t), h = BASE.grupo(m.o);
+        y.e += m.q; y.dE[h] = (y.dE[h] || 0) + m.q;
+        if (m.em > A[m.d].ult) A[m.d].ult = m.em;
+        if (m.dia > A[m.d].ultDia) A[m.d].ultDia = m.dia;
+      }
+    });
+    return A;
+  }
+
+  /* Na Matriz: a = saiu, b = voltou. Na filial: a = recebeu, b = devolveu. */
+  function orientar(u, ag, escolhidos){
+    var porTipo = BASE.tipos.map(function(tp){
+      var r = ag.tipos[tp] || { s: 0, e: 0, pS: {}, dE: {} };
+      return u.matriz ? { t: tp, a: r.s, b: r.e, pA: r.pS, dB: r.dE } : { t: tp, a: r.e, b: r.s, pA: r.dE, dB: r.pS };
+    });
+    var sel = porTipo.filter(function(x){ return !escolhidos || escolhidos.indexOf(x.t) >= 0; });
+    function tot(k){ return sel.reduce(function(n, x){ return n + x[k]; }, 0); }
+    function grp(k){
+      var o = {};
+      sel.forEach(function(x){ Object.keys(x[k]).forEach(function(g){ o[g] = (o[g] || 0) + x[k][g]; }); });
+      return o;
+    }
+    return { a: tot('a'), b: tot('b'), pA: grp('pA'), dB: grp('dB'), porTipo: porTipo, sel: sel,
+             ult: ag.ult, ultDia: ag.ultDia };
+  }
+
+  /* As linhas "para onde / de onde". Na Matriz as tres de sempre aparecem mesmo zeradas,
+     e na ordem Filiais, Fornecedor, Rotas; o resto so se houver. */
+  function linhasGrupo(u, mapa, deOnde){
+    var ordem = u.matriz ? ['Filiais', 'Fornecedor', 'Rotas', 'Clientes', 'Sem origem', 'Outros']
+                         : ['Matriz', 'Fornecedor', 'Rotas', 'Filiais', 'Clientes', 'Sem origem', 'Outros'];
+    var nomesF = deOnde ? { Matriz: 'à Matriz', Fornecedor: 'ao Fornecedor', Rotas: 'a rotas', Filiais: 'a filiais', Clientes: 'a clientes' }
+                        : { Matriz: 'da Matriz', Fornecedor: 'do Fornecedor', Rotas: 'de rotas', Filiais: 'de filiais', Clientes: 'de clientes' };
+    return ordem.filter(function(g){
+      return (u.matriz && ['Filiais', 'Fornecedor', 'Rotas'].indexOf(g) >= 0) || mapa[g] > 0;
+    }).map(function(g){ return { k: u.matriz ? g : (nomesF[g] || g), v: f(mapa[g] || 0) }; });
+  }
+
+  function corTaxa(t){ return t === null ? '' : t >= 0.8 ? 't-verde' : t >= 0.6 ? 't-ambar' : 't-verm'; }
+  function situacao(t){
+    return t === null ? ['sem movimento', 'st-nada'] : t >= 0.8 ? ['bom', 'st-bom'] : t >= 0.6 ? ['atenção', 'st-atencao'] : ['baixo', 'st-baixo'];
+  }
+  function kpi(cls, rot, valor, linhas){
+    return '<div class="pu-kpi ' + cls + '"><span class="r">' + esc(rot) + '</span>' +
+      '<span class="v pu-num">' + esc(valor) + '</span><div>' +
+      (linhas || []).map(function(l){ return '<div class="pu-l"><span>' + esc(l.k) + '</span><b class="pu-num">' + esc(l.v) + '</b></div>'; }).join('') +
+      '</div></div>';
+  }
+  function cabecalho(){
+    return '<div class="pu-atual">Atualizado às ' + new Date(BASE.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
+      ' · <button type="button" class="pu-link" data-pu-atualizar>↻ atualizar</button></div>';
+  }
+
+  /* ------------------------------ VITRINE ------------------------------ */
+  function periodo(){
+    if (EST.hoje) return [hoje(), hoje()];
+    return [EST.de || BASE.inicio, EST.ate || hoje()];
+  }
+  function desenharVitrine(){
+    var el = alvo('pgVitrine'); if (!el) return;
+    var per = periodo(), h = hoje(), d7 = soma(h, -6);
+    var escolhidos = EST.tipo === 'todas' ? null : [EST.tipo];
+    var AG = somar(BASE.movs, function(m){ return m.dia >= per[0] && m.dia <= per[1]; });
+    var AG7 = somar(BASE.movs, function(m){ return m.dia >= d7 && m.dia <= h; });
+    var nLanc = BASE.movs.filter(function(m){ return m.dia >= per[0] && m.dia <= per[1]; }).length;
+    var UNV = BASE.unid.map(function(u){
+      var x = orientar(u, AG[u.id], escolhidos), x7 = orientar(u, AG7[u.id], escolhidos);
+      return { u: u, x: x, a7: x7.a, b7: x7.b };
+    });
+    var sel = UNV.filter(function(v){ return v.u.id === EST.u; })[0];
+    var M = UNV.filter(function(v){ return v.u.matriz; })[0];
+    var quando = EST.hoje ? 'hoje' : 'no período';
+    function porTipoDe(v){
+      return v.x.porTipo.filter(function(p){ return p.a || p.b; })
+        .map(function(p){ return { k: p.t, v: sinal(p.a - p.b), on: EST.tipo === p.t }; });
+    }
+    function ou(l, vazio){ return l.length ? l : [{ k: vazio, v: '' }]; }
+    function rot(u){
+      return u.matriz ? { a: 'Saiu', b: 'Voltou', c: 'Fora da matriz', taxaLonga: 'Taxa de retorno', porTipo: 'Fora da matriz, por tipo' }
+                      : { a: 'Recebeu', b: 'Devolveu', c: 'Ficou na filial', taxaLonga: 'Taxa de devolução', porTipo: 'Ficou na filial, por tipo' };
+    }
+
+    var kp = [];
+    if (!sel && M){
+      var tM = taxa(M.x.a, M.x.b);
+      var saldos = UNV.map(function(v){ return { k: v.u.curto, m: v.u.matriz ? 1 : 0, n: v.u.matriz ? v.x.b - v.x.a : v.x.a - v.x.b }; })
+        .sort(function(p, q){ return (q.m - p.m) || (q.n - p.n); });
+      var tSaldo = saldos.reduce(function(s, x){ return s + x.n; }, 0);
+      kp.push(kpi('k-verde', 'Saiu da matriz', f(M.x.a), ou(linhasGrupo(M.u, M.x.pA), 'nada saiu ' + quando)));
+      kp.push(kpi('k-azul', 'Voltou à matriz', f(M.x.b), ou(linhasGrupo(M.u, M.x.dB, true), 'nada voltou ' + quando)));
+      kp.push(kpi('k-verm' + (M.x.a - M.x.b < 0 ? ' t-verde' : ''), 'Fora da matriz', sinal(M.x.a - M.x.b), ou(porTipoDe(M), 'nada ' + quando)));
+      kp.push(kpi('k-neutro ' + corTaxa(tM), 'Taxa de retorno', pct(tM), [{ k: tM === null ? 'nada saiu ' + quando : 'voltou ÷ saiu', v: '' }]));
+      kp.push(kpi('k-ambar' + (tSaldo < 0 ? ' t-verm' : ''), EST.hoje ? 'Saldo nas unidades hoje' : 'Saldo nas unidades', sinal(tSaldo),
+        saldos.map(function(x){ return { k: x.k, v: sinal(x.n) }; })));
+      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }]));
+    } else if (sel){
+      var r = rot(sel.u), t = taxa(sel.x.a, sel.x.b);
+      kp.push(kpi('k-verde', r.a, f(sel.x.a), ou(linhasGrupo(sel.u, sel.x.pA), 'nada ' + quando)));
+      kp.push(kpi('k-azul', r.b, f(sel.x.b), ou(linhasGrupo(sel.u, sel.x.dB, true), 'nada ' + quando)));
+      kp.push(kpi('k-verm', r.c, sinal(sel.x.a - sel.x.b), ou(porTipoDe(sel), 'nada ' + quando)));
+      kp.push(kpi('k-neutro ' + corTaxa(t), r.taxaLonga, pct(t), [{ k: t === null ? (sel.u.matriz ? 'nada saiu ' : 'nada recebido ') + quando : r.b.toLowerCase() + ' ÷ ' + r.a.toLowerCase(), v: '' }]));
+      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }]));
+    }
+
+    var chips = [{ id: 'todas', nome: 'Todas as unidades', cor: 0 }].concat(BASE.unid.map(function(u){ return { id: u.id, nome: u.curto, cor: u.cor }; }))
+      .map(function(c){
+        return '<button type="button" class="pu-chip' + (c.cor ? ' pu-u' + c.cor : '') + '" data-pu-u="' + esc(c.id) + '" aria-pressed="' + (EST.u === c.id) + '">' + esc(c.nome) + '</button>';
+      }).join('');
+
+    var C = 2 * Math.PI * 36;
+    var cards = UNV.map(function(v){
+      var r = rot(v.u), t = taxa(v.x.a, v.x.b), st = situacao(t), on = EST.u === v.u.id;
+      var cheio = t === null ? 0 : Math.min(1, t);
+      var tipos = porTipoDe(v);
+      return '<button type="button" class="pu-card pu-u' + v.u.cor + '" data-pu-u="' + esc(on ? 'todas' : v.u.id) + '" aria-pressed="' + on + '">' +
+        '<div class="pu-card__topo"><span class="pu-card__nome">' + esc(v.u.curto) + '</span><span class="pu-st ' + st[1] + '">' + st[0] + '</span></div>' +
+        '<div class="pu-card__corpo"><div class="pu-anel">' +
+          '<svg width="60" height="60" viewBox="0 0 92 92" aria-hidden="true"><circle class="fundo" cx="46" cy="46" r="36" fill="none" stroke-width="12"></circle>' +
+          '<circle class="cheio" cx="46" cy="46" r="36" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * cheio).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 46 46)"></circle></svg>' +
+          '<div><div class="v pu-num">' + pct(t) + '</div><div class="r">' + r.taxaLonga + '</div></div></div>' +
+          '<div class="pu-leg">' +
+            '<div><span class="pu-pt p-verde"></span><span>' + r.a + '</span><b class="pu-num">' + f(v.x.a) + '</b></div>' +
+            '<div><span class="pu-pt p-azul"></span><span>' + r.b + '</span><b class="pu-num">' + f(v.x.b) + '</b></div>' +
+            '<div><span class="pu-pt p-verm"></span><span>' + r.c + '</span><b class="pu-num">' + sinal(v.x.a - v.x.b) + '</b></div>' +
+          '</div>' +
+          '<div class="pu-tipos"><span class="t">' + r.porTipo + '</span>' +
+            (tipos.length ? tipos.map(function(p){ return '<div class="pu-l' + (p.on ? ' on' : '') + '"><span>' + esc(p.k) + '</span><b class="pu-num">' + p.v + '</b></div>'; }).join('')
+                          : '<span class="pu-nota">sem movimento</span>') +
+          '</div></div>' +
+        '<div class="pu-card__pe">último lançamento ' + (v.x.ult ? esc(br(v.x.ult.slice(0, 10)) + ' ' + v.x.ult.slice(11, 16)) : '—') + '</div></button>';
+    }).join('');
+
+    var q = tira(EST.busca);
+    var linhas = UNV.filter(function(v){ return EST.seg === 'todas' || (EST.seg === 'matriz' ? v.u.matriz : !v.u.matriz); })
+      .filter(function(v){ return !q || tira(v.u.nome).indexOf(q) >= 0; });
+    var tab = linhas.map(function(v){
+      var r = rot(v.u), s = v.x.a - v.x.b;
+      var sa = v.x.porTipo.reduce(function(n, p){ return n + p.a; }, 0), sb = v.x.porTipo.reduce(function(n, p){ return n + p.b; }, 0);
+      var saldo = s === 0 ? '0' : (s > 0 ? (v.u.matriz ? '−' : '+') : (v.u.matriz ? '+' : '−')) + f(Math.abs(s));
+      var cs = s === 0 ? '' : v.u.matriz ? (s > 0 ? ' t-verm' : ' t-verde') : ' t-ambar';
+      return '<tr class="pu-u' + v.u.cor + '"><td><div class="nome">' + esc(v.u.curto) + '</div><div class="sub">' + r.a.toLowerCase() + ' / ' + r.b.toLowerCase() + '</div></td>' +
+        v.x.porTipo.map(function(p){ return '<td class="pu-num"><div>' + (p.a ? f(p.a) : '—') + '</div><div class="sub">' + (p.b ? f(p.b) : '—') + '</div></td>'; }).join('') +
+        '<td class="pu-num forte"><div>' + (sa ? f(sa) : '—') + '</div><div class="sub">' + (sb ? f(sb) : '—') + '</div></td>' +
+        '<td class="pu-num forte pu-kv' + cs + '">' + saldo + '</td></tr>';
+    }).join('') || '<tr><td colspan="' + (BASE.tipos.length + 3) + '" class="pu-vazio">Nenhuma unidade com esse nome.</td></tr>';
+
+    var segs = [['todas', 'Todas'], ['matriz', 'Matriz'], ['filiais', 'Filiais']].map(function(s){
+      return '<button type="button" data-pu-seg="' + s[0] + '" aria-pressed="' + (EST.seg === s[0]) + '">' + s[1] + '</button>';
+    }).join('');
+    var opTipos = '<option value="todas">Todas</option>' + BASE.tipos.map(function(t){
+      return '<option value="' + esc(t) + '"' + (EST.tipo === t ? ' selected' : '') + '>' + esc(t) + '</option>';
+    }).join('');
+
+    var sub = (sel ? (sel.u.matriz ? 'Matriz · o que saiu e voltou' : 'Filial · o que recebeu e devolveu') :
+               'Consolidado da Matriz e das ' + (BASE.unid.length - 1) + ' filiais') +
+              (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '') +
+              (EST.hoje ? ' · hoje, ' + br(h) : ' · ' + br(per[0]) + ' a ' + br(per[1]));
+
+    el.innerHTML =
+      '<div class="pu-barra"><div class="pu-h2"><h3>' + esc(sel ? sel.u.curto : 'Visão Geral') + '</h3><span>' + esc(sub) + '</span></div>' + cabecalho() + '</div>' +
+      '<div class="pu-barra"><div class="pu-chips" role="group" aria-label="Unidade">' + chips + '</div>' +
+        '<div class="pu-ctl">' +
+          '<div class="pu-seg"><button type="button" data-pu-hoje aria-pressed="' + EST.hoje + '">Hoje</button></div>' +
+          '<label class="pu-campo">Período <input type="date" data-pu-de value="' + per[0] + '" aria-label="Data inicial"> até ' +
+            '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
+          '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
+        '</div></div>' +
+      '<section class="pu-kpis" aria-label="Números">' + kp.join('') + '</section>' +
+      '<section class="pu-cards" aria-label="Unidades">' + cards + '</section>' +
+      '<section class="pu-box" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
+        '<span class="s pu-num">' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos · em cada célula, os dois números na ordem da legenda da linha</span></div>' +
+        '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
+        '<div class="pu-seg" role="group" aria-label="Mostrar">' + segs + '</div>' +
+        '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button></div></div>' +
+        '<div class="pu-rolar"><table class="pu-tab"><thead><tr><th>Unidade</th>' +
+          BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
+      '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
+        ', o primeiro lançamento — sem a contagem inicial, por isso a Matriz aparece negativa.</p>';
+
+    /* A busca devolve o foco ao campo: o redesenho troca o elemento inteiro. */
+    if (EST._focoBusca){
+      var b = el.querySelector('[data-pu-busca]');
+      if (b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
+      EST._focoBusca = false;
+    }
+    EST._csv = linhas;
+  }
+  function tira(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+  function exportarCsv(){
+    var per = periodo(), escolhidos = EST.tipo === 'todas' ? null : [EST.tipo];
+    var AG = somar(BASE.movs, function(m){ return m.dia >= per[0] && m.dia <= per[1]; });
+    var cab = ['Unidade', 'Papel'];
+    BASE.tipos.forEach(function(t){ cab.push(t + ' (1º)', t + ' (2º)'); });
+    cab.push('Total (1º)', 'Total (2º)', 'Saldo');
+    var rows = [cab];
+    (EST._csv || []).forEach(function(v){
+      var x = orientar(v.u, AG[v.u.id], escolhidos), l = [v.u.curto, v.u.matriz ? 'Matriz: saiu / voltou' : 'Filial: recebeu / devolveu'];
+      var sa = 0, sb = 0;
+      x.porTipo.forEach(function(p){ l.push(p.a, p.b); sa += p.a; sb += p.b; });
+      l.push(sa, sb, v.u.matriz ? sb - sa : sa - sb);
+      rows.push(l);
+    });
+    var txt = '﻿' + rows.map(function(r){ return r.map(function(c){ return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'painel-vitrine-' + per[0] + '-a-' + per[1] + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  /* ------------------------------ DECISAO ------------------------------ */
+  function desenharDecisao(){
+    var el = alvo('pgDecisao'); if (!el) return;
+    var h = hoje(), d7 = soma(h, -6);
+    var AG = somar(BASE.movs), AG7 = somar(BASE.movs, function(m){ return m.dia >= d7 && m.dia <= h; });
+    /* AS SEIS SEMANAS FECHADAS, de segunda a domingo, terminando no ultimo domingo antes
+       de hoje: a semana em curso ainda nao terminou e puxaria a barra para baixo. */
+    var dow = (new Date().getDay() + 6) % 7, fimUlt = soma(h, -dow - 1), semanas = [];
+    for (var i = 5; i >= 0; i--){ var fim = soma(fimUlt, -7 * i); semanas.push([soma(fim, -6), fim]); }
+    var AGS = semanas.map(function(w){ return somar(BASE.movs, function(m){ return m.dia >= w[0] && m.dia <= w[1]; }); });
+
+    var U = BASE.unid.map(function(u){
+      var x = orientar(u, AG[u.id]), x7 = orientar(u, AG7[u.id]);
+      var net = AGS.map(function(A){ var y = orientar(u, A[u.id]); return y.a - y.b; });
+      var saldo = (u.saldo !== null && u.saldo !== undefined) ? Number(u.saldo) : (u.matriz ? x.b - x.a : x.a - x.b);
+      return { u: u, x: x, a7: x7.a, b7: x7.b, net: net, acum: net.filter(function(n){ return n > 0; }).length, saldo: saldo,
+               t7: taxa(x7.a, x7.b), tt: taxa(x.a, x.b), ultDia: x.ultDia };
+    });
+
+    /* ---- os alertas ---- */
+    var AL = [];
+    var rotas = BASE.rotas.map(function(r){ return { id: r.id, nome: r.nome, forn: /fornecedor/i.test(r.nome), saldo: Number(r.saldo) || 0, ag: r.aging || {} }; });
+    rotas.forEach(function(r){
+      var nome = r.forn ? r.nome : 'Rota ' + r.nome, d31 = Number(r.ag.d31) || 0, d16 = Number(r.ag.d16_30) || 0;
+      if (d31 > 0) AL.push({ n: 'urgente', onde: nome, num: f(d31), tit: 'caixas há mais de 30 dias',
+        txt: (r.forn ? 'No fornecedor, ' : 'Da rota ' + r.nome + ', ') + f(r.saldo) + ' caixas estão fora; ' + f(d31) + ' delas há mais de 30 dias.' +
+             (r.ag.maisAntiga ? ' A mais antiga saiu há ' + r.ag.maisAntiga + ' dias.' : ''),
+        acao: r.forn ? 'Cobrar a devolução do fornecedor' : 'Cobrar a devolução com o motorista da rota' });
+      else if (d16 > 0) AL.push({ n: 'atencao', onde: nome, num: f(d16), tit: 'caixas entre 16 e 30 dias',
+        txt: f(r.saldo) + ' caixas fora; ' + f(d16) + ' delas há mais de 15 dias.', acao: 'Acompanhar a devolução antes de passar de 30 dias' });
+    });
+    var jaAlertada = {};
+    U.forEach(function(v){
+      if (v.t7 === null || v.t7 >= 0.8) return;
+      jaAlertada[v.u.id] = true;
+      var nivel = v.t7 < 0.6 ? 'urgente' : 'atencao';
+      if (v.u.matriz) AL.push({ n: nivel, onde: v.u.curto, cor: v.u.cor, num: pct(v.t7), tit: 'voltou nos últimos 7 dias',
+        txt: 'Saíram ' + f(v.a7) + ' caixas na semana e voltaram ' + f(v.b7) + '.', acao: 'Cobrar o retorno das rotas e filiais' });
+      else AL.push({ n: nivel, onde: v.u.curto, cor: v.u.cor, num: pct(v.t7), tit: 'devolvido nos últimos 7 dias',
+        txt: 'Recebeu ' + f(v.a7) + ' caixas na semana e devolveu ' + f(v.b7) + '. Acumulou caixa em ' + v.acum + ' das últimas 6 semanas; ' + f(v.saldo) + ' caixas na filial.',
+        acao: nivel === 'urgente' ? 'Pedir a devolução do acumulado (' + f(v.saldo) + ' na filial)' : 'Combinar a próxima devolução à Matriz' });
+    });
+    U.forEach(function(v){
+      if (v.u.matriz || jaAlertada[v.u.id] || v.acum < 6) return;
+      var topo = null;
+      Object.keys(v.u.porTipoSaldo || {}).forEach(function(k){ var n = Number(v.u.porTipoSaldo[k]); if (!topo || n > topo[1]) topo = [BASE.nomeTipo[k] || k, n]; });
+      var dev = v.x.dB, tDev = Object.keys(dev).reduce(function(s, g){ return s + dev[g]; }, 0);
+      var frase = !tDev ? '' : !dev.Matriz ? ' Nada volta à Matriz' + (dev.Fornecedor === tDev ? ': tudo sai para o fornecedor.' : '.')
+                : ' Do que devolveu, ' + Math.round(dev.Matriz / tDev * 100) + '% voltou à Matriz.';
+      AL.push({ n: 'atencao', onde: v.u.curto, cor: v.u.cor, num: '6 de 6', tit: 'semanas acumulando',
+        txt: 'Recebeu mais do que devolveu em todas as 6 semanas: ' + f(v.saldo) + ' caixas na filial' + (topo && topo[1] > 0 ? ', a maior parte em ' + topo[0] + ' (' + f(topo[1]) + ')' : '') + '.' + frase,
+        acao: 'Confirmar com a filial se esse fluxo é o combinado' });
+    });
+    var neg = rotas.filter(function(r){ return !r.forn && r.saldo < 0; }).sort(function(a, b){ return a.saldo - b.saldo; });
+    var somaNeg = neg.reduce(function(s, r){ return s + r.saldo; }, 0);
+    if (neg.length) AL.push({ n: 'conferir', onde: neg.length + (neg.length > 1 ? ' rotas' : ' rota'), num: sinal(somaNeg), tit: 'devolveram mais do que levaram',
+      txt: neg.slice(0, 2).map(function(r){ return r.nome + ' ' + sinal(r.saldo); }).join(', ') +
+           (neg.length > 2 ? ' e outras ' + (neg.length - 2) : '') + ' trouxeram mais caixa do que saiu para elas desde ' + br(BASE.inicio) + '.',
+      acao: 'Conferir lançamentos de retorno ou lançar o saldo inicial dos caminhões' });
+    var tiposNeg = [];
+    U.forEach(function(v){
+      if (v.u.matriz) return;
+      Object.keys(v.u.porTipoSaldo || {}).forEach(function(k){
+        var n = Number(v.u.porTipoSaldo[k]); if (n < 0) tiposNeg.push({ u: v.u.curto, t: BASE.nomeTipo[k] || k, n: n });
+      });
+    });
+    tiposNeg.sort(function(a, b){ return a.n - b.n; });
+    if (tiposNeg.length){
+      var nf = {}; tiposNeg.forEach(function(x){ nf[x.u] = 1; });
+      var qf = Object.keys(nf).length;
+      AL.push({ n: 'conferir', onde: qf + (qf > 1 ? ' filiais' : ' filial'), num: String(tiposNeg.length), tit: tiposNeg.length > 1 ? 'tipos de caixa com saldo negativo' : 'tipo de caixa com saldo negativo',
+        txt: tiposNeg.map(function(x){ return x.u + ' ' + x.t + ' ' + sinal(x.n); }).join(' · ') + '. Devolveram mais daquele tipo do que receberam.',
+        acao: 'Conferir se o tipo de caixa foi lançado certo' });
+    }
+    var ORD = { urgente: 0, atencao: 1, conferir: 2 };
+    AL.sort(function(a, b){ return ORD[a.n] - ORD[b.n]; });
+    var NOME = { urgente: 'Urgente', atencao: 'Atenção', conferir: 'Conferir' };
+    var ST = { urgente: 'st-baixo', atencao: 'st-atencao', conferir: 'st-conferir' };
+    var nU = AL.filter(function(a){ return a.n === 'urgente'; }).length;
+    var alertas = AL.length ? AL.map(function(a){
+      return '<article class="pu-alerta n-' + a.n + (a.cor ? ' pu-u' + a.cor : '') + '"><div class="pu-acab"><span class="pu-st ' + ST[a.n] + '">' + NOME[a.n] + '</span>' +
+        '<span class="onde"><span class="pu-pt"></span>' + esc(a.onde) + '</span></div>' +
+        '<div><span class="n pu-num">' + esc(a.num) + '</span> <span class="tit">' + esc(a.tit) + '</span></div>' +
+        '<p>' + esc(a.txt) + '</p><p class="acao">→ ' + esc(a.acao) + '</p></article>';
+    }).join('') : '<div class="pu-vazio">Nada pedindo ação agora.</div>';
+
+    /* ---- onde estao as caixas ---- */
+    var M = U.filter(function(v){ return v.u.matriz; })[0];
+    var fora = M ? Math.max(0, -M.saldo) : 0;
+    var fil = U.filter(function(v){ return !v.u.matriz && v.saldo > 0; }).sort(function(a, b){ return b.saldo - a.saldo; });
+    var ONDE = [];
+    var somaFil = fil.reduce(function(s, v){ return s + v.saldo; }, 0);
+    if (somaFil > 0) ONDE.push({ nome: 'Filiais', n: somaFil, cls: 'f-filiais', det: fil.map(function(v){ return v.u.curto + ' ' + f(v.saldo); }).join(' · ') });
+    function idade(r){
+      var d31 = Number(r.ag.d31) || 0, mais7 = (Number(r.ag.total) || r.saldo) - (Number(r.ag.d0_7) || 0);
+      return d31 > 0 ? f(d31) + ' há mais de 30 dias' : mais7 > 0 ? f(mais7) + ' há mais de 7 dias' : 'todas há até 7 dias';
+    }
+    rotas.filter(function(r){ return r.forn && r.saldo > 0; }).forEach(function(r){ ONDE.push({ nome: r.nome, n: r.saldo, cls: 'f-forn', det: idade(r) }); });
+    rotas.filter(function(r){ return !r.forn && r.saldo > 0; }).sort(function(a, b){ return b.saldo - a.saldo; })
+      .forEach(function(r){ ONDE.push({ nome: 'Rota ' + r.nome, n: r.saldo, cls: 'f-rota', det: idade(r) }); });
+    var cli = BASE.locaisPainel.filter(function(l){ return Number(l.saldo) > 0 && !/FILIAL/i.test(l.tipo || ''); })
+      .reduce(function(s, l){ return s + Number(l.saldo); }, 0);
+    if (cli > 0) ONDE.push({ nome: 'Clientes', n: cli, cls: 'f-cli', det: 'nos pontos de entrega' });
+    var somaOnde = ONDE.reduce(function(s, o){ return s + o.n; }, 0) || 1;
+    var semOrigem = BASE.movs.filter(function(m){ return !m.o && m.d === BASE.matriz; }).reduce(function(s, m){ return s + m.q; }, 0);
+
+    /* ---- a tabela das unidades ---- */
+    var linhas = U.map(function(v){
+      var max = Math.max.apply(null, v.net.map(Math.abs)) || 1;
+      var st = v.t7 === null ? ['sem movimento', 'st-nada'] : v.t7 >= 0.8 ? ['em dia', 'st-bom'] : v.t7 >= 0.6 ? ['atenção', 'st-atencao'] : ['cobrar', 'st-baixo'];
+      var dias = v.ultDia ? diasEntre(v.ultDia, h) : null;
+      var tend = v.acum === 6 ? (v.u.matriz ? 'saiu mais do que voltou nas 6' : 'acumulou nas 6 semanas') : 'acumulou em ' + v.acum + ' de 6';
+      return '<tr class="pu-u' + v.u.cor + '"><td><div class="nome">' + esc(v.u.curto) + '</div><div class="sub">' + (v.u.matriz ? 'Matriz' : 'Filial') + '</div></td>' +
+        '<td class="pu-num forte' + (v.u.matriz && v.saldo < 0 ? ' pu-kv t-verm' : '') + '">' + (v.u.matriz ? (v.saldo < 0 ? f(-v.saldo) + ' fora' : sinal(v.saldo)) : (v.saldo > 0 ? '+' : '') + sinal(v.saldo)) + '</td>' +
+        '<td class="pu-num">' + (v.u.matriz ? f(v.b7) + ' / ' + f(v.a7) : f(v.a7) + ' / ' + f(v.b7)) + '</td>' +
+        '<td class="pu-num forte pu-kv ' + corTaxa(v.t7) + '">' + pct(v.t7) + '</td>' +
+        '<td class="pu-num sub">' + pct(v.tt) + '</td>' +
+        '<td class="esq"><div class="pu-sem" role="img" aria-label="' + esc(tend) + '">' + v.net.map(function(n){
+          return '<div><div class="c"><i style="height:' + (n > 0 ? Math.round(n / max * 20) : 0) + 'px"></i></div><div class="b"><i style="height:' + (n < 0 ? Math.round(-n / max * 20) : 0) + 'px"></i></div></div>';
+        }).join('') + '</div><div class="pu-sem-t">' + esc(tend) + '</div></td>' +
+        '<td class="esq' + (dias !== null && dias >= 3 ? ' ult-velho' : '') + '">' + (dias === null ? '—' : dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : 'há ' + dias + ' dias (' + br(v.ultDia) + ')') + '</td>' +
+        '<td class="esq"><span class="pu-st ' + st[1] + '">' + st[0] + '</span></td></tr>';
+    }).join('');
+
+    /* ---- ha quanto tempo estao fora ---- */
+    var FX = [['d0_7', 'até 7 dias', 'f-i1'], ['d8_15', '8 a 15 dias', 'f-i2'], ['d16_30', '16 a 30 dias', 'f-i3'], ['d31', 'mais de 30 dias', 'f-i4']];
+    var tempo = rotas.filter(function(r){ return r.saldo > 0 && Number(r.ag.total) > 0; }).sort(function(a, b){ return b.saldo - a.saldo; }).map(function(r){
+      var tot = Number(r.ag.total) || 1;
+      var fx = FX.filter(function(x){ return Number(r.ag[x[0]]) > 0; });
+      return '<div class="pu-tempo"><div class="d"><b>' + esc(r.forn ? r.nome : 'Rota ' + r.nome) + '</b><span class="pu-num">' + f(r.ag.total) + ' caixas · mais antiga ' + (r.ag.maisAntiga || 0) + ' dias</span></div>' +
+        '<div><div class="pu-pilha" role="img" aria-label="' + esc(fx.map(function(x){ return x[1] + ' ' + f(r.ag[x[0]]); }).join(', ')) + '">' +
+        fx.map(function(x){ return '<div class="' + x[2] + '" style="width:' + (Number(r.ag[x[0]]) / tot * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
+        '<div class="pu-tleg">' + fx.map(function(x){ return '<span><i class="' + x[2] + '"></i>' + x[1] + ' <b class="pu-num">' + f(r.ag[x[0]]) + '</b></span>'; }).join('') + '</div></div></div>';
+    }).join('') || '<div class="pu-vazio">Nenhuma rota com caixa fora agora.</div>';
+
+    el.innerHTML =
+      '<div class="pu-barra"><div class="pu-h2"><h3>O que precisa de ação</h3><span>' + nU + ' urgentes · ' + (AL.length - nU) + ' para acompanhar ou conferir</span></div>' + cabecalho() + '</div>' +
+      '<div class="pu-aviso" role="note"><span><b>Saldos contam a partir de ' + br(BASE.inicio) + ', sem a contagem inicial.</b> Eles mostram para onde as caixas foram desde então, não o estoque real. Valores negativos quase sempre são caixas que já estavam no lugar antes do sistema, ou lançamento com origem errada.</span></div>' +
+      '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section>' +
+      '<section class="pu-box"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b></span></div>' +
+        '<div class="pu-box__corpo"><div class="pu-pilha" role="img" aria-label="' + esc(ONDE.map(function(o){ return o.nome + ' ' + f(o.n); }).join(', ')) + '">' +
+          ONDE.map(function(o){ return '<div class="' + o.cls + '" style="width:' + (o.n / somaOnde * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
+        '<div class="pu-onde">' + ONDE.map(function(o){
+          return '<div><div class="r ' + o.cls + '"><i></i>' + esc(o.nome) + '</div><div class="v pu-num">' + f(o.n) + ' <small>(' + Math.round(o.n / somaOnde * 100) + '%)</small></div><div class="d">' + esc(o.det) + '</div></div>';
+        }).join('') + '</div>' +
+        ((neg.length || semOrigem) ? '<div class="pu-rodape">' +
+          (neg.length ? '<span><b>Rotas que devolveram mais do que levaram: <span class="pu-num">' + sinal(somaNeg) + '</span></b> · conferir</span><span class="pu-num">' +
+            neg.map(function(r){ return esc(r.nome) + ' ' + sinal(r.saldo); }).join(' · ') + '</span>' : '') +
+          (semOrigem ? '<span>' + f(semOrigem) + ' caixas voltaram à Matriz sem origem registrada.</span>' : '') + '</div>' : '') +
+        '</div></section>' +
+      '<section class="pu-box"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span></div>' +
+        '<div class="pu-rolar"><table class="pu-tab"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
+        '<th class="esq">6 semanas</th><th class="esq">Último movimento</th><th class="esq">Situação</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
+        '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que devolveu mais do que recebeu</span>' +
+        '<span>semanas de ' + br(semanas[0][0]) + ' a ' + br(semanas[5][1]) + '</span></div></section>' +
+      '<section class="pu-box"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span></div>' +
+        '<div class="pu-box__corpo">' + tempo + '</div></section>' +
+      '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. Taxa de 7 dias: ' + br(d7) + ' a ' + br(h) + '. Situação: em dia a partir de 80%, atenção de 60% a 80%, cobrar abaixo de 60%.</p>';
+  }
+
+  function desenhar(p){
+    var ativa = p || (document.querySelector('#pgDecisao.ativa') ? 'pgDecisao' : 'pgVitrine');
+    if (ativa === 'pgDecisao') desenharDecisao(); else desenharVitrine();
+  }
+  function ativaAgora(){ return document.querySelector('#pgDecisao.ativa') ? 'pgDecisao' : 'pgVitrine'; }
+
+  /* ------------------------------ os gestos ------------------------------ */
+  /* Um ouvinte por pagina, delegado: o miolo e redesenhado inteiro a cada mudanca. */
+  ['puVitrine', 'puDecisao'].forEach(function(id){
+    var raiz = document.getElementById(id); if (!raiz) return;
+    raiz.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b || !raiz.contains(b)) return;
+      if (b.hasAttribute('data-pu-atualizar')) return abrir(ativaAgora(), true);
+      if (b.hasAttribute('data-pu-u')){ EST.u = b.getAttribute('data-pu-u'); return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-seg')){ EST.seg = b.getAttribute('data-pu-seg'); return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-hoje')){ EST.hoje = !EST.hoje; return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-csv')) return exportarCsv();
+    });
+    raiz.addEventListener('change', function(e){
+      var t = e.target;
+      if (t.hasAttribute('data-pu-tipo')){ EST.tipo = t.value || 'todas'; desenharVitrine(); }
+      if (t.hasAttribute('data-pu-de') || t.hasAttribute('data-pu-ate')){
+        /* Mexer na data e sair do "Hoje": as duas coisas juntas se contradiriam. */
+        EST.hoje = false;
+        if (t.hasAttribute('data-pu-de')) EST.de = t.value; else EST.ate = t.value;
+        desenharVitrine();
+      }
+    });
+    raiz.addEventListener('input', function(e){
+      if (e.target.hasAttribute('data-pu-busca')){ EST.busca = e.target.value; EST._focoBusca = true; desenharVitrine(); }
+    });
+  });
 })();
 </script>
 </body>
