@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=8aac6f1c">
+<link rel="stylesheet" href="styles.css?v=903210e3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -1075,7 +1075,7 @@
              no computador, sem abrir a gaveta. Ele não é um filtro a mais: escreve nas duas
              datas da gaveta, e é por elas que o pedido viaja — um campo próprio no pedido
              seriam dois recortes de período. Opções e estado: `ligarMesRapido()`. -->
-        <select class="chip-mes" id="mesRapidoMov" aria-label="Filtrar por mês e ano"></select>
+        <div class="mes-rapido"><select id="mesRapidoMov" multiple data-multi aria-label="Filtrar por mês e ano"></select></div>
         <div class="busca-mov" id="buscaMov">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
@@ -10055,7 +10055,11 @@
       cancelados: valorFiltro('mvCancelados'),
       teste:   valorFiltro('mvTeste'),
       de:      valorFiltro('mvDe'),
-      ate:     valorFiltro('mvAte')
+      ate:     valorFiltro('mvAte'),
+      /* OS MESES DO FILTRO RÁPIDO entram no filtro que lista E apaga: com set e nov
+         escolhidos, o de/ate vai de 01/09 a 30/11, e sem esta lista o apagar levaria
+         outubro junto. */
+      meses:   valorFiltro('mesRapidoMov')
     };
   }
 
@@ -10299,11 +10303,12 @@
      a tela ja' em hoje e tocar o botao para sair dele. */
   Q.ligarBotaoHoje('btnHojeMov', 'mvDe', 'mvAte', carregarMovimentos, periodoPadraoMov);
 
-  /* O FILTRO RÁPIDO DE MÊS/ANO (30/11/2026, a pedido). Escolher "nov/2026" escreve
-     01/11 e 30/11 nas duas datas e recarrega — as datas continuam sendo o filtro, e o
-     seletor só as preenche. Por isso ele também LÊ delas: datas que não fecham um mês
-     inteiro (mexidas à mão, ou o Hoje) deixam o seletor em "Mês/ano", em vez de ele
-     continuar dizendo um mês que já não é o da tela. "Mês/ano" volta ao período padrão.
+  /* O FILTRO RÁPIDO DE MÊS/ANO (30/11/2026, a pedido), com VÁRIOS meses. Escolher
+     set e nov escreve 01/09 e 30/11 nas datas da gaveta e manda os meses junto
+     (`meses`), que tiram outubro do meio — no servidor, na mesma peneira que lista e
+     apaga. Ele usa a MESMA casca de várias escolhas dos outros filtros (`data-multi`).
+     Se a pessoa mexer nas datas à mão, a escolha de meses sai: os dois juntos
+     descreveriam períodos diferentes. Nada escolhido volta ao período padrão.
      São doze meses, do atual para trás. */
   var MESES_CURTOS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   function limitesDoMes(ym){
@@ -10311,26 +10316,22 @@
     var ult = new Date(a, m, 0).getDate();
     return { de: ym + '-01', ate: ym + '-' + (ult < 10 ? '0' : '') + ult };
   }
-  function mesDasDatas(){
-    var de = document.getElementById('mvDe'), ate = document.getElementById('mvAte');
-    if (!de || !ate || !de.value || de.value.slice(8) !== '01') return '';
-    var ym = de.value.slice(0, 7);
-    return limitesDoMes(ym).ate === ate.value ? ym : '';
+  function limitesDosMeses(lista){
+    var l = lista.slice().sort();
+    return { de: limitesDoMes(l[0]).de, ate: limitesDoMes(l[l.length - 1]).ate };
   }
   function marcarMesRapido(){
-    var ym = mesDasDatas();
-    ['mesRapidoMov'].forEach(function(id){
-      var el = document.getElementById(id); if (!el) return;
-      if (ym && !el.querySelector('option[value="' + ym + '"]')){
-        var o = document.createElement('option');
-        o.value = ym; o.textContent = MESES_CURTOS[+ym.slice(5) - 1] + '/' + ym.slice(0, 4);
-        el.appendChild(o);
-      }
-      el.value = ym;
-      el.setAttribute('data-ligado', ym ? '1' : '0');
-    });
+    var sel = document.getElementById('mesRapidoMov'); if (!sel) return;
+    var vals = escolhaDe(sel);
+    if (!vals.length) return;
+    var l = limitesDosMeses(vals);
+    if (document.getElementById('mvDe').value !== l.de || document.getElementById('mvAte').value !== l.ate){
+      porEscolha(sel, []);
+      ligarMultis();
+    }
   }
   function ligarMesRapido(){
+    var sel = document.getElementById('mesRapidoMov'); if (!sel) return;
     var hoje = Q.hojeOperacao ? Q.hojeOperacao() : new Date().toISOString().slice(0, 10);
     var a = +hoje.slice(0, 4), m = +hoje.slice(5, 7), ops = '<option value="">Mês/ano</option>';
     for (var i = 0; i < 12; i++){
@@ -10338,26 +10339,21 @@
       ops += '<option value="' + ym + '">' + MESES_CURTOS[m - 1] + '/' + a + '</option>';
       if (--m === 0){ m = 12; a--; }
     }
-    ['mesRapidoMov'].forEach(function(id){
-      var el = document.getElementById(id); if (!el) return;
-      el.innerHTML = ops;
-      el.addEventListener('change', function(){
-        if (el.value){
-          var l = limitesDoMes(el.value);
-          document.getElementById('mvDe').value = l.de;
-          document.getElementById('mvAte').value = l.ate;
-        } else periodoPadraoMov();
-        marcarMesRapido();
-        carregarMovimentos();
-      });
+    sel.innerHTML = ops;
+    sel.addEventListener('change', function(){
+      var vals = escolhaDe(sel);
+      if (vals.length){
+        var l = limitesDosMeses(vals);
+        document.getElementById('mvDe').value = l.de;
+        document.getElementById('mvAte').value = l.ate;
+      } else periodoPadraoMov();
+      carregarMovimentos();
     });
-    /* Mexer numa data à mão também reavalia: o seletor não pode continuar dizendo um mês
-       que as datas já não fecham. */
     ['mvDe', 'mvAte'].forEach(function(id){
       var d = document.getElementById(id);
       if (d) d.addEventListener('change', marcarMesRapido);
     });
-    marcarMesRapido();
+    ligarMultis();
   }
   ligarMesRapido();
   function carregarMovimentos(){
@@ -10376,7 +10372,7 @@
            situacao:f.situacao, motorista:f.motorista, trecho:f.trecho,
            registro:f.registro,
            cancelados:valorFiltro('mvCancelados'),
-           de:f.de, ate:f.ate, limit:(LIMITE_TABELA_MOV || 500), resumo:1}))
+           de:f.de, ate:f.ate, meses:f.meses, limit:(LIMITE_TABELA_MOV || 500), resumo:1}))
       .then(function(r){
         if (!r.ok) throw new Error(r.erro);
         MOVS = r.movimentos;

@@ -1383,7 +1383,10 @@ async function limparMovimentos(p) {
        apagando um conjunto diferente do que esta a vista, que e' o pior desfecho
        possivel para um botao com este nome. */
     cancelados: p.cancelados,
-    de: p.de, ate: p.ate, limit: 100000
+    de: p.de, ate: p.ate,
+    /* Os meses escolhidos viajam junto, pela mesma razao dos outros: sem eles o apagar
+       levaria tambem os meses do meio que a tela nao mostra. */
+    meses: p.meses, limit: 100000
   };
   /* AQUI SO' OS IDS INTERESSAM, mas os cadastros vao junto do mesmo jeito: uma
      chamada que passa menos que as outras e' a que diverge no dia em que alguem

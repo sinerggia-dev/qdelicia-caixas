@@ -3070,6 +3070,11 @@ function listaMovimentos(movimentos, locais, tipos, usuarios, p, cad) {
     if (basesPedidas.length && basesPedidas.indexOf(baseDoMovimento(m)) < 0) return false;
     if (de && m.DataRef < de) return false;
     if (ate && m.DataRef > ate) return false;
+    /* OS MESES ESCOLHIDOS (30/11/2026, a pedido): "set e nov" sem outubro. O de/ate
+       cobre do primeiro ao ultimo; esta peneira tira os meses do meio que nao foram
+       escolhidos. Vale na lista E no apagar — e a mesma funcao. */
+    if (escolhidos(p.meses).length && m.DataRef && !casa(p.meses,
+        m.DataRef.getFullYear() + '-' + ('0' + (m.DataRef.getMonth() + 1)).slice(-2))) return false;
     if (!casa(p.local, m.OrigemID) && !casa(p.local, m.DestinoID)) return false;
     // `local` casa nas duas pontas; `origem` e `destino` prendem cada uma na sua. Os dois
     // existem porque "tudo que passou por Caruaru" e "tudo que SAIU de Caruaru" são

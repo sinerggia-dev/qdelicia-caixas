@@ -32331,9 +32331,23 @@ console.log('\n== filtro rapido de mes/ano em Movimentos ==');
      f('2026-11').de === '2026-11-01' && f('2026-12').ate === '2026-12-31',
     'o mês escolhido vira do dia 1 ao último dia dele, inclusive fevereiro de ano bissexto',
     [f('2026-02'), f('2028-02')]);
-  ok(/id="mesRapidoMov"/.test(adm) && adm.indexOf('id="mesRapidoMov"') < adm.indexOf('<div class="grid-filtros">') &&
-     !/id="mesRapidoMov"[\s\S]*?data-multi/.test(adm.slice(adm.indexOf('id="mesRapidoMov"'), adm.indexOf('id="mesRapidoMov"') + 80)),
-    'e o seletor fica fora da grade de filtros: ele escreve nas datas, não viaja no pedido como um recorte a mais');
+  /* VÁRIOS MESES: set e nov sem outubro. O de/ate vai do primeiro ao último, e os
+     meses viajam juntos — na lista E no apagar, senão o apagar levaria outubro. */
+  var iFE = adm.indexOf('  function filtroExclusao(){');
+  var fe = adm.slice(iFE, adm.indexOf('\n  }\n', iFE));
+  ok(/<select id="mesRapidoMov" multiple data-multi/.test(adm) &&
+     /meses:\s*valorFiltro\('mesRapidoMov'\)/.test(fe) && /meses:f\.meses/.test(adm),
+    'o mês/ano aceita vários meses e eles viajam no filtro que LISTA e no que APAGA');
+  var api = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
+  ok(/meses: p\.meses, limit: 100000/.test(api),
+    'e o apagar do servidor recebe os meses — sem eles apagaria os meses do meio que a tela não mostra');
+  var Lg = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  function mv(id, d){ return { ID: id, Tipo: 'SAIDA', DataRef: new Date(d + 'T12:00:00'), Qtd: 1 }; }
+  var lst = Lg.listaMovimentos([mv('a', '2026-09-10'), mv('b', '2026-10-10'), mv('c', '2026-11-10')],
+    [], [], [], { de: '2026-09-01', ate: '2026-11-30', meses: '2026-09|2026-11' });
+  ok(lst.map(function (x) { return x.id || x.ID; }).sort().join(',') === 'a,c',
+    'e o servidor peneira pelos meses: set e nov trazem setembro e novembro, e não outubro',
+    lst.map(function (x) { return x.id || x.ID; }));
 })();
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
