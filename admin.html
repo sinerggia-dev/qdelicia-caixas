@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=c34281bc">
+<link rel="stylesheet" href="styles.css?v=a315e8c3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17626,7 +17626,7 @@
   var Q = window.QDC;
   var COR_FIXA = { L001: 1, L019: 2, L021: 3, L016: 4, L017: 5 };
   var BASE = null, PEDINDO = null;
-  var EST = { u: 'todas', hoje: false, tipo: 'todas', de: '', ate: '', busca: '', seg: 'todas' };
+  var EST = { u: 'todas', hoje: false, tipo: 'todas', de: '', ate: '', busca: '', seg: 'todas', meses: [], mesAberto: false };
 
   function f(n){ return Number(n || 0).toLocaleString('pt-BR'); }
   function sinal(n){ return (n < 0 ? '−' : '') + f(Math.abs(n)); }
@@ -17818,17 +17818,48 @@
   }
 
   /* ------------------------------ VITRINE ------------------------------ */
+  /* O FILTRO DE MÊS/ANO (01/12/2026, a pedido), com vários meses, como em Movimentos.
+     Os meses escolhidos mandam no período: do primeiro dia do mais antigo ao último do
+     mais novo, e `dentro()` tira os meses do meio que não foram marcados. Hoje, datas
+     à mão e meses são três jeitos de dizer o período — escolher um apaga os outros. */
+  var MESES_C = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  function rotMes(ym){ return MESES_C[+ym.slice(5) - 1] + '/' + ym.slice(0, 4); }
+  function fimDoMes(ym){ var d = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); return ym + '-' + dd(d); }
+  function mesesComDado(){
+    var l = [], a = BASE.inicio.slice(0, 7), z = hoje().slice(0, 7);
+    while (a <= z){ l.unshift(a); var y = +a.slice(0, 4), m = +a.slice(5) + 1; if (m > 12){ m = 1; y++; } a = y + '-' + dd(m); }
+    return l;
+  }
   function periodo(){
     if (EST.hoje) return [hoje(), hoje()];
+    if (EST.meses.length){
+      var l = EST.meses.slice().sort();
+      return [l[0] + '-01', fimDoMes(l[l.length - 1])];
+    }
     return [EST.de || BASE.inicio, EST.ate || hoje()];
+  }
+  function dentro(m, per){
+    return m.dia >= per[0] && m.dia <= per[1] && (EST.hoje || !EST.meses.length || EST.meses.indexOf(m.dia.slice(0, 7)) >= 0);
+  }
+  function seletorMeses(){
+    var l = mesesComDado(), n = EST.meses.length;
+    var txt = !n ? 'Mês/ano' : rotMes(EST.meses.slice().sort().reverse()[0]) + (n > 1 ? '  +' + (n - 1) : '');
+    return '<div class="pu-mes multi' + (n ? ' tem' : '') + '">' +
+      '<button type="button" class="multi__b" data-pu-mes-abrir aria-expanded="' + EST.mesAberto + '">' + esc(txt) + '</button>' +
+      '<div class="multi__p"' + (EST.mesAberto ? '' : ' hidden') + '><div class="multi__acoes">' +
+        '<button type="button" class="mini" data-pu-mes-todos>marcar todos</button>' +
+        '<button type="button" class="mini" data-pu-mes-nada>limpar</button></div>' +
+        '<div class="marcalista">' + l.map(function(ym){
+          return '<label class="marca"><input type="checkbox" data-pu-mes value="' + ym + '"' + (EST.meses.indexOf(ym) >= 0 ? ' checked' : '') + '> ' + rotMes(ym) + '</label>';
+        }).join('') + '</div></div></div>';
   }
   function desenharVitrine(){
     var el = alvo('pgVitrine'); if (!el) return;
     var per = periodo(), h = hoje(), d7 = soma(h, -6);
     var escolhidos = EST.tipo === 'todas' ? null : [EST.tipo];
-    var AG = somar(BASE.movs, function(m){ return m.dia >= per[0] && m.dia <= per[1]; });
+    var AG = somar(BASE.movs, function(m){ return dentro(m, per); });
     var AG7 = somar(BASE.movs, function(m){ return m.dia >= d7 && m.dia <= h; });
-    var nLanc = BASE.movs.filter(function(m){ return m.dia >= per[0] && m.dia <= per[1]; }).length;
+    var nLanc = BASE.movs.filter(function(m){ return dentro(m, per); }).length;
     var UNV = BASE.unid.map(function(u){
       var x = orientar(u, AG[u.id], escolhidos), x7 = orientar(u, AG7[u.id], escolhidos);
       return { u: u, x: x, a7: x7.a, b7: x7.b };
@@ -17836,7 +17867,9 @@
     var sel = UNV.filter(function(v){ return v.u.id === EST.u; })[0];
     var M = UNV.filter(function(v){ return v.u.matriz; })[0];
     var quando = EST.hoje ? 'hoje' : 'no período';
-    PER_TXT = (EST.hoje ? 'Hoje, ' + br(h) : br(per[0]) + '/' + per[0].slice(0, 4) + ' a ' + br(per[1]) + '/' + per[1].slice(0, 4)) +
+    PER_TXT = (EST.hoje ? 'Hoje, ' + br(h)
+               : EST.meses.length ? EST.meses.slice().sort().map(rotMes).join(', ')
+               : br(per[0]) + '/' + per[0].slice(0, 4) + ' a ' + br(per[1]) + '/' + per[1].slice(0, 4)) +
       (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '');
     function porTipoDe(v){
       return v.x.porTipo.filter(function(p){ return p.a || p.b; })
@@ -17931,6 +17964,7 @@
       '<div class="pu-barra"><div class="pu-chips" role="group" aria-label="Unidade">' + chips + '</div>' +
         '<div class="pu-ctl">' +
           '<div class="pu-seg"><button type="button" data-pu-hoje aria-pressed="' + EST.hoje + '">Hoje</button></div>' +
+          seletorMeses() +
           '<label class="pu-campo pu-campo--per"><span class="pu-campo__t">Período</span> <input type="date" data-pu-de value="' + per[0] + '" aria-label="Data inicial"> <span>até</span> ' +
             '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
           '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
@@ -17959,7 +17993,7 @@
 
   function exportarCsv(){
     var per = periodo(), escolhidos = EST.tipo === 'todas' ? null : [EST.tipo];
-    var AG = somar(BASE.movs, function(m){ return m.dia >= per[0] && m.dia <= per[1]; });
+    var AG = somar(BASE.movs, function(m){ return dentro(m, per); });
     var cab = ['Unidade', 'Papel'];
     BASE.tipos.forEach(function(t){ cab.push(t + ' (1º)', t + ' (2º)'); });
     cab.push('Total (1º)', 'Total (2º)', 'Saldo');
@@ -18224,6 +18258,13 @@
   }
 
   /* ------------------------------ os gestos ------------------------------ */
+  /* Clicar fora fecha a lista de meses, como nos filtros de Movimentos. */
+  document.addEventListener('click', function(e){
+    if (!EST.mesAberto || (e.target.closest && e.target.closest('.pu-mes'))) return;
+    EST.mesAberto = false;
+    var p = document.querySelector('.pu-mes .multi__p'); if (p) p.hidden = true;
+    var b = document.querySelector('.pu-mes .multi__b'); if (b) b.setAttribute('aria-expanded', 'false');
+  });
   /* Um ouvinte por pagina, delegado: o miolo e redesenhado inteiro a cada mudanca. */
   ['puVitrine', 'puDecisao'].forEach(function(id){
     var raiz = document.getElementById(id); if (!raiz) return;
@@ -18234,15 +18275,28 @@
       if (b.hasAttribute('data-pu-atualizar')) return abrir(ativaAgora(), true);
       if (b.hasAttribute('data-pu-u')){ EST.u = b.getAttribute('data-pu-u'); return desenharVitrine(); }
       if (b.hasAttribute('data-pu-seg')){ EST.seg = b.getAttribute('data-pu-seg'); return desenharVitrine(); }
-      if (b.hasAttribute('data-pu-hoje')){ EST.hoje = !EST.hoje; return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-hoje')){ EST.hoje = !EST.hoje; if (EST.hoje) EST.meses = []; return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-mes-abrir')){ EST.mesAberto = !EST.mesAberto; return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-mes-todos') || b.hasAttribute('data-pu-mes-nada')){
+        EST.meses = b.hasAttribute('data-pu-mes-todos') ? mesesComDado() : [];
+        EST.hoje = false; EST.de = EST.ate = '';
+        return desenharVitrine();
+      }
       if (b.hasAttribute('data-pu-csv')) return exportarCsv();
     });
     raiz.addEventListener('change', function(e){
       var t = e.target;
       if (t.hasAttribute('data-pu-tipo')){ EST.tipo = t.value || 'todas'; desenharVitrine(); }
+      if (t.hasAttribute('data-pu-mes')){
+        var i = EST.meses.indexOf(t.value);
+        if (t.checked && i < 0) EST.meses.push(t.value);
+        if (!t.checked && i >= 0) EST.meses.splice(i, 1);
+        EST.hoje = false; EST.de = EST.ate = '';
+        desenharVitrine();
+      }
       if (t.hasAttribute('data-pu-de') || t.hasAttribute('data-pu-ate')){
         /* Mexer na data e sair do "Hoje": as duas coisas juntas se contradiriam. */
-        EST.hoje = false;
+        EST.hoje = false; EST.meses = [];
         if (t.hasAttribute('data-pu-de')) EST.de = t.value; else EST.ate = t.value;
         desenharVitrine();
       }

@@ -4971,3 +4971,14 @@ tr.lin-item > td:first-child{padding-left:30px;
 /* No celular, um cartao de unidade por linha. Com 180px de minimo, um aparelho de 412px
    cabia dois — e dois de 184px encavalavam a legenda sobre os numeros. */
 @media (max-width:720px){ .pu-cards{grid-template-columns:1fr} }
+/* MÊS/ANO no Painel Vitrine: a mesma casca de várias escolhas dos filtros, em pílula. */
+.pu-mes{width:150px}
+.pu-mes .multi__b{min-height:40px;height:40px;padding:0 30px 0 12px;border-radius:10px;
+  background-color:var(--surface);border:1px solid var(--linha);color:var(--txt);font-size:14px;font-weight:600}
+.pu-mes.tem .multi__b{background-color:var(--brand);border-color:var(--brand);color:var(--sobre-brand)}
+.pu-mes .multi__p{min-width:200px}
+@media (max-width:720px){
+  .pu-ctl > .pu-mes{flex:1 1 0;width:auto}
+  .pu-mes .multi__b{min-height:44px;height:44px;font-size:16px}
+  .pu-mes .multi__p .marca{min-height:44px;display:flex;align-items:center;font-size:16px}
+}
