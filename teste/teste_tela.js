@@ -7728,7 +7728,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
        QUANTIDADE, e sem ela aqui o sandbox estoura em vez de medir. Entra a DE
        VERDADE, tirada do arquivo, e nao um duble — um duble mediria a regra que
        eu escrevi na bancada. */
-    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'parG', 'valorG', 'pctG', 'trilhoG', 'reguaG',
+    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'recorteRank', 'rankControle', 'parG', 'valorG', 'pctG', 'trilhoG', 'reguaG',
                  'abreSecaoG', 'alcaG', 'juntarOrdem', 'ordemColunas',
                  'barraG', 'painelG',
                  'desenharGraficosMov'];
@@ -7776,6 +7776,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
                  'tomDeg', 'pintarLegendaMov', 'MOVS_G', 'GRAFICOS_MOV',
                  'podeVerArranjo', 'podeArranjarColunas', 'localStorage',
       'var GRAF_L; function ligarArrastarGraficos(){}' + String.fromCharCode(10) +
+      'var MOT_TODOS = [], RANK_MOT = { modo: "todos", nomes: [], aberto: false };' + String.fromCharCode(10) +
       PECAS.map(corpoP).join(String.fromCharCode(10)) + ' desenharGraficosMov(MOVS_G);')
       .call(null,
         { getElementById: function (id) {
@@ -7818,6 +7819,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
                    'tomDeg', 'pintarLegendaMov', 'MOVS_G', 'GRAFICOS_MOV',
                    'podeVerArranjo', 'podeArranjarColunas', 'localStorage', 'LIGOU',
         'var GRAF_L; function ligarArrastarGraficos(){ LIGOU(); }' + String.fromCharCode(10) +
+        'var MOT_TODOS = [], RANK_MOT = { modo: "todos", nomes: [], aberto: false };' + String.fromCharCode(10) +
         PECAS.map(corpoP).join(String.fromCharCode(10)) + ' desenharGraficosMov(MOVS_G);')
         .call(null,
           { getElementById: function (id) { return id === 'graficosMov' ? caixaO : null; } },
@@ -32326,6 +32328,22 @@ console.log('\n== motorista: ranking pelo retorno, percentual no lugar do total 
     'na linha do motorista o percentual ocupa o lugar do total (saída + retorno), que confundia ao lado dele');
   ok(/campo === 'mvMotorista' \? \(g\.v === null \? '' : pctG\(g\) \+ valorG\(g\)\)/.test(b) && /var VALOR_POR_RETORNO = 0\.03;/.test(adm),
     'e o valor do retorno (R$ 0,03 por caixa que VOLTOU) vem ao lado do percentual — menos no "Outros", que não é motorista identificado');
+})();
+
+console.log('\n== rank do motorista: todos, top 10/5/3, ou escolhidos ==');
+(function () {
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var i = adm.indexOf('  function recorteRank(lista){');
+  var corpo = adm.slice(i, adm.indexOf('\n  }\n', i) + 4);
+  var R = { modo: 'todos', nomes: [] };
+  var f = new Function('RANK_MOT', corpo + '\n return recorteRank;')(R);
+  var L = ['A', 'B', 'C', 'D', 'E', 'F'].map(function (v) { return { v: v, k: v }; });
+  var nomes = function (l) { return l.map(function (g) { return g.v; }).join(''); };
+  ok(nomes(f(L)) === 'ABCDEF', 'todos: a lista inteira');
+  R.modo = '5'; ok(nomes(f(L)) === 'ABCDE', 'top 5: os cinco primeiros da ordem do retorno');
+  R.modo = '3'; ok(nomes(f(L)) === 'ABC', 'top 3: os três primeiros');
+  R.modo = 'escolher'; R.nomes = ['E', 'B'];
+  ok(nomes(f(L)) === 'BE', 'escolher: só os marcados, e na ordem do rank — não na ordem em que foram marcados');
 })();
 
 console.log('\n== filtro rapido de mes/ano em Movimentos ==');

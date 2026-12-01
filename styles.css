@@ -5048,3 +5048,14 @@ tr.lin-item > td:first-child{padding-left:30px;
 /* Na foto, sem a varredura de fundo: o html2canvas a pinta como uma mancha cinza. */
 .g.pu-foto-coluna{background:var(--surface)}
 .g.pu-foto-coluna::before,.g.pu-foto-coluna::after{display:none}
+/* O RANK DO MOTORISTA: quantos mostrar, ou escolher um a um. */
+.g__rank{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.g__rk{flex:1 1 auto;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--linha);
+  background:var(--surface);color:var(--txt2);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.g__rk[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--sobre-verde)}
+.g__rank-lista{margin:0 0 10px;padding:8px;border:1px solid var(--linha);border-radius:10px;background:var(--surface)}
+.g__rank-lista .marcalista{max-height:260px;overflow-y:auto;margin:0;border:0;padding:0;background:none}
+@media (max-width:1023px){
+  .g__rk{min-height:44px;font-size:14px}
+  .g__rank-lista .marca{min-height:44px;display:flex;align-items:center;font-size:16px}
+}

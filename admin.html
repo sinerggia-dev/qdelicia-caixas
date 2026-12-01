@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=da9cf4a6">
+<link rel="stylesheet" href="styles.css?v=2c4ab88e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11416,6 +11416,7 @@
         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle>'+
         '<circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>'+
         '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button></div>'+
+      (campo === 'mvMotorista' && typeof rankControle === 'function' ? rankControle() : '')+
       /* A SOMA DAS TRES MEDIDAS DO PAINEL, a pedido (30/11/2026): cada linha mostra a
          sua saida, retorno e saldo, e somar as linhas de cabeca era o que se fazia. Sai
          da MESMA lista das barras e pelo MESMO `parG` das linhas — mesma cor, mesma
@@ -11445,7 +11446,11 @@
       /* O PERÍODO FILTRADO EMBAIXO DO MOTORISTA (01/12/2026, a pedido): é a conta do
          pagamento, e um valor em reais sem o período não diz a que se refere. */
       (campo === 'mvMotorista' && typeof periodoMovTexto === 'function'
-        ? '<div class="g__per">Período: '+Q.esc(periodoMovTexto())+'</div>' : '')+
+        ? '<div class="g__per">Período: '+Q.esc(periodoMovTexto())+
+          /* E QUAIS MOTORISTAS: uma imagem do "Top 5" sem dizer isso pareceria a lista toda. */
+          (typeof RANK_MOT !== 'undefined' && RANK_MOT.modo !== 'todos'
+            ? ' · ' + (RANK_MOT.modo === 'escolher' ? 'motoristas escolhidos' : 'os ' + RANK_MOT.modo + ' primeiros pelo retorno') : '')+
+          '</div>' : '')+
       '</section>';
   }
   document.addEventListener('click', function(e){
@@ -11535,6 +11540,8 @@
        contando nos outros painéis e nos cartões; só não tem a quem pagar. */
     var mot    = agruparMov(L, function(m){ return m.motorista; })
       .filter(function(g){ return g.v !== ''; }).sort(porRetornoG);
+    MOT_TODOS = mot;
+    mot = recorteRank(mot);
     var quem   = cortarG(agruparMov(L, function(m){
       return [m.usuario, m.usuarioId]; }).sort(porTotalG));
     var caixa  = cortarG(agruparMov(L, function(m){
@@ -11575,6 +11582,78 @@
     pintarLegendaMov(L);
     ligarArrastarGraficos();
   }
+
+  /* ================= O RANK DO MOTORISTA (01/12/2026, a pedido) =================
+   * Quem aparece no painel: todos, os 10, os 5 ou os 3 primeiros pelo retorno, ou os
+   * que a pessoa marcar um a um. O Total soma SO' os que aparecem — e a conta do
+   * pagamento de quem foi escolhido. Fica guardado no aparelho, como a ordem dos
+   * graficos: e' preferencia de quem olha, nao permissao. A escolha e' pelo NOME,
+   * que e' como o motorista e' gravado no lancamento. */
+  var MOT_TODOS = [];
+  var RANK_MOT = (function(){
+    try { var r = JSON.parse(localStorage.getItem('qdc_rank_motorista') || 'null');
+          if (r && r.modo) return { modo: r.modo, nomes: r.nomes || [], aberto: false }; } catch (e) {}
+    return { modo: 'todos', nomes: [], aberto: false };
+  })();
+  function guardarRank(){
+    try { localStorage.setItem('qdc_rank_motorista', JSON.stringify({ modo: RANK_MOT.modo, nomes: RANK_MOT.nomes })); } catch (e) {}
+  }
+  function recorteRank(lista){
+    if (RANK_MOT.modo === 'escolher')
+      return lista.filter(function(g){ return RANK_MOT.nomes.indexOf(g.v) >= 0; });
+    var n = Number(RANK_MOT.modo);
+    return n ? lista.slice(0, n) : lista;
+  }
+  function rankControle(){
+    var M = [['todos', 'Todos'], ['10', 'Top 10'], ['5', 'Top 5'], ['3', 'Top 3'], ['escolher', 'Escolher']];
+    var h = '<div class="g__rank pu-ctl" role="group" aria-label="Quais motoristas mostrar">' +
+      M.map(function(m){
+        var on = RANK_MOT.modo === m[0];
+        return '<button type="button" class="g__rk" data-rank="' + m[0] + '" aria-pressed="' + on + '">' +
+          m[1] + (m[0] === 'escolher' && on ? ' (' + RANK_MOT.nomes.length + ')' : '') + '</button>';
+      }).join('') + '</div>';
+    if (RANK_MOT.modo === 'escolher' && RANK_MOT.aberto)
+      h += '<div class="g__rank-lista pu-ctl"><div class="multi__acoes">' +
+        '<button type="button" class="mini" data-rank-todos>marcar todos</button>' +
+        '<button type="button" class="mini" data-rank-nada>limpar</button>' +
+        '<button type="button" class="mini" data-rank-fechar>pronto</button></div><div class="marcalista">' +
+        MOT_TODOS.map(function(g, i){
+          return '<label class="marca"><input type="checkbox" data-rank-nome value="' + Q.esc(g.v) + '"' +
+            (RANK_MOT.nomes.indexOf(g.v) >= 0 ? ' checked' : '') + '> ' + (i + 1) + 'º ' + Q.esc(g.k) + '</label>';
+        }).join('') + '</div></div>';
+    return h;
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest && e.target.closest('[data-rank],[data-rank-todos],[data-rank-nada],[data-rank-fechar]');
+    if (!t) return;
+    e.stopPropagation();
+    if (t.hasAttribute('data-rank')){
+      var m = t.getAttribute('data-rank');
+      if (m === 'escolher'){
+        /* Entrar no "escolher" parte do que ja' estava a vista, e abre a lista. */
+        if (RANK_MOT.modo !== 'escolher') RANK_MOT.nomes = recorteRank(MOT_TODOS).map(function(g){ return g.v; });
+        RANK_MOT.aberto = RANK_MOT.modo === 'escolher' ? !RANK_MOT.aberto : true;
+      } else RANK_MOT.aberto = false;
+      RANK_MOT.modo = m;
+    }
+    if (t.hasAttribute('data-rank-todos')) RANK_MOT.nomes = MOT_TODOS.map(function(g){ return g.v; });
+    if (t.hasAttribute('data-rank-nada')) RANK_MOT.nomes = [];
+    if (t.hasAttribute('data-rank-fechar')) RANK_MOT.aberto = false;
+    guardarRank();
+    desenharGraficosMov(GRAF_L);
+  });
+  document.addEventListener('change', function(e){
+    var c = e.target;
+    if (!c || !c.hasAttribute || !c.hasAttribute('data-rank-nome')) return;
+    var i = RANK_MOT.nomes.indexOf(c.value);
+    if (c.checked && i < 0) RANK_MOT.nomes.push(c.value);
+    if (!c.checked && i >= 0) RANK_MOT.nomes.splice(i, 1);
+    guardarRank();
+    /* Redesenha mantendo a lista aberta e a rolagem dela no lugar. */
+    var l = document.querySelector('.g__rank-lista .marcalista'), y = l ? l.scrollTop : 0;
+    desenharGraficosMov(GRAF_L);
+    var l2 = document.querySelector('.g__rank-lista .marcalista'); if (l2) l2.scrollTop = y;
+  });
 
   /* O ULTIMO RECORTE DESENHADO, para o arrasto refazer os graficos com os mesmos
      numeros — e nao com `MOVS` cru, que ignoraria a busca. */
