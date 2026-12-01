@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=6e306850">
+<link rel="stylesheet" href="styles.css?v=f35b573b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18252,7 +18252,10 @@
        numeros ficarem pequenos. Numa coluna da largura de um celular, ela abre sem
        encolher e se le rolando. Os numeros do topo seguem em duas colunas, que cabem. */
     var g = btn.getAttribute('data-pu-grupo');
-    var classe = (g === 'cards' || g === 'alertas') ? 'pu-foto-coluna' : largo ? 'pu-foto-larga' : '';
+    /* As TABELAS tambem (01/12/2026, a pedido): uma unidade embaixo da outra, como a
+       tela do celular mostra — e nao a tabela larga, que o WhatsApp encolhia. */
+    var classe = (g === 'cards' || g === 'alertas' || alvo.classList.contains('pu-box')) ? 'pu-foto-coluna'
+               : largo ? 'pu-foto-larga' : '';
     if (classe) alvo.classList.add(classe);
     function tirarCab(){
       if (cab.parentNode) cab.parentNode.removeChild(cab);

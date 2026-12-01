@@ -5017,3 +5017,24 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-foto-coluna .pu-cards,.pu-foto-coluna .pu-alertas{grid-template-columns:1fr}
 /* Os numeros do topo, em duas colunas, numa largura que o WhatsApp nao encolhe tanto. */
 .pu-grupo[data-pu-g="kpis"].pu-foto-larga{width:520px}
+/* A TABELA NA FOTO EM COLUNA: o mesmo cartao por unidade do celular, em qualquer tela
+   (no computador a regra do celular nao vale, entao ela e repetida aqui). */
+.pu-box.pu-foto-coluna{width:440px;max-width:none;box-sizing:border-box}
+.pu-foto-coluna .pu-rolar{overflow:visible}
+.pu-foto-coluna .pu-box__cab{display:block}
+.pu-foto-coluna .pu-tab--cartao thead{display:none}
+.pu-foto-coluna .pu-tab--cartao,.pu-foto-coluna .pu-tab--cartao tbody{display:block;width:100%}
+.pu-foto-coluna .pu-tab--cartao tr{display:block;padding:10px 14px;border-top:1px solid var(--linha)}
+.pu-foto-coluna .pu-tab--cartao td{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:4px 0;border:0;text-align:right}
+.pu-foto-coluna .pu-tab--cartao td:first-child{display:block;padding:0 0 6px;text-align:left}
+.pu-foto-coluna .pu-tab--cartao td[data-r]::before{content:attr(data-r);font-size:12px;font-weight:400;color:var(--txt3);
+  text-align:left;font-family:var(--fonte)}
+.pu-foto-coluna .pu-tab--cartao td.pu-num{display:grid;grid-template-columns:1fr auto auto;gap:0 4px}
+.pu-foto-coluna .pu-tab--cartao td.pu-num > div{display:inline}
+.pu-foto-coluna .pu-tab--cartao td.pu-num > div + div::before{content:' / ';color:var(--txt3)}
+.pu-foto-coluna .pu-tab--cartao td[data-r="6 semanas"]{flex-wrap:wrap}
+.pu-foto-coluna .pu-tab--cartao .pu-sem{justify-content:flex-end}
+.pu-foto-coluna .pu-tab--cartao .pu-sem-t{width:100%;text-align:right}
+.pu-foto-coluna .pu-tempo{grid-template-columns:1fr;gap:6px}
+.pu-foto-coluna .pu-rodape{flex-direction:column}
