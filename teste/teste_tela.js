@@ -2573,6 +2573,8 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
   var fontePG = iPG < 0 ? '' : admS.slice(iPG, admS.indexOf('\n  }', iPG) + 4);
   var ifontePGC = admS.indexOf('  function pctG(g){');
   fontePG += ifontePGC < 0 ? '' : admS.slice(ifontePGC, admS.indexOf('\n  }', ifontePGC) + 4);
+  var ifontePGV = admS.indexOf('  function valorG(g){');
+  fontePG += ifontePGV < 0 ? '' : admS.slice(ifontePGV, admS.indexOf('\n  }', ifontePGV) + 4);
   var P = new Function('Q', 'tomDeg', 'barraG', 'podeArranjarColunas',
     fonteR + fonteAS + fontePG + fonteP + '\n return painelG;')(
     { esc: function (x) { return String(x == null ? '' : x); },
@@ -2596,7 +2598,7 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
              { k: 'Bia', v: 'Bia', total: 180, saida: 100, retorno: 80 },
              { k: 'Outros (9)', v: null, total: 1000, saida: 500, retorno: 500 }];
   var hm = P(0, 'Por motorista', MOT, '3 nomes', 'mvMotorista', 'motorista');
-  ok(/class="g__tot">Total <span class="g__sem">\(sem Outros\)<\/span>: <span class="gb__par">saída <b class="gb__n gb__n--s">300<\/b> · retorno <b class="gb__n gb__n--r">180<\/b> · saldo <b class="gb__n gb__n--sa">-120<\/b><\/span> · <span class="gb__pct gb__pct--at"[^>]*>60,0%<\/span>/.test(hm),
+  ok(/class="g__tot">Total <span class="g__sem">\(sem Outros\)<\/span>: <span class="gb__par">saída <b class="gb__n gb__n--s">300<\/b> · retorno <b class="gb__n gb__n--r">180<\/b> · saldo <b class="gb__n gb__n--sa">-120<\/b><\/span> · <span class="gb__pct gb__pct--at"[^>]*>60,0%<\/span> <span class="gb__rs"[^>]*>R\$\s5,40<\/span>/.test(hm),
     'o total do motorista deixa o "Outros" de fora, diz isso, e traz o percentual de retorno do conjunto',
     (hm.match(/class="g__tot">.*?<\/div>/) || [''])[0]);
   ok(/class="g__tot">Total: /.test(h),
@@ -7726,7 +7728,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
        QUANTIDADE, e sem ela aqui o sandbox estoura em vez de medir. Entra a DE
        VERDADE, tirada do arquivo, e nao um duble — um duble mediria a regra que
        eu escrevi na bancada. */
-    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'parG', 'pctG', 'trilhoG', 'reguaG',
+    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'parG', 'valorG', 'pctG', 'trilhoG', 'reguaG',
                  'abreSecaoG', 'alcaG', 'juntarOrdem', 'ordemColunas',
                  'barraG', 'painelG',
                  'desenharGraficosMov'];
@@ -27946,6 +27948,8 @@ console.log('\n== o total de caixas no cabeçalho do painel ==');
   var fontePG2 = iPG2 < 0 ? '' : adm.slice(iPG2, adm.indexOf('\n  }', iPG2) + 4);
   var ifontePG2C = adm.indexOf('  function pctG(g){');
   fontePG2 += ifontePG2C < 0 ? '' : adm.slice(ifontePG2C, adm.indexOf('\n  }', ifontePG2C) + 4);
+  var ifontePG2V = adm.indexOf('  function valorG(g){');
+  fontePG2 += ifontePG2V < 0 ? '' : adm.slice(ifontePG2V, adm.indexOf('\n  }', ifontePG2V) + 4);
   var painelG = new Function('Q', 'tomDeg', 'barraG', 'podeArranjarColunas',
     fonteR + fonteAS + fontePG2 + fonte + '\n return painelG;')(
     { esc: function (s) { return String(s == null ? '' : s); },
@@ -32312,8 +32316,10 @@ console.log('\n== motorista: ranking pelo retorno, percentual no lugar do total 
     'e é essa a ordem que o painel do motorista usa antes de cortar no "Outros"');
   var iB = adm.indexOf('  function barraG(g, maior, campo){');
   var b = adm.slice(iB, adm.indexOf('\n  }\n', iB));
-  ok(/campo === 'mvMotorista' \? pctG\(g\) : '<b class="gb__v">'/.test(b),
+  ok(/campo === 'mvMotorista' \? pctG\(g\)[^:]*: '<b class="gb__v">'/.test(b),
     'na linha do motorista o percentual ocupa o lugar do total (saída + retorno), que confundia ao lado dele');
+  ok(/campo === 'mvMotorista' \? pctG\(g\) \+ valorG\(g\)/.test(b) && /var VALOR_POR_RETORNO = 0\.03;/.test(adm),
+    'e o valor do retorno (R$ 0,03 por caixa que VOLTOU) vem ao lado do percentual, com o valor por caixa num lugar só');
 })();
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');

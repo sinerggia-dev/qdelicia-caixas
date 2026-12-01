@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=109b7ad9">
+<link rel="stylesheet" href="styles.css?v=46a1e59a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11252,6 +11252,16 @@
      que passou por ele — a mesma taxa do Painel Vitrine, e com as mesmas faixas de cor
      (80% em dia, 60% atenção, abaixo cobra). Sem saída não há taxa: "—", e não um 0%
      ou um infinito inventado. */
+  /* O VALOR DO RETORNO DO MOTORISTA (30/11/2026, a pedido): R$ 0,03 por caixa que ele
+     trouxe de volta, ao lado do percentual. E' o UNICO valor em dinheiro do sistema — o
+     preco de caixa saiu em setembro — e o valor por caixa mora so' aqui. Mudar o
+     valor e' mudar esta linha. Conta sobre o RETORNO, nao sobre a saida nem o total. */
+  function valorG(g){
+    var VALOR_POR_RETORNO = 0.03;
+    var v = (g.retorno || 0) * VALOR_POR_RETORNO;
+    return '<span class="gb__rs" title="retorno × R$ 0,03 por caixa">'+
+      v.toLocaleString('pt-BR', { style:'currency', currency:'BRL' })+'</span>';
+  }
   function pctG(g){
     var t = g.saida ? g.retorno / g.saida : null;
     var cls = t === null ? '' : t >= 0.8 ? ' gb__pct--ok' : t >= 0.6 ? ' gb__pct--at' : ' gb__pct--ruim';
@@ -11281,7 +11291,7 @@
       /* No motorista o percentual toma o lugar do total (saida + retorno), a pedido: ao
          lado da taxa, a soma das duas confundia — parecia o retorno. Saida, retorno e
          saldo continuam escritos na linha de baixo. */
-      (campo === 'mvMotorista' ? pctG(g) : '<b class="gb__v">'+Q.num(g.total)+'</b>')+'</span>'+
+      (campo === 'mvMotorista' ? pctG(g) + valorG(g) : '<b class="gb__v">'+Q.num(g.total)+'</b>')+'</span>'+
       /* COM O SALDO: o numero grande desta linha e o TOTAL — quanto se mexeu —, e a
          pergunta que falta e quanto FALTA. Sem ele, a unica forma de saber era abrir o
          painel do par e procurar a mesma linha. */
@@ -11350,7 +11360,7 @@
         return '<div class="g__tot">Total' +
           (nomeados.length < lista.length ? ' <span class="g__sem">(sem Outros)</span>' : '') + ': ' +
           parG(tot, true) +
-          (campo === 'mvMotorista' ? ' · ' + pctG(tot) : '') + '</div>';
+          (campo === 'mvMotorista' ? ' · ' + pctG(tot) + ' ' + valorG(tot) : '') + '</div>';
       })()+
       (lista.length
         ? lista.map(function(g){ return barraG(g, maior, campo); }).join('')
