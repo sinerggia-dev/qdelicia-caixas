@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=d5316f86">
+<link rel="stylesheet" href="styles.css?v=da9cf4a6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11407,7 +11407,15 @@
       '<span class="g__saldo'+(saldoP ? ' g__saldo--tem' : '')+'" '+
         'title="saldo do recorte: retorno menos saída">saldo '+
         (saldoP > 0 ? '+' : '')+Q.num(saldoP)+'</span>')+
-      '<span class="g__n">'+Q.esc(nota)+'</span></div>'+
+      '<span class="g__n">'+Q.esc(nota)+'</span>'+
+      /* COMPARTILHAR O PAINEL como imagem (01/12/2026, a pedido), como nos painéis
+         Vitrine e Decisão — e pela mesma função, `compartilharElemento`. */
+      '<button type="button" class="pu-share g__share" data-g-share="'+Q.esc(titulo)+'" '+
+        'aria-label="Compartilhar '+Q.esc(titulo)+'" title="Compartilhar como imagem">'+
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '+
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle>'+
+        '<circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>'+
+        '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button></div>'+
       /* A SOMA DAS TRES MEDIDAS DO PAINEL, a pedido (30/11/2026): cada linha mostra a
          sua saida, retorno e saldo, e somar as linhas de cabeca era o que se fazia. Sai
          da MESMA lista das barras e pelo MESMO `parG` das linhas — mesma cor, mesma
@@ -11440,6 +11448,14 @@
         ? '<div class="g__per">Período: '+Q.esc(periodoMovTexto())+'</div>' : '')+
       '</section>';
   }
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-g-share]');
+    if (!b) return;
+    e.stopPropagation();
+    var sec = b.closest('section.g');
+    if (sec && window.compartilharElemento)
+      window.compartilharElemento(sec, b.getAttribute('data-g-share'), 'Movimentos Gerais', 'pu-foto-coluna');
+  });
   function periodoMovTexto(){
     var M = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
     var meses = valorFiltro('mesRapidoMov');
@@ -17692,6 +17708,7 @@
     });
   }
   window.abrirPainelUnidade = abrir;
+  window.compartilharElemento = function(alvo, nome, tela, classe){ fotografar(alvo, nome, tela, classe || ''); };
 
   function preparar(rm, painel, dados){
     var locais = (dados && dados.locais) || [];
@@ -18247,19 +18264,6 @@
     if (!alvo) return;
     var nome = btn.getAttribute('data-pu-share');
     var tela = document.querySelector('#pgDecisao.ativa') ? 'Painel Decisão' : 'Painel Vitrine';
-    alvo.setAttribute('data-pu-foto', '1');
-    if (Q.toast) Q.toast('Gerando a imagem…');
-    /* O TOPO DA IMAGEM e' o topo do app (01/12/2026, a pedido): a marca, o nome do
-       aplicativo e o nome da pagina — sem hora nem tempo; o periodo ja' vem em cada
-       quadro. Entra no quadro DE VERDADE por um instante, e nao so' na copia que o
-       html2canvas faz: na copia o logo ainda nao carregou quando ela e' fotografada, e
-       a imagem saia com um buraco no lugar da marca. */
-    var cab = document.createElement('div');
-    cab.className = 'pu-foto-cab';
-    cab.innerHTML = '<img src="logo.png" width="243" height="165" alt=""><div><b>Controle de Caixas</b><span>' + esc(tela) + '</span></div>';
-    alvo.insertBefore(cab, alvo.firstChild);
-    var logo = cab.querySelector('img');
-    var pronto = logo.decode ? logo.decode().catch(function(){}) : Promise.resolve();
     /* O GRUPO SAI EM DUAS COLUNAS, como os números do topo (01/12/2026, a pedido): no
        celular os cartões das unidades ficam um por linha, e a imagem das cinco saía
        comprida demais para ler no WhatsApp. Por um instante o grupo ganha a largura de
@@ -18276,6 +18280,24 @@
        tela do celular mostra — e nao a tabela larga, que o WhatsApp encolhia. */
     var classe = (g === 'cards' || g === 'alertas' || alvo.classList.contains('pu-box')) ? 'pu-foto-coluna'
                : largo ? 'pu-foto-larga' : '';
+    fotografar(alvo, nome, tela, classe);
+  }
+  /* FOTOGRAFAR QUALQUER ELEMENTO e abrir a previa de compartilhar. Exportada para os
+     graficos de Movimentos, que moram no outro <script>. */
+  function fotografar(alvo, nome, tela, classe){
+    alvo.setAttribute('data-pu-foto', '1');
+    if (Q.toast) Q.toast('Gerando a imagem…');
+    /* O TOPO DA IMAGEM e' o topo do app (01/12/2026, a pedido): a marca, o nome do
+       aplicativo e o nome da pagina — sem hora nem tempo; o periodo ja' vem em cada
+       quadro. Entra no quadro DE VERDADE por um instante, e nao so' na copia que o
+       html2canvas faz: na copia o logo ainda nao carregou quando ela e' fotografada, e
+       a imagem saia com um buraco no lugar da marca. */
+    var cab = document.createElement('div');
+    cab.className = 'pu-foto-cab';
+    cab.innerHTML = '<img src="logo.png" width="243" height="165" alt=""><div><b>Controle de Caixas</b><span>' + esc(tela) + '</span></div>';
+    alvo.insertBefore(cab, alvo.firstChild);
+    var logo = cab.querySelector('img');
+    var pronto = logo.decode ? logo.decode().catch(function(){}) : Promise.resolve();
     if (classe) alvo.classList.add(classe);
     function tirarCab(){
       if (cab.parentNode) cab.parentNode.removeChild(cab);

@@ -5039,3 +5039,12 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-foto-coluna .pu-tempo{grid-template-columns:1fr;gap:6px}
 .pu-foto-coluna .pu-rodape{flex-direction:column}
 .g__per{margin-top:10px;padding-top:8px;border-top:1px dashed var(--linha);font-size:12px;color:var(--txt3)}
+/* O painel de Movimentos na foto: uma coluna da largura de um celular. */
+.g.pu-foto-coluna{width:440px;max-width:none;box-sizing:border-box}
+.g__c{position:relative;min-height:30px}
+.g__c .g__share{position:absolute;top:-4px;right:0;width:30px;height:30px}
+.g__c .g__t{padding-right:38px}
+@media (max-width:1023px){ .g__c{min-height:40px} .g__c .g__share{width:40px;height:40px;top:-6px} .g__c .g__t{padding-right:48px} }
+/* Na foto, sem a varredura de fundo: o html2canvas a pinta como uma mancha cinza. */
+.g.pu-foto-coluna{background:var(--surface)}
+.g.pu-foto-coluna::before,.g.pu-foto-coluna::after{display:none}
