@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=46a1e59a">
+<link rel="stylesheet" href="styles.css?v=cd3f6274">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11357,10 +11357,13 @@
           saida: nomeados.reduce(function(a, g){ return a + (g.saida || 0); }, 0),
           retorno: nomeados.reduce(function(a, g){ return a + (g.retorno || 0); }, 0)
         };
-        return '<div class="g__tot">Total' +
-          (nomeados.length < lista.length ? ' <span class="g__sem">(sem Outros)</span>' : '') + ': ' +
-          parG(tot, true) +
-          (campo === 'mvMotorista' ? ' · ' + pctG(tot) + ' ' + valorG(tot) : '') + '</div>';
+        /* NA MESMA GRADE DAS LINHAS (30/11/2026, a pedido): rotulo a esquerda, o
+           percentual e o valor a direita, alinhados com os de cada motorista, e o par
+           saida · retorno · saldo embaixo — como em toda linha do painel. */
+        return '<div class="g__tot"><span class="gb__r"><span class="gb__k">Total' +
+          (nomeados.length < lista.length ? ' <span class="g__sem">(sem Outros)</span>' : '') + '</span>' +
+          (campo === 'mvMotorista' ? pctG(tot) + valorG(tot) : '') + '</span>' +
+          parG(tot, true) + '</div>';
       })()+
       (lista.length
         ? lista.map(function(g){ return barraG(g, maior, campo); }).join('')

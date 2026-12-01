@@ -4932,3 +4932,12 @@ tr.lin-item > td:first-child{padding-left:30px;
 .gb__rs{flex:0 0 auto;font-family:var(--fonte-mono);font-size:11px;font-weight:700;color:var(--txt);
   border:1px solid var(--linha);border-radius:999px;padding:1px 6px;white-space:nowrap}
 .gb__pct + .gb__rs{margin-left:0}
+.g__tot .gb__k{font-weight:700;color:var(--txt)}
+.g__tot .gb__par{display:block}
+/* A linha Total fica no mesmo alinhamento das linhas do painel, que sao botoes com 4px de
+   folga de cada lado (e margem -4px): sem isto o percentual dela sai 8px mais a direita. */
+.g__tot .gb__r{margin-right:8px}
+.g__tot .gb__pct{margin:0 6px 0 auto}
+/* O valor em reais tem LARGURA FIXA, alinhado a direita: com largura livre, "R$ 2.437,80"
+   empurrava o percentual da linha dele para a esquerda e os percentuais ficavam tortos. */
+.gb__rs{min-width:calc(12ch + 14px);text-align:right;box-sizing:border-box}

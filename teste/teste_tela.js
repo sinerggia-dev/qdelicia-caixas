@@ -2587,7 +2587,7 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
   var h = P(2, 'Por tipo de caixa', CAIXAS, '3 tipos', 'mvCaixa', 'caixa');
   /* A SOMA DAS TRES MEDIDAS no topo do painel: 4196+50+401 saiu, 3000+50+800 voltou,
      saldo 3850-4647 = -797 — e com as mesmas classes de cor das linhas. */
-  ok(/class="g__tot">Total: <span class="gb__par">saída <b class="gb__n gb__n--s">4647<\/b> · retorno <b class="gb__n gb__n--r">3850<\/b> · saldo <b class="gb__n gb__n--sa">-797<\/b>/.test(h),
+  ok(/class="g__tot"><span class="gb__r"><span class="gb__k">Total<\/span><\/span><span class="gb__par">saída <b class="gb__n gb__n--s">4647<\/b> · retorno <b class="gb__n gb__n--r">3850<\/b> · saldo <b class="gb__n gb__n--sa">-797<\/b>/.test(h),
     'o painel mostra a SOMA de saída, retorno e saldo de todas as linhas — sem conta de cabeça',
     (h.match(/class="g__tot">.*?<\/div>/) || [''])[0]);
   ok(P(2, 'Por trecho', [], '0', 'mvTrecho', 'trecho').indexOf('g__tot') < 0,
@@ -2598,10 +2598,10 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
              { k: 'Bia', v: 'Bia', total: 180, saida: 100, retorno: 80 },
              { k: 'Outros (9)', v: null, total: 1000, saida: 500, retorno: 500 }];
   var hm = P(0, 'Por motorista', MOT, '3 nomes', 'mvMotorista', 'motorista');
-  ok(/class="g__tot">Total <span class="g__sem">\(sem Outros\)<\/span>: <span class="gb__par">saída <b class="gb__n gb__n--s">300<\/b> · retorno <b class="gb__n gb__n--r">180<\/b> · saldo <b class="gb__n gb__n--sa">-120<\/b><\/span> · <span class="gb__pct gb__pct--at"[^>]*>60,0%<\/span> <span class="gb__rs"[^>]*>R\$\s5,40<\/span>/.test(hm),
+  ok(/class="g__tot"><span class="gb__r"><span class="gb__k">Total <span class="g__sem">\(sem Outros\)<\/span><\/span><span class="gb__pct gb__pct--at"[^>]*>60,0%<\/span><span class="gb__rs"[^>]*>R\$\s5,40<\/span><\/span><span class="gb__par">saída <b class="gb__n gb__n--s">300<\/b> · retorno <b class="gb__n gb__n--r">180<\/b> · saldo <b class="gb__n gb__n--sa">-120<\/b><\/span>/.test(hm),
     'o total do motorista deixa o "Outros" de fora, diz isso, e traz o percentual de retorno do conjunto',
     (hm.match(/class="g__tot">.*?<\/div>/) || [''])[0]);
-  ok(/class="g__tot">Total: /.test(h),
+  ok(/class="gb__k">Total<\/span>/.test(h),
     'e painel sem "Outros" não ganha a ressalva');
   ok(/class="g__soma"[^>]*>8497</.test(h),
     'o número grande do cabeçalho continua sendo o TOTAL de caixas do painel', h.slice(0, 400));
