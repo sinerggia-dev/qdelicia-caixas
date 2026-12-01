@@ -32312,8 +32312,14 @@ console.log('\n== motorista: ranking pelo retorno, percentual no lugar do total 
   ok(l.map(function (x) { return x.k; }).join('') === 'CBA',
     'o motorista que mais TROUXE caixa vem em cima, e não o que mais movimentou; empate desempata pelo total',
     l.map(function (x) { return x.k; }));
-  ok(/var mot\s*= cortarG\(agruparMov\([\s\S]*?\.sort\(porRetornoG\)\);/.test(adm),
-    'e é essa a ordem que o painel do motorista usa antes de cortar no "Outros"');
+  var iMot = adm.indexOf('    var mot    = ');
+  var linhaMot = adm.slice(iMot, adm.indexOf(';', adm.indexOf('porRetornoG', iMot)) + 1);
+  ok(/\.sort\(porRetornoG\)/.test(linhaMot) && !/cortarG/.test(linhaMot) && /g\.v !== ''/.test(linhaMot),
+    'o painel do motorista lista TODOS os que têm nome, pela ordem do retorno — sem "Outros" e sem "sem informação"',
+    linhaMot);
+  ok(/campo === 'mvMotorista' && typeof periodoMovTexto === 'function'[\s\S]{0,80}g__per/.test(adm) &&
+     /function periodoMovTexto\(\)/.test(adm),
+    'e embaixo dele vai o período filtrado: valor em reais sem período não diz a que se refere');
   var iB = adm.indexOf('  function barraG(g, maior, campo){');
   var b = adm.slice(iB, adm.indexOf('\n  }\n', iB));
   ok(/campo === 'mvMotorista' \? \(g\.v === null \? '' : pctG\(g\) \+ valorG\(g\)\) : '<b class="gb__v">'/.test(b),

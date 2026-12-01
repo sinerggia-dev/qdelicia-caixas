@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=f35b573b">
+<link rel="stylesheet" href="styles.css?v=d5316f86">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11434,7 +11434,22 @@
       (lista.length
         ? lista.map(function(g){ return barraG(g, maior, campo); }).join('')
         : '<p class="g__vazio">sem dados no recorte</p>')+
+      /* O PERÍODO FILTRADO EMBAIXO DO MOTORISTA (01/12/2026, a pedido): é a conta do
+         pagamento, e um valor em reais sem o período não diz a que se refere. */
+      (campo === 'mvMotorista' && typeof periodoMovTexto === 'function'
+        ? '<div class="g__per">Período: '+Q.esc(periodoMovTexto())+'</div>' : '')+
       '</section>';
+  }
+  function periodoMovTexto(){
+    var M = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    var meses = valorFiltro('mesRapidoMov');
+    if (meses) return meses.split('|').sort().map(function(ym){ return M[+ym.slice(5) - 1] + '/' + ym.slice(0, 4); }).join(', ');
+    function d(v){ return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : ''; }
+    var de = valorFiltro('mvDe'), ate = valorFiltro('mvAte');
+    if (!de && !ate) return 'todo o período';
+    if (!de) return 'até ' + d(ate);
+    if (!ate) return 'desde ' + d(de);
+    return de === ate ? d(de) : d(de) + ' a ' + d(ate);
   }
 
   function porTotalG(a, b){ return b.total - a.total; }
@@ -11498,7 +11513,12 @@
        caixa de volta em cima — e nao quem mais movimentou, nem a maior taxa. Empate no
        retorno desempata pelo total. Os cinco de cima saem desta ordem, e o resto vira
        "Outros" como antes. */
-    var mot    = cortarG(agruparMov(L, function(m){ return m.motorista; }).sort(porRetornoG));
+    /* SEM "OUTROS" E SEM "SEM INFORMAÇÃO" NO MOTORISTA (01/12/2026, a pedido): o painel
+       virou a conta do pagamento por caixa devolvida, e ali só entra quem tem NOME —
+       todos eles, sem o corte nos cinco de cima. O lançamento sem motorista continua
+       contando nos outros painéis e nos cartões; só não tem a quem pagar. */
+    var mot    = agruparMov(L, function(m){ return m.motorista; })
+      .filter(function(g){ return g.v !== ''; }).sort(porRetornoG);
     var quem   = cortarG(agruparMov(L, function(m){
       return [m.usuario, m.usuarioId]; }).sort(porTotalG));
     var caixa  = cortarG(agruparMov(L, function(m){

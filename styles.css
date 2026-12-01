@@ -5038,3 +5038,4 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-foto-coluna .pu-tab--cartao .pu-sem-t{width:100%;text-align:right}
 .pu-foto-coluna .pu-tempo{grid-template-columns:1fr;gap:6px}
 .pu-foto-coluna .pu-rodape{flex-direction:column}
+.g__per{margin-top:10px;padding-top:8px;border-top:1px dashed var(--linha);font-size:12px;color:var(--txt3)}
