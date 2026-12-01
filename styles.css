@@ -4953,3 +4953,21 @@ tr.lin-item > td:first-child{padding-left:30px;
   .mes-rapido .multi__b{min-height:44px;height:44px;font-size:16px}
   .mes-rapido .multi__p .marca{min-height:44px;display:flex;align-items:center;font-size:16px}
 }
+/* COMPARTILHAR UM QUADRO como imagem (Painel Vitrine e Painel Decisao). */
+.pu-kpi,.pu-alerta{position:relative}
+.pu-share{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;
+  padding:0;border-radius:8px;border:1px solid var(--linha);background:var(--surface);color:var(--txt2);cursor:pointer}
+.pu-share:hover{color:var(--txt);border-color:var(--linha-viva)}
+.pu-kpi > .pu-share{position:absolute;top:8px;right:8px}
+.pu-kpi .r{padding-right:36px}
+.pu-card__topo .pu-share{margin-left:6px}
+.pu-card__topo .pu-st{margin-left:auto}
+.pu-alerta .onde{margin-left:auto}
+.pu-box__cab .pu-share{margin-left:auto}
+.pu-per{margin-top:auto;padding-top:6px;font-size:11px;color:var(--txt3)}
+.pu-foto-cab{font-size:11px;color:var(--txt3);padding:6px 10px;border-bottom:1px dashed var(--linha)}
+.pu-previa{display:block;max-width:100%;max-height:60vh;margin:10px auto;border-radius:10px;border:1px solid var(--linha)}
+@media (max-width:1023px){ .pu-share{width:40px;height:40px} .pu-kpi .r{padding-right:44px} }
+/* No celular, um cartao de unidade por linha. Com 180px de minimo, um aparelho de 412px
+   cabia dois — e dois de 184px encavalavam a legenda sobre os numeros. */
+@media (max-width:720px){ .pu-cards{grid-template-columns:1fr} }

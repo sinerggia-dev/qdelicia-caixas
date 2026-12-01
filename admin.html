@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=903210e3">
+<link rel="stylesheet" href="styles.css?v=c34281bc">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -15552,6 +15552,10 @@
     });
   }
 
+  /* O painel por unidade mora noutro <script>, no fim do arquivo: ele usa esta mesma
+     janela para a previa da imagem a compartilhar. */
+  window.modalPainel = function(h){ modal(h); };
+  window.fecharModalPainel = function(){ fecharModal(); };
   function modal(html){
     document.getElementById('modalBox').innerHTML = html +
       '<div class="linha-btn"><button class="btn neutro" id="btnFecharModal">Fechar</button></div>';
@@ -17790,11 +17794,23 @@
   function situacao(t){
     return t === null ? ['sem movimento', 'st-nada'] : t >= 0.8 ? ['bom', 'st-bom'] : t >= 0.6 ? ['atenção', 'st-atencao'] : ['baixo', 'st-baixo'];
   }
+  /* O BOTAO DE COMPARTILHAR de cada quadro (01/12/2026, a pedido): a pessoa fazia print
+     de um por um para mandar no WhatsApp. `nome` vira o nome do arquivo e o titulo. */
+  function share(nome){
+    return '<button type="button" class="pu-share" data-pu-share="' + esc(nome) + '" aria-label="Compartilhar ' + esc(nome) + '" title="Compartilhar como imagem">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
+      '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>';
+  }
+  /* O PERIODO DO FILTRO EM CADA BLOCO (01/12/2026, a pedido), no lugar do "ultimo
+     lancamento": um quadro mandado sozinho pelo WhatsApp tem de dizer de quando e'. */
+  var PER_TXT = '';
+  function rodapePer(){ return '<div class="pu-per">' + esc(PER_TXT) + '</div>'; }
   function kpi(cls, rot, valor, linhas){
-    return '<div class="pu-kpi ' + cls + '"><span class="r">' + esc(rot) + '</span>' +
+    return '<div class="pu-kpi ' + cls + '">' + share(rot) + '<span class="r">' + esc(rot) + '</span>' +
       '<span class="v pu-num">' + esc(valor) + '</span><div>' +
       (linhas || []).map(function(l){ return '<div class="pu-l"><span>' + esc(l.k) + '</span><b class="pu-num">' + esc(l.v) + '</b></div>'; }).join('') +
-      '</div></div>';
+      '</div>' + (PER_TXT ? rodapePer() : '') + '</div>';
   }
   function cabecalho(){
     return '<div class="pu-atual">Atualizado às ' + new Date(BASE.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
@@ -17820,6 +17836,8 @@
     var sel = UNV.filter(function(v){ return v.u.id === EST.u; })[0];
     var M = UNV.filter(function(v){ return v.u.matriz; })[0];
     var quando = EST.hoje ? 'hoje' : 'no período';
+    PER_TXT = (EST.hoje ? 'Hoje, ' + br(h) : br(per[0]) + '/' + per[0].slice(0, 4) + ' a ' + br(per[1]) + '/' + per[1].slice(0, 4)) +
+      (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '');
     function porTipoDe(v){
       return v.x.porTipo.filter(function(p){ return p.a || p.b; })
         .map(function(p){ return { k: p.t, v: sinal(p.a - p.b), on: EST.tipo === p.t }; });
@@ -17862,8 +17880,10 @@
       var r = rot(v.u), t = taxa(v.x.a, v.x.b), st = situacao(t), on = EST.u === v.u.id;
       var cheio = t === null ? 0 : Math.min(1, t);
       var tipos = porTipoDe(v);
-      return '<button type="button" class="pu-card pu-u' + v.u.cor + '" data-pu-u="' + esc(on ? 'todas' : v.u.id) + '" aria-pressed="' + on + '">' +
-        '<div class="pu-card__topo"><span class="pu-card__nome">' + esc(v.u.curto) + '</span><span class="pu-st ' + st[1] + '">' + st[0] + '</span></div>' +
+      /* <div role=button>, e nao <button>: o cartao ganhou o botao de compartilhar, e
+         botao dentro de botao nao e HTML valido — o toque iria para o de fora. */
+      return '<div role="button" tabindex="0" class="pu-card pu-u' + v.u.cor + '" data-pu-u="' + esc(on ? 'todas' : v.u.id) + '" aria-pressed="' + on + '">' +
+        '<div class="pu-card__topo"><span class="pu-card__nome">' + esc(v.u.curto) + '</span><span class="pu-st ' + st[1] + '">' + st[0] + '</span>' + share(v.u.curto) + '</div>' +
         '<div class="pu-card__corpo"><div class="pu-anel">' +
           '<svg width="60" height="60" viewBox="0 0 92 92" aria-hidden="true"><circle class="fundo" cx="46" cy="46" r="36" fill="none" stroke-width="12"></circle>' +
           '<circle class="cheio" cx="46" cy="46" r="36" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * cheio).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 46 46)"></circle></svg>' +
@@ -17877,7 +17897,7 @@
             (tipos.length ? tipos.map(function(p){ return '<div class="pu-l' + (p.on ? ' on' : '') + '"><span>' + esc(p.k) + '</span><b class="pu-num">' + p.v + '</b></div>'; }).join('')
                           : '<span class="pu-nota">sem movimento</span>') +
           '</div></div>' +
-        '<div class="pu-card__pe">último lançamento ' + (v.x.ult ? esc(br(v.x.ult.slice(0, 10)) + ' ' + v.x.ult.slice(11, 16)) : '—') + '</div></button>';
+        '<div class="pu-card__pe">' + esc(PER_TXT) + '</div></div>';
     }).join('');
 
     var q = tira(EST.busca);
@@ -17918,10 +17938,10 @@
       '<section class="pu-kpis" aria-label="Números">' + kp.join('') + '</section>' +
       '<section class="pu-cards" aria-label="Unidades">' + cards + '</section>' +
       '<section class="pu-box" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
-        '<span class="s pu-num">' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos · em cada célula, os dois números na ordem da legenda da linha</span></div>' +
+        '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos</span></div>' +
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
         '<div class="pu-seg" role="group" aria-label="Mostrar">' + segs + '</div>' +
-        '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button></div></div>' +
+        '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button>' + share('Unidades por tipo de caixa') + '</div></div>' +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th>' +
           BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
@@ -18040,7 +18060,7 @@
     var nU = AL.filter(function(a){ return a.n === 'urgente'; }).length;
     var alertas = AL.length ? AL.map(function(a){
       return '<article class="pu-alerta n-' + a.n + (a.cor ? ' pu-u' + a.cor : '') + '"><div class="pu-acab"><span class="pu-st ' + ST[a.n] + '">' + NOME[a.n] + '</span>' +
-        '<span class="onde"><span class="pu-pt"></span>' + esc(a.onde) + '</span></div>' +
+        '<span class="onde"><span class="pu-pt"></span>' + esc(a.onde) + '</span>' + share(NOME[a.n] + ' ' + a.onde) + '</div>' +
         '<div><span class="n pu-num">' + esc(a.num) + '</span> <span class="tit">' + esc(a.tit) + '</span></div>' +
         '<p>' + esc(a.txt) + '</p><p class="acao">→ ' + esc(a.acao) + '</p></article>';
     }).join('') : '<div class="pu-vazio">Nada pedindo ação agora.</div>';
@@ -18098,7 +18118,7 @@
       '<div class="pu-barra"><div class="pu-h2"><h3>O que precisa de ação</h3><span>' + nU + ' urgentes · ' + (AL.length - nU) + ' para acompanhar ou conferir</span></div>' + cabecalho() + '</div>' +
       '<div class="pu-aviso" role="note"><span><b>Saldos contam a partir de ' + br(BASE.inicio) + ', sem a contagem inicial.</b> Eles mostram para onde as caixas foram desde então, não o estoque real. Valores negativos quase sempre são caixas que já estavam no lugar antes do sistema, ou lançamento com origem errada.</span></div>' +
       '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section>' +
-      '<section class="pu-box"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b></span></div>' +
+      '<section class="pu-box"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' +
         '<div class="pu-box__corpo"><div class="pu-pilha" role="img" aria-label="' + esc(ONDE.map(function(o){ return o.nome + ' ' + f(o.n); }).join(', ')) + '">' +
           ONDE.map(function(o){ return '<div class="' + o.cls + '" style="width:' + (o.n / somaOnde * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
         '<div class="pu-onde">' + ONDE.map(function(o){
@@ -18109,12 +18129,12 @@
             neg.map(function(r){ return esc(r.nome) + ' ' + sinal(r.saldo); }).join(' · ') + '</span>' : '') +
           (semOrigem ? '<span>' + f(semOrigem) + ' caixas voltaram à Matriz sem origem registrada.</span>' : '') + '</div>' : '') +
         '</div></section>' +
-      '<section class="pu-box"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span></div>' +
+      '<section class="pu-box"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span>' + share('Unidades') + '</div>' +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
         '<th class="esq">6 semanas</th><th class="esq">Último movimento</th><th class="esq">Situação</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
         '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que devolveu mais do que recebeu</span>' +
         '<span>semanas de ' + br(semanas[0][0]) + ' a ' + br(semanas[5][1]) + '</span></div></section>' +
-      '<section class="pu-box"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span></div>' +
+      '<section class="pu-box"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">posição de ' + br(h) + ' · rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span>' + share('Há quanto tempo estão fora') + '</div>' +
         '<div class="pu-box__corpo">' + tempo + '</div></section>' +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. Taxa de 7 dias: ' + br(d7) + ' a ' + br(h) + '. Situação: em dia a partir de 80%, atenção de 60% a 80%, cobrar abaixo de 60%.</p>';
   }
@@ -18125,12 +18145,92 @@
   }
   function ativaAgora(){ return document.querySelector('#pgDecisao.ativa') ? 'pgDecisao' : 'pgVitrine'; }
 
+  /* ------------------------------ compartilhar ------------------------------ */
+  /* O QUADRO VIRA IMAGEM e vai pelo compartilhar do celular (WhatsApp, e-mail...). O
+     html2canvas mora em `vendor/` e so' e' baixado no primeiro toque — quem nunca
+     compartilha nao paga os 200 KB. A imagem leva no topo a tela, a unidade e QUANDO
+     foi gerada: um quadro solto no WhatsApp nao diz de onde veio.
+     ABRE UMA PREVIA COM O BOTAO, e nao compartilha direto: o iPhone so' deixa abrir o
+     compartilhar logo depois de um toque, e desenhar a imagem leva tempo demais — o
+     segundo toque e' o que garante que funcione nos dois aparelhos. */
+  var H2C = null;
+  function carregarH2C(){
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (H2C) return H2C;
+    H2C = new Promise(function(ok, falha){
+      var sc = document.createElement('script');
+      sc.src = 'vendor/html2canvas.min.js';
+      sc.onload = function(){ ok(window.html2canvas); };
+      sc.onerror = function(){ H2C = null; falha(new Error('não deu para carregar o gerador de imagem')); };
+      document.head.appendChild(sc);
+    });
+    return H2C;
+  }
+  function nomeArquivo(t){
+    return tira(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'quadro';
+  }
+  function compartilhar(btn){
+    var alvo = btn.closest('.pu-kpi, .pu-card, .pu-box, .pu-alerta');
+    if (!alvo) return;
+    var nome = btn.getAttribute('data-pu-share');
+    var tela = document.querySelector('#pgDecisao.ativa') ? 'Painel Decisão' : 'Painel Vitrine';
+    var quando = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    alvo.setAttribute('data-pu-foto', '1');
+    if (Q.toast) Q.toast('Gerando a imagem…');
+    carregarH2C().then(function(h2c){
+      var fundo = getComputedStyle(document.body).backgroundColor;
+      return h2c(alvo, {
+        backgroundColor: fundo, scale: Math.min(2, window.devicePixelRatio || 2), logging: false,
+        ignoreElements: function(n){ return n.classList && n.classList.contains('pu-share'); },
+        onclone: function(doc){
+          var c = doc.querySelector('[data-pu-foto]'); if (!c) return;
+          var cab = doc.createElement('div');
+          cab.className = 'pu-foto-cab';
+          cab.textContent = 'Qdelícia · ' + tela + ' · gerado em ' + quando;
+          c.insertBefore(cab, c.firstChild);
+        }
+      });
+    }).then(function(canvas){
+      alvo.removeAttribute('data-pu-foto');
+      canvas.toBlob(function(blob){
+        if (!blob) return Q.toast && Q.toast('Não deu para gerar a imagem.', 'erro');
+        var arq = new File([blob], nomeArquivo(tela + ' ' + nome) + '.png', { type: 'image/png' });
+        var url = URL.createObjectURL(blob);
+        var podeShare = !!(navigator.canShare && navigator.canShare({ files: [arq] }));
+        window.modalPainel('<h3>Compartilhar: ' + esc(nome) + '</h3>' +
+          '<img class="pu-previa" src="' + url + '" alt="Prévia da imagem">' +
+          '<div class="linha-btn">' +
+          (podeShare ? '<button type="button" class="btn" id="puEnviar">Compartilhar</button>' : '') +
+          '<button type="button" class="btn' + (podeShare ? ' sec' : '') + '" id="puBaixar">Baixar imagem</button></div>' +
+          (podeShare ? '' : '<p class="pu-nota">Este navegador não abre o compartilhar com imagem: baixe e envie pelo WhatsApp.</p>'));
+        document.getElementById('puBaixar').addEventListener('click', function(){
+          var l = document.createElement('a');
+          l.href = url; l.download = arq.name;
+          document.body.appendChild(l); l.click(); l.remove();
+        });
+        var b = document.getElementById('puEnviar');
+        if (b) b.addEventListener('click', function(){
+          navigator.share({ files: [arq], title: tela + ' — ' + nome }).then(function(){
+            window.fecharModalPainel();
+          }).catch(function(e){
+            if (e && e.name !== 'AbortError' && Q.toast) Q.toast('O compartilhar não abriu — use Baixar imagem.', 'erro');
+          });
+        });
+      }, 'image/png');
+    }).catch(function(e){
+      alvo.removeAttribute('data-pu-foto');
+      if (Q.toast) Q.toast(e.message || 'Não deu para gerar a imagem.', 'erro');
+    });
+  }
+
   /* ------------------------------ os gestos ------------------------------ */
   /* Um ouvinte por pagina, delegado: o miolo e redesenhado inteiro a cada mudanca. */
   ['puVitrine', 'puDecisao'].forEach(function(id){
     var raiz = document.getElementById(id); if (!raiz) return;
     raiz.addEventListener('click', function(e){
-      var b = e.target.closest('button'); if (!b || !raiz.contains(b)) return;
+      var sh = e.target.closest('[data-pu-share]');
+      if (sh && raiz.contains(sh)){ e.stopPropagation(); return compartilhar(sh); }
+      var b = e.target.closest('button, [data-pu-u]'); if (!b || !raiz.contains(b)) return;
       if (b.hasAttribute('data-pu-atualizar')) return abrir(ativaAgora(), true);
       if (b.hasAttribute('data-pu-u')){ EST.u = b.getAttribute('data-pu-u'); return desenharVitrine(); }
       if (b.hasAttribute('data-pu-seg')){ EST.seg = b.getAttribute('data-pu-seg'); return desenharVitrine(); }
@@ -18149,6 +18249,13 @@
     });
     raiz.addEventListener('input', function(e){
       if (e.target.hasAttribute('data-pu-busca')){ EST.busca = e.target.value; EST._focoBusca = true; desenharVitrine(); }
+    });
+    /* O cartao e' <div role=button>: Enter e espaco escolhem, como num botao de verdade. */
+    raiz.addEventListener('keydown', function(e){
+      var c = e.target;
+      if ((e.key === 'Enter' || e.key === ' ') && c.classList && c.classList.contains('pu-card')){
+        e.preventDefault(); EST.u = c.getAttribute('data-pu-u'); desenharVitrine();
+      }
     });
   });
 })();
