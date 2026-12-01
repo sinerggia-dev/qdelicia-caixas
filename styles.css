@@ -4922,3 +4922,10 @@ tr.lin-item > td:first-child{padding-left:30px;
 .g__tot{font-size:clamp(10px,.85vw,12px);font-weight:600;color:var(--txt2);margin:-4px 0 10px;
   padding:0 0 8px;border-bottom:1px dashed var(--linha)}
 .g__tot .gb__par{font-weight:500}
+.g__sem{font-weight:400;color:var(--txt3)}
+.gb__pct{flex:0 0 auto;margin-left:auto;margin-right:6px;font-family:var(--fonte-mono);font-size:11px;font-weight:700;
+  border-radius:999px;padding:1px 6px;color:var(--txt2);background:var(--surface-2)}
+.gb__pct--ok{color:var(--verde);background:var(--verde-claro)}
+.gb__pct--at{color:var(--ambar);background:var(--ambar-claro)}
+.gb__pct--ruim{color:var(--vermelho);background:var(--vermelho-claro)}
+.g__tot .gb__pct{margin:0}

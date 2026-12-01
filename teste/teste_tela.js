@@ -2571,6 +2571,8 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
      saldo do painel pela mesma funcao das linhas. */
   var iPG = admS.indexOf('  function parG(g, comSaldo){');
   var fontePG = iPG < 0 ? '' : admS.slice(iPG, admS.indexOf('\n  }', iPG) + 4);
+  var ifontePGC = admS.indexOf('  function pctG(g){');
+  fontePG += ifontePGC < 0 ? '' : admS.slice(ifontePGC, admS.indexOf('\n  }', ifontePGC) + 4);
   var P = new Function('Q', 'tomDeg', 'barraG', 'podeArranjarColunas',
     fonteR + fonteAS + fontePG + fonteP + '\n return painelG;')(
     { esc: function (x) { return String(x == null ? '' : x); },
@@ -2588,6 +2590,17 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
     (h.match(/class="g__tot">.*?<\/div>/) || [''])[0]);
   ok(P(2, 'Por trecho', [], '0', 'mvTrecho', 'trecho').indexOf('g__tot') < 0,
     'e painel vazio não ganha linha de total zerada');
+  /* SEM O "OUTROS" (30/11/2026, a pedido): o agregado tem `v === null`, e o total do
+     topo soma so' os que tem nome. O percentual do motorista e' retorno ÷ saida. */
+  var MOT = [{ k: 'Ana', v: 'Ana', total: 300, saida: 200, retorno: 100 },
+             { k: 'Bia', v: 'Bia', total: 180, saida: 100, retorno: 80 },
+             { k: 'Outros (9)', v: null, total: 1000, saida: 500, retorno: 500 }];
+  var hm = P(0, 'Por motorista', MOT, '3 nomes', 'mvMotorista', 'motorista');
+  ok(/class="g__tot">Total <span class="g__sem">\(sem Outros\)<\/span>: <span class="gb__par">saída <b class="gb__n gb__n--s">300<\/b> · retorno <b class="gb__n gb__n--r">180<\/b> · saldo <b class="gb__n gb__n--sa">-120<\/b><\/span> · <span class="gb__pct gb__pct--at"[^>]*>60,0%<\/span>/.test(hm),
+    'o total do motorista deixa o "Outros" de fora, diz isso, e traz o percentual de retorno do conjunto',
+    (hm.match(/class="g__tot">.*?<\/div>/) || [''])[0]);
+  ok(/class="g__tot">Total: /.test(h),
+    'e painel sem "Outros" não ganha a ressalva');
   ok(/class="g__soma"[^>]*>8497</.test(h),
     'o número grande do cabeçalho continua sendo o TOTAL de caixas do painel', h.slice(0, 400));
   ok(/class="g__saldo g__saldo--tem"[^>]*>saldo -797</.test(h),
@@ -7713,7 +7726,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
        QUANTIDADE, e sem ela aqui o sandbox estoura em vez de medir. Entra a DE
        VERDADE, tirada do arquivo, e nao um duble — um duble mediria a regra que
        eu escrevi na bancada. */
-    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'parG', 'trilhoG', 'reguaG',
+    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'parG', 'pctG', 'trilhoG', 'reguaG',
                  'abreSecaoG', 'alcaG', 'juntarOrdem', 'ordemColunas',
                  'barraG', 'painelG',
                  'desenharGraficosMov'];
@@ -27927,6 +27940,8 @@ console.log('\n== o total de caixas no cabeçalho do painel ==');
   var fonteAS = iAS < 0 ? '' : adm.slice(iAS, adm.indexOf('\n  function painelG(', iAS));
   var iPG2 = adm.indexOf('  function parG(g, comSaldo){');
   var fontePG2 = iPG2 < 0 ? '' : adm.slice(iPG2, adm.indexOf('\n  }', iPG2) + 4);
+  var ifontePG2C = adm.indexOf('  function pctG(g){');
+  fontePG2 += ifontePG2C < 0 ? '' : adm.slice(ifontePG2C, adm.indexOf('\n  }', ifontePG2C) + 4);
   var painelG = new Function('Q', 'tomDeg', 'barraG', 'podeArranjarColunas',
     fonteR + fonteAS + fontePG2 + fonte + '\n return painelG;')(
     { esc: function (s) { return String(s == null ? '' : s); },

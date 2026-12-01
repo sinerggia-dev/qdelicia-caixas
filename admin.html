@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=1e055f75">
+<link rel="stylesheet" href="styles.css?v=109b7ad9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11248,6 +11248,17 @@
       return Math.max(a, (g.total || 0) + Math.abs(g.retorno - g.saida)); }, 0);
   }
 
+  /* O PERCENTUAL DE RETORNO DO MOTORISTA (30/11/2026, a pedido): retorno ÷ saída do
+     que passou por ele — a mesma taxa do Painel Vitrine, e com as mesmas faixas de cor
+     (80% em dia, 60% atenção, abaixo cobra). Sem saída não há taxa: "—", e não um 0%
+     ou um infinito inventado. */
+  function pctG(g){
+    var t = g.saida ? g.retorno / g.saida : null;
+    var cls = t === null ? '' : t >= 0.8 ? ' gb__pct--ok' : t >= 0.6 ? ' gb__pct--at' : ' gb__pct--ruim';
+    return '<span class="gb__pct'+cls+'" title="retorno ÷ saída">'+
+      (t === null ? '—' : (t * 100).toFixed(1).replace('.', ',') + '%')+'</span>';
+  }
+
   function barraG(g, maior, campo){
     var saldoG = g.retorno - g.saida;
     /* `g.v` vazio é diferente de nulo: vazio é "sem informação", que o servidor não sabe
@@ -11267,6 +11278,7 @@
               ' aria-pressed="'+(lig ? 'true' : 'false')+'"'
             : ' disabled')+'>'+
       '<span class="gb__r"><span class="gb__k">'+Q.esc(g.k)+'</span>'+
+      (campo === 'mvMotorista' ? pctG(g) : '')+
       '<b class="gb__v">'+Q.num(g.total)+'</b></span>'+
       /* COM O SALDO: o numero grande desta linha e o TOTAL — quanto se mexeu —, e a
          pergunta que falta e quanto FALTA. Sem ele, a unica forma de saber era abrir o
@@ -11318,12 +11330,22 @@
          sua saida, retorno e saldo, e somar as linhas de cabeca era o que se fazia. Sai
          da MESMA lista das barras e pelo MESMO `parG` das linhas — mesma cor, mesma
          ordem, e nao ha uma segunda conta para discordar. */
-      (lista.length
-        ? '<div class="g__tot">Total: '+parG({
-            saida: lista.reduce(function(a, g){ return a + (g.saida || 0); }, 0),
-            retorno: lista.reduce(function(a, g){ return a + (g.retorno || 0); }, 0)
-          }, true)+'</div>'
-        : '')+
+      /* SEM O "OUTROS", a pedido: o total e dos que tem NOME no painel. O agregado e
+         reconhecido por `v === null` — a mesma marca que o impede de virar filtro. Quando
+         ele foi deixado de fora, a linha diz isso, senao o total parece errado ao lado do
+         numero grande do cabecalho, que continua somando tudo. */
+      (function(){
+        var nomeados = lista.filter(function(g){ return g.v !== null; });
+        if (!nomeados.length) return '';
+        var tot = {
+          saida: nomeados.reduce(function(a, g){ return a + (g.saida || 0); }, 0),
+          retorno: nomeados.reduce(function(a, g){ return a + (g.retorno || 0); }, 0)
+        };
+        return '<div class="g__tot">Total' +
+          (nomeados.length < lista.length ? ' <span class="g__sem">(sem Outros)</span>' : '') + ': ' +
+          parG(tot, true) +
+          (campo === 'mvMotorista' ? ' · ' + pctG(tot) : '') + '</div>';
+      })()+
       (lista.length
         ? lista.map(function(g){ return barraG(g, maior, campo); }).join('')
         : '<p class="g__vazio">sem dados no recorte</p>')+
