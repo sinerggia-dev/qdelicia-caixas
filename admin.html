@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=5b0d66a2">
+<link rel="stylesheet" href="styles.css?v=a4fa6baf">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17779,7 +17779,8 @@
   var Q = window.QDC;
   var COR_FIXA = { L001: 1, L019: 2, L021: 3, L016: 4, L017: 5 };
   var BASE = null, PEDINDO = null;
-  var EST = { u: 'todas', hoje: false, tipo: 'todas', de: '', ate: '', busca: '', seg: 'todas', meses: [], mesAberto: false };
+  var EST = { u: 'todas', hoje: false, tipo: 'todas', de: '', ate: '', busca: '', seg: 'todas', meses: [], mesAberto: false,
+              ddAberto: '', modV: 'tudo', modD: 'tudo' };
 
   function f(n){ return Number(n || 0).toLocaleString('pt-BR'); }
   function sinal(n){ return (n < 0 ? '−' : '') + f(Math.abs(n)); }
@@ -17939,7 +17940,7 @@
           return '<span class="pu-u' + p.u.cor + '"><i></i>' + esc(p.u.curto) + ' <b class="pu-num">' + Math.round(p.p * 100) + '%</b> <small class="pu-num">' + f(p.n) + '</small></span>';
         }).join('') + '<span class="pu-mot__tot pu-num">' + f(x.tot) + ' caixas</span></div></div>';
     }).join('') || '<div class="pu-vazio">Nenhum motorista passou por filial ' + (EST.hoje ? 'hoje' : 'no período') + '.</div>';
-    return '<section class="pu-box" aria-label="Motoristas por unidade"><div class="pu-box__cab"><div><h3>Motoristas — por onde passaram</h3>' +
+    return '<section class="pu-box" data-mod-id="mot" aria-label="Motoristas por unidade"><div class="pu-box__cab"><div><h3>Motoristas — por onde passaram</h3>' +
         '<span class="s">' + esc(PER_TXT) + ' · ' + R.lista.length + ' motoristas' + (R.sel ? ' que passaram por ' + esc(R.sel.curto) : '') +
         ' · ' + dividido + ' divididos entre filiais</span></div>' +
         '<div class="pu-ctl">' +
@@ -18026,6 +18027,30 @@
      lancamento": um quadro mandado sozinho pelo WhatsApp tem de dizer de quando e'. */
   var PER_TXT = '';
   function rodapePer(){ return '<div class="pu-per">' + esc(PER_TXT) + '</div>'; }
+  /* ================= LISTA SUSPENSA (unidade e módulo) =================
+     Uma escolha só, aberta para baixo, com o visual dos filtros de várias escolhas.
+     O MÓDULO mostra só um bloco da página, para não rolar até ele (01/12/2026). */
+  var MODULOS_V = [{ v: 'tudo', t: 'Tudo' }, { v: 'kpis', t: 'Números' }, { v: 'cards', t: 'Unidades' },
+                   { v: 'tipos', t: 'Caixas por tipo' }, { v: 'mot', t: 'Motoristas' }];
+  var MODULOS_D = [{ v: 'tudo', t: 'Tudo' }, { v: 'alertas', t: 'Alertas' }, { v: 'onde', t: 'Onde estão as caixas' },
+                   { v: 'unid', t: 'Unidades' }, { v: 'tempo', t: 'Há quanto tempo estão fora' }];
+  function listaSuspensa(id, rotulo, ops, valor){
+    var atual = ops.filter(function(o){ return o.v === valor; })[0] || ops[0];
+    var aberto = EST.ddAberto === id;
+    return '<div class="pu-dd multi' + (atual !== ops[0] ? ' tem' : '') + '">' +
+      '<span class="pu-dd__r">' + esc(rotulo) + '</span>' +
+      '<button type="button" class="multi__b" data-pu-dd-abrir="' + id + '" aria-expanded="' + aberto + '">' +
+        (atual.cor ? '<i class="pu-dd__cor pu-u' + atual.cor + '"></i>' : '') + esc(atual.t) + '</button>' +
+      '<div class="multi__p"' + (aberto ? '' : ' hidden') + ' role="listbox">' + ops.map(function(o){
+        return '<button type="button" class="pu-dd__op" role="option" aria-selected="' + (o.v === valor) + '" data-pu-dd="' + id + '" data-v="' + esc(o.v) + '">' +
+          (o.cor ? '<i class="pu-dd__cor pu-u' + o.cor + '"></i>' : '') + esc(o.t) + '</button>';
+      }).join('') + '</div></div>';
+  }
+  function aplicarModulo(el, mod){
+    el.querySelectorAll('[data-mod-id]').forEach(function(n){
+      n.hidden = mod !== 'tudo' && n.getAttribute('data-mod-id') !== mod;
+    });
+  }
   function kpi(cls, rot, valor, linhas, perProprio){
     return '<div class="pu-kpi ' + cls + '">' + share(rot) + '<span class="r">' + esc(rot) + '</span>' +
       '<span class="v pu-num">' + esc(valor) + '</span><div>' +
@@ -18133,10 +18158,12 @@
       kp.push(kpi('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
     }
 
-    var chips = [{ id: 'todas', nome: 'Todas as unidades', cor: 0 }].concat(BASE.unid.map(function(u){ return { id: u.id, nome: u.curto, cor: u.cor }; }))
-      .map(function(c){
-        return '<button type="button" class="pu-chip' + (c.cor ? ' pu-u' + c.cor : '') + '" data-pu-u="' + esc(c.id) + '" aria-pressed="' + (EST.u === c.id) + '">' + esc(c.nome) + '</button>';
-      }).join('');
+    /* A UNIDADE E O MÓDULO SÃO LISTAS SUSPENSAS (01/12/2026, a pedido): a fileira de
+       pílulas virava uma barra que rolava de lado, e no celular metade das unidades
+       ficava fora da tela. */
+    var chips = listaSuspensa('u', 'Unidade', [{ v: 'todas', t: 'Todas as unidades', cor: 0 }]
+        .concat(BASE.unid.map(function(u){ return { v: u.id, t: u.curto + (u.matriz ? ' (Matriz)' : ''), cor: u.cor }; })), EST.u) +
+      listaSuspensa('modV', 'Módulo', MODULOS_V, EST.modV);
 
     var C = 2 * Math.PI * 36;
     var cards = UNV.map(function(v){
@@ -18191,7 +18218,7 @@
 
     el.innerHTML =
       '<div class="pu-barra"><div class="pu-h2"><h3>' + esc(sel ? sel.u.curto : 'Visão Geral') + '</h3><span>' + esc(sub) + '</span></div>' + cabecalho() + '</div>' +
-      '<div class="pu-barra"><div class="pu-chips" role="group" aria-label="Unidade">' + chips + '</div>' +
+      '<div class="pu-barra"><div class="pu-dds">' + chips + '</div>' +
         '<div class="pu-ctl">' +
           '<div class="pu-seg"><button type="button" data-pu-hoje aria-pressed="' + EST.hoje + '">Hoje</button></div>' +
           seletorMeses() +
@@ -18199,11 +18226,11 @@
             '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
           '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
         '</div></div>' +
-      '<div class="pu-grupo" data-pu-g="kpis">' + cabGrupo('Números' + (sel ? ' — ' + sel.u.curto : ''), 'kpis') +
+      '<div class="pu-grupo" data-mod-id="kpis" data-pu-g="kpis">' + cabGrupo('Números' + (sel ? ' — ' + sel.u.curto : ''), 'kpis') +
       '<section class="pu-kpis" aria-label="Números">' + kp.join('') + '</section></div>' +
-      '<div class="pu-grupo" data-pu-g="cards">' + cabGrupo('Unidades', 'cards') +
+      '<div class="pu-grupo" data-mod-id="cards" data-pu-g="cards">' + cabGrupo('Unidades', 'cards') +
       '<section class="pu-cards" aria-label="Unidades">' + cards + '</section></div>' +
-      '<section class="pu-box" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
+      '<section class="pu-box" data-mod-id="tipos" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
         '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos</span></div>' +
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
         '<div class="pu-seg" role="group" aria-label="Mostrar">' + segs + '</div>' +
@@ -18218,6 +18245,7 @@
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
         ', o primeiro lançamento — sem a contagem inicial, por isso a Matriz aparece negativa.</p>';
 
+    aplicarModulo(el, EST.modV);
     /* A busca devolve o foco ao campo: o redesenho troca o elemento inteiro. */
     if (EST._focoBusca){
       var b = el.querySelector('[data-pu-busca]');
@@ -18387,10 +18415,11 @@
 
     el.innerHTML =
       '<div class="pu-barra"><div class="pu-h2"><h3>O que precisa de ação</h3><span>' + nU + ' urgentes · ' + (AL.length - nU) + ' para acompanhar ou conferir</span></div>' + cabecalho() + '</div>' +
+      '<div class="pu-barra"><div class="pu-dds">' + listaSuspensa('modD', 'Módulo', MODULOS_D, EST.modD) + '</div></div>' +
       '<div class="pu-aviso" role="note"><span><b>Saldos contam a partir de ' + br(BASE.inicio) + ', sem a contagem inicial.</b> Eles mostram para onde as caixas foram desde então, não o estoque real. Valores negativos quase sempre são caixas que já estavam no lugar antes do sistema, ou lançamento com origem errada.</span></div>' +
-      '<div class="pu-grupo" data-pu-g="alertas">' + cabGrupo('Alertas', 'alertas') +
+      '<div class="pu-grupo" data-mod-id="alertas" data-pu-g="alertas">' + cabGrupo('Alertas', 'alertas') +
       '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section></div>' +
-      '<section class="pu-box"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' +
+      '<section class="pu-box" data-mod-id="onde"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' +
         '<div class="pu-box__corpo"><div class="pu-pilha" role="img" aria-label="' + esc(ONDE.map(function(o){ return o.nome + ' ' + f(o.n); }).join(', ')) + '">' +
           ONDE.map(function(o){ return '<div class="' + o.cls + '" style="width:' + (o.n / somaOnde * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
         '<div class="pu-onde">' + ONDE.map(function(o){
@@ -18401,19 +18430,20 @@
             neg.map(function(r){ return esc(r.nome) + ' ' + sinal(r.saldo); }).join(' · ') + '</span>' : '') +
           (semOrigem ? '<span>' + f(semOrigem) + ' caixas voltaram à Matriz sem origem registrada.</span>' : '') + '</div>' : '') +
         '</div></section>' +
-      '<section class="pu-box"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span>' + share('Unidades') + '</div>' +
+      '<section class="pu-box" data-mod-id="unid"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span>' + share('Unidades') + '</div>' +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
         '<th class="esq">6 semanas</th><th class="esq">Último movimento</th><th class="esq">Situação</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
         '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que devolveu mais do que recebeu</span>' +
         '<span>semanas de ' + br(semanas[0][0]) + ' a ' + br(semanas[5][1]) + '</span></div></section>' +
-      '<section class="pu-box"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">posição de ' + br(h) + ' · rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span>' + share('Há quanto tempo estão fora') + '</div>' +
+      '<section class="pu-box" data-mod-id="tempo"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">posição de ' + br(h) + ' · rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span>' + share('Há quanto tempo estão fora') + '</div>' +
         '<div class="pu-box__corpo">' + tempo + '</div></section>' +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. Taxa de 7 dias: ' + br(d7) + ' a ' + br(h) + '. Situação: em dia a partir de 80%, atenção de 60% a 80%, cobrar abaixo de 60%.</p>';
   }
 
+  function desenharD(){ desenharDecisao(); var el = alvo('pgDecisao'); if (el) aplicarModulo(el, EST.modD); }
   function desenhar(p){
     var ativa = p || (document.querySelector('#pgDecisao.ativa') ? 'pgDecisao' : 'pgVitrine');
-    if (ativa === 'pgDecisao') desenharDecisao(); else desenharVitrine();
+    if (ativa === 'pgDecisao') desenharD(); else desenharVitrine();
   }
   function ativaAgora(){ return document.querySelector('#pgDecisao.ativa') ? 'pgDecisao' : 'pgVitrine'; }
 
@@ -18532,6 +18562,11 @@
   /* ------------------------------ os gestos ------------------------------ */
   /* Clicar fora fecha a lista de meses, como nos filtros de Movimentos. */
   document.addEventListener('click', function(e){
+    if (EST.ddAberto && !(e.target.closest && e.target.closest('.pu-dd'))){
+      EST.ddAberto = '';
+      document.querySelectorAll('.pu-dd .multi__p').forEach(function(p){ p.hidden = true; });
+      document.querySelectorAll('.pu-dd .multi__b').forEach(function(b){ b.setAttribute('aria-expanded', 'false'); });
+    }
     if (!EST.mesAberto || (e.target.closest && e.target.closest('.pu-mes'))) return;
     EST.mesAberto = false;
     var p = document.querySelector('.pu-mes .multi__p'); if (p) p.hidden = true;
@@ -18548,7 +18583,20 @@
       if (b.hasAttribute('data-pu-u')){ EST.u = b.getAttribute('data-pu-u'); return desenharVitrine(); }
       if (b.hasAttribute('data-pu-seg')){ EST.seg = b.getAttribute('data-pu-seg'); return desenharVitrine(); }
       if (b.hasAttribute('data-pu-hoje')){ EST.hoje = !EST.hoje; if (EST.hoje) EST.meses = []; return desenharVitrine(); }
-      if (b.hasAttribute('data-pu-mes-abrir')){ EST.mesAberto = !EST.mesAberto; return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-mes-abrir')){ EST.mesAberto = !EST.mesAberto; EST.ddAberto = ''; return desenharVitrine(); }
+      if (b.hasAttribute('data-pu-dd-abrir')){
+        var q = b.getAttribute('data-pu-dd-abrir');
+        EST.ddAberto = EST.ddAberto === q ? '' : q; EST.mesAberto = false;
+        return q === 'modD' ? desenharD() : desenharVitrine();
+      }
+      if (b.hasAttribute('data-pu-dd')){
+        var qual = b.getAttribute('data-pu-dd'), v = b.getAttribute('data-v');
+        EST.ddAberto = '';
+        if (qual === 'u') EST.u = v;
+        if (qual === 'modV') EST.modV = v;
+        if (qual === 'modD'){ EST.modD = v; return desenharD(); }
+        return desenharVitrine();
+      }
       if (b.hasAttribute('data-pu-mes-todos') || b.hasAttribute('data-pu-mes-nada')){
         EST.meses = b.hasAttribute('data-pu-mes-todos') ? mesesComDado() : [];
         EST.hoje = false; EST.de = EST.ate = '';
