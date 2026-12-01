@@ -4993,5 +4993,22 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-grupo-cab > span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
 .pu-share--grupo{width:auto;padding:0 12px;gap:6px;font:inherit;font-size:13px;font-weight:600}
 /* A FOTO DO GRUPO em duas colunas, qualquer que seja a tela (ver `compartilhar`). */
-.pu-grupo.pu-foto-larga{width:760px;max-width:none;box-sizing:border-box}
+.pu-grupo.pu-foto-larga,.pu-box.pu-foto-larga{width:760px;max-width:none;box-sizing:border-box}
+/* A tabela da Decisão tem oito colunas e o minigráfico: precisa de mais largura. */
+.pu-box.pu-foto-larga{width:1040px}
+.pu-foto-larga .pu-rolar{overflow:visible}
 .pu-foto-larga .pu-cards,.pu-foto-larga .pu-kpis,.pu-foto-larga .pu-alertas{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Na foto, a tabela volta a ser TABELA, mesmo no celular: com a largura de computador
+   as colunas cabem, e o html2canvas desenha mal uma tabela vestida de cartão. */
+@media (max-width:720px){
+  .pu-foto-larga .pu-tab--cartao thead{display:table-header-group}
+  .pu-foto-larga .pu-tab--cartao tr{display:table-row;padding:0}
+  .pu-foto-larga .pu-tab--cartao td{display:table-cell;padding:10px 8px;border-top:1px solid var(--linha);text-align:right}
+  .pu-foto-larga .pu-tab--cartao td:first-child{display:table-cell;text-align:left;padding-left:14px}
+  .pu-foto-larga .pu-tab--cartao td.esq{text-align:left}
+  .pu-foto-larga .pu-tab--cartao td[data-r]::before{content:none}
+  .pu-foto-larga .pu-tab--cartao td.pu-num > div{display:block}
+  .pu-foto-larga .pu-tab--cartao td.pu-num > div + div::before{content:none}
+  .pu-foto-larga .pu-tab--cartao .pu-sem{justify-content:flex-start}
+  .pu-foto-larga .pu-tab--cartao .pu-sem-t{text-align:left}
+}

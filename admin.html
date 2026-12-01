@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=c9bcf9f0">
+<link rel="stylesheet" href="styles.css?v=6d756bbf">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17987,7 +17987,11 @@
         '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos</span></div>' +
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
         '<div class="pu-seg" role="group" aria-label="Mostrar">' + segs + '</div>' +
-        '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button>' + share('Unidades por tipo de caixa') + '</div></div>' +
+        '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button>' +
+        '<button type="button" class="pu-share pu-share--grupo" data-pu-share="Unidades por tipo de caixa" title="Compartilhar a tabela inteira como imagem">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
+          '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg> Compartilhar todos</button></div></div>' +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th>' +
           BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
@@ -18240,7 +18244,9 @@
        celular os cartões das unidades ficam um por linha, e a imagem das cinco saía
        comprida demais para ler no WhatsApp. Por um instante o grupo ganha a largura de
        uma tela de computador, é fotografado e volta. */
-    var largo = btn.hasAttribute('data-pu-grupo');
+    /* As tabelas (`.pu-box`) também: no celular cada unidade vira um cartão empilhado, e
+       na imagem eles saem dois a dois. A busca, os botões e o CSV ficam de fora da foto. */
+    var largo = btn.hasAttribute('data-pu-grupo') || alvo.classList.contains('pu-box');
     if (largo) alvo.classList.add('pu-foto-larga');
     function tirarCab(){
       if (cab.parentNode) cab.parentNode.removeChild(cab);
@@ -18251,7 +18257,9 @@
       var fundo = getComputedStyle(document.body).backgroundColor;
       return h2c(alvo, {
         backgroundColor: fundo, scale: Math.min(2, window.devicePixelRatio || 2), logging: false,
-        ignoreElements: function(n){ return n.classList && n.classList.contains('pu-share'); }
+        ignoreElements: function(n){
+          return n.classList && (n.classList.contains('pu-share') || n.classList.contains('pu-ctl'));
+        }
       });
     }).then(function(canvas){
       alvo.removeAttribute('data-pu-foto'); tirarCab();
