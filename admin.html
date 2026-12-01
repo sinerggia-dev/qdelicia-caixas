@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=cd3f6274">
+<link rel="stylesheet" href="styles.css?v=8aac6f1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -1071,6 +1071,11 @@
                aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line></svg>
           Agrupar por registro
         </button>
+        <!-- MÊS/ANO, a pedido (30/11/2026): o mês inteiro num toque, à vista no celular e
+             no computador, sem abrir a gaveta. Ele não é um filtro a mais: escreve nas duas
+             datas da gaveta, e é por elas que o pedido viaja — um campo próprio no pedido
+             seriam dois recortes de período. Opções e estado: `ligarMesRapido()`. -->
+        <select class="chip-mes" id="mesRapidoMov" aria-label="Filtrar por mês e ano"></select>
         <div class="busca-mov" id="buscaMov">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
@@ -10293,6 +10298,68 @@
      `periodoPadraoMov` continua sendo a volta quando nao ha anterior: e' o caso de abrir
      a tela ja' em hoje e tocar o botao para sair dele. */
   Q.ligarBotaoHoje('btnHojeMov', 'mvDe', 'mvAte', carregarMovimentos, periodoPadraoMov);
+
+  /* O FILTRO RÁPIDO DE MÊS/ANO (30/11/2026, a pedido). Escolher "nov/2026" escreve
+     01/11 e 30/11 nas duas datas e recarrega — as datas continuam sendo o filtro, e o
+     seletor só as preenche. Por isso ele também LÊ delas: datas que não fecham um mês
+     inteiro (mexidas à mão, ou o Hoje) deixam o seletor em "Mês/ano", em vez de ele
+     continuar dizendo um mês que já não é o da tela. "Mês/ano" volta ao período padrão.
+     São doze meses, do atual para trás. */
+  var MESES_CURTOS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  function limitesDoMes(ym){
+    var p = ym.split('-'), a = +p[0], m = +p[1];
+    var ult = new Date(a, m, 0).getDate();
+    return { de: ym + '-01', ate: ym + '-' + (ult < 10 ? '0' : '') + ult };
+  }
+  function mesDasDatas(){
+    var de = document.getElementById('mvDe'), ate = document.getElementById('mvAte');
+    if (!de || !ate || !de.value || de.value.slice(8) !== '01') return '';
+    var ym = de.value.slice(0, 7);
+    return limitesDoMes(ym).ate === ate.value ? ym : '';
+  }
+  function marcarMesRapido(){
+    var ym = mesDasDatas();
+    ['mesRapidoMov'].forEach(function(id){
+      var el = document.getElementById(id); if (!el) return;
+      if (ym && !el.querySelector('option[value="' + ym + '"]')){
+        var o = document.createElement('option');
+        o.value = ym; o.textContent = MESES_CURTOS[+ym.slice(5) - 1] + '/' + ym.slice(0, 4);
+        el.appendChild(o);
+      }
+      el.value = ym;
+      el.setAttribute('data-ligado', ym ? '1' : '0');
+    });
+  }
+  function ligarMesRapido(){
+    var hoje = Q.hojeOperacao ? Q.hojeOperacao() : new Date().toISOString().slice(0, 10);
+    var a = +hoje.slice(0, 4), m = +hoje.slice(5, 7), ops = '<option value="">Mês/ano</option>';
+    for (var i = 0; i < 12; i++){
+      var ym = a + '-' + (m < 10 ? '0' : '') + m;
+      ops += '<option value="' + ym + '">' + MESES_CURTOS[m - 1] + '/' + a + '</option>';
+      if (--m === 0){ m = 12; a--; }
+    }
+    ['mesRapidoMov'].forEach(function(id){
+      var el = document.getElementById(id); if (!el) return;
+      el.innerHTML = ops;
+      el.addEventListener('change', function(){
+        if (el.value){
+          var l = limitesDoMes(el.value);
+          document.getElementById('mvDe').value = l.de;
+          document.getElementById('mvAte').value = l.ate;
+        } else periodoPadraoMov();
+        marcarMesRapido();
+        carregarMovimentos();
+      });
+    });
+    /* Mexer numa data à mão também reavalia: o seletor não pode continuar dizendo um mês
+       que as datas já não fecham. */
+    ['mvDe', 'mvAte'].forEach(function(id){
+      var d = document.getElementById(id);
+      if (d) d.addEventListener('change', marcarMesRapido);
+    });
+    marcarMesRapido();
+  }
+  ligarMesRapido();
   function carregarMovimentos(){
     var box = document.getElementById('tabelaMov');
     box.innerHTML = '<div class="vazio">Carregando…</div>';
@@ -10417,6 +10484,7 @@
     /* A MARCA SAI DOS CAMPOS a cada redesenho: mudar as datas a mao tem de desmarcar o
        botao, senao ele fica aceso sobre um periodo que ja nao e' hoje. */
     Q.marcarBotaoHoje('btnHojeMov', 'mvDe', 'mvAte');
+    marcarMesRapido();
     var chip = document.getElementById('mvFiltrosQtd');
     if (chip){
       chip.style.display = l.length ? '' : 'none';
@@ -11291,7 +11359,9 @@
       /* No motorista o percentual toma o lugar do total (saida + retorno), a pedido: ao
          lado da taxa, a soma das duas confundia — parecia o retorno. Saida, retorno e
          saldo continuam escritos na linha de baixo. */
-      (campo === 'mvMotorista' ? pctG(g) + valorG(g) : '<b class="gb__v">'+Q.num(g.total)+'</b>')+'</span>'+
+      /* O "OUTROS" NÃO LEVA percentual nem valor (30/11/2026, a pedido): ali não há um
+         motorista identificado a quem pagar, e um R$ ao lado dele parece dívida de alguém. */
+      (campo === 'mvMotorista' ? (g.v === null ? '' : pctG(g) + valorG(g)) : '<b class="gb__v">'+Q.num(g.total)+'</b>')+'</span>'+
       /* COM O SALDO: o numero grande desta linha e o TOTAL — quanto se mexeu —, e a
          pergunta que falta e quanto FALTA. Sem ele, a unica forma de saber era abrir o
          painel do par e procurar a mesma linha. */

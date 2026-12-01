@@ -32316,10 +32316,24 @@ console.log('\n== motorista: ranking pelo retorno, percentual no lugar do total 
     'e é essa a ordem que o painel do motorista usa antes de cortar no "Outros"');
   var iB = adm.indexOf('  function barraG(g, maior, campo){');
   var b = adm.slice(iB, adm.indexOf('\n  }\n', iB));
-  ok(/campo === 'mvMotorista' \? pctG\(g\)[^:]*: '<b class="gb__v">'/.test(b),
+  ok(/campo === 'mvMotorista' \? \(g\.v === null \? '' : pctG\(g\) \+ valorG\(g\)\) : '<b class="gb__v">'/.test(b),
     'na linha do motorista o percentual ocupa o lugar do total (saída + retorno), que confundia ao lado dele');
-  ok(/campo === 'mvMotorista' \? pctG\(g\) \+ valorG\(g\)/.test(b) && /var VALOR_POR_RETORNO = 0\.03;/.test(adm),
-    'e o valor do retorno (R$ 0,03 por caixa que VOLTOU) vem ao lado do percentual, com o valor por caixa num lugar só');
+  ok(/campo === 'mvMotorista' \? \(g\.v === null \? '' : pctG\(g\) \+ valorG\(g\)\)/.test(b) && /var VALOR_POR_RETORNO = 0\.03;/.test(adm),
+    'e o valor do retorno (R$ 0,03 por caixa que VOLTOU) vem ao lado do percentual — menos no "Outros", que não é motorista identificado');
+})();
+
+console.log('\n== filtro rapido de mes/ano em Movimentos ==');
+(function () {
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var i = adm.indexOf('  function limitesDoMes(ym){');
+  var f = new Function(adm.slice(i, adm.indexOf('\n  }\n', i) + 4) + '\n return limitesDoMes;')();
+  ok(f('2026-02').ate === '2026-02-28' && f('2028-02').ate === '2028-02-29' &&
+     f('2026-11').de === '2026-11-01' && f('2026-12').ate === '2026-12-31',
+    'o mês escolhido vira do dia 1 ao último dia dele, inclusive fevereiro de ano bissexto',
+    [f('2026-02'), f('2028-02')]);
+  ok(/id="mesRapidoMov"/.test(adm) && adm.indexOf('id="mesRapidoMov"') < adm.indexOf('<div class="grid-filtros">') &&
+     !/id="mesRapidoMov"[\s\S]*?data-multi/.test(adm.slice(adm.indexOf('id="mesRapidoMov"'), adm.indexOf('id="mesRapidoMov"') + 80)),
+    'e o seletor fica fora da grade de filtros: ele escreve nas datas, não viaja no pedido como um recorte a mais');
 })();
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');

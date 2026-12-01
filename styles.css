@@ -4941,3 +4941,9 @@ tr.lin-item > td:first-child{padding-left:30px;
 /* O valor em reais tem LARGURA FIXA, alinhado a direita: com largura livre, "R$ 2.437,80"
    empurrava o percentual da linha dele para a esquerda e os percentuais ficavam tortos. */
 .gb__rs{min-width:calc(12ch + 14px);text-align:right;box-sizing:border-box}
+/* O MÊS/ANO na barra de cima de Movimentos, ao lado da busca. Escolhido, acende como o
+   Hoje aceso. 16px para o iPhone não dar zoom ao tocar. */
+.chip-mes{width:auto;flex:0 0 auto;min-height:34px;height:34px;padding:0 10px;font-family:inherit;font-size:16px;
+  border-radius:999px;background:var(--surface-2);border:1px solid var(--linha);color:var(--txt2);font-weight:600}
+.chip-mes[data-ligado="1"]{background:var(--brand);border-color:var(--brand);color:var(--sobre-brand)}
+@media (max-width:1023px){ .chip-mes{min-height:44px;height:44px} }
