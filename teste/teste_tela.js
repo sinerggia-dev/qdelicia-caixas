@@ -7728,7 +7728,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
        QUANTIDADE, e sem ela aqui o sandbox estoura em vez de medir. Entra a DE
        VERDADE, tirada do arquivo, e nao um duble — um duble mediria a regra que
        eu escrevi na bancada. */
-    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'recorteRank', 'rankControle', 'parG', 'valorG', 'pctG', 'trilhoG', 'reguaG',
+    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'unidadeDosMotoristas', 'recorteRank', 'rankControle', 'parG', 'valorG', 'pctG', 'trilhoG', 'reguaG',
                  'abreSecaoG', 'alcaG', 'juntarOrdem', 'ordemColunas',
                  'barraG', 'painelG',
                  'desenharGraficosMov'];
@@ -7776,7 +7776,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
                  'tomDeg', 'pintarLegendaMov', 'MOVS_G', 'GRAFICOS_MOV',
                  'podeVerArranjo', 'podeArranjarColunas', 'localStorage',
       'var GRAF_L; function ligarArrastarGraficos(){}' + String.fromCharCode(10) +
-      'var MOT_TODOS = [], RANK_MOT = { modo: "todos", nomes: [], aberto: false };' + String.fromCharCode(10) +
+      'var DADOS = null, MOT_TODOS = [], RANK_MOT = { modo: "todos", nomes: [], aberto: false };' + String.fromCharCode(10) +
       PECAS.map(corpoP).join(String.fromCharCode(10)) + ' desenharGraficosMov(MOVS_G);')
       .call(null,
         { getElementById: function (id) {
@@ -7819,7 +7819,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
                    'tomDeg', 'pintarLegendaMov', 'MOVS_G', 'GRAFICOS_MOV',
                    'podeVerArranjo', 'podeArranjarColunas', 'localStorage', 'LIGOU',
         'var GRAF_L; function ligarArrastarGraficos(){ LIGOU(); }' + String.fromCharCode(10) +
-        'var MOT_TODOS = [], RANK_MOT = { modo: "todos", nomes: [], aberto: false };' + String.fromCharCode(10) +
+        'var DADOS = null, MOT_TODOS = [], RANK_MOT = { modo: "todos", nomes: [], aberto: false };' + String.fromCharCode(10) +
         PECAS.map(corpoP).join(String.fromCharCode(10)) + ' desenharGraficosMov(MOVS_G);')
         .call(null,
           { getElementById: function (id) { return id === 'graficosMov' ? caixaO : null; } },
@@ -32344,6 +32344,27 @@ console.log('\n== rank do motorista: todos, top 10/5/3, ou escolhidos ==');
   R.modo = '3'; ok(nomes(f(L)) === 'ABC', 'top 3: os três primeiros');
   R.modo = 'escolher'; R.nomes = ['E', 'B'];
   ok(nomes(f(L)) === 'BE', 'escolher: só os marcados, e na ordem do rank — não na ordem em que foram marcados');
+})();
+
+console.log('\n== a unidade do motorista sai dos lancamentos ==');
+(function () {
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var i = adm.indexOf('  function unidadeDosMotoristas(lista, L){');
+  var corpo = adm.slice(i, adm.indexOf('\n  }\n', i) + 4);
+  var DADOS = { locais: [{ ID: 'L001', Nome: 'Matriz São Vicente', Tipo: 'FILIAL' },
+                         { ID: 'L019', Nome: 'Filial Ceasa', Tipo: 'FILIAL' },
+                         { ID: 'L011', Nome: 'João Pessoa', Tipo: 'ROTA' }] };
+  var f = new Function('DADOS', 'qtdQueConta', corpo + '\n return unidadeDosMotoristas;')(DADOS, function (m) { return m.qtd; });
+  var lista = [{ v: 'Ana' }, { v: 'Bia' }, { v: 'Cid' }];
+  f(lista, [
+    { motorista: 'Ana', origemId: 'L001', destinoId: 'L011', qtd: 900 },
+    { motorista: 'Ana', origemId: 'L011', destinoId: 'L019', qtd: 300 },
+    { motorista: 'Bia', origemId: 'L001', destinoId: 'L011', qtd: 50 },
+    { motorista: 'Cid', origemId: 'L011', destinoId: 'L011', qtd: 50 }
+  ]);
+  ok(lista[0].un === 'Ceasa' && lista[1].un === 'São Vicente' && lista[2].un === '',
+    'cada motorista ganha a FILIAL por onde mais passou — mesmo com mais caixa pela Matriz, que quase toda carga atravessa; a Matriz só para quem não passou por filial; e quem não passou por unidade nenhuma fica sem',
+    lista.map(function (g) { return g.un; }));
 })();
 
 console.log('\n== filtro rapido de mes/ano em Movimentos ==');

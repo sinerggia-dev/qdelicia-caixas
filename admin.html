@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=2c4ab88e">
+<link rel="stylesheet" href="styles.css?v=4874e175">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11351,7 +11351,8 @@
       (pode ? ' data-gcampo="'+Q.esc(campo)+'" data-gvalor="'+Q.esc(g.v)+'"'+
               ' aria-pressed="'+(lig ? 'true' : 'false')+'"'
             : ' disabled')+'>'+
-      '<span class="gb__r"><span class="gb__k">'+Q.esc(g.k)+'</span>'+
+      '<span class="gb__r"><span class="gb__k">'+Q.esc(g.k)+
+        (g.un ? ' <small class="gb__un">· '+Q.esc(g.un)+'</small>' : '')+'</span>'+
       /* No motorista o percentual toma o lugar do total (saida + retorno), a pedido: ao
          lado da taxa, a soma das duas confundia — parecia o retorno. Saida, retorno e
          saldo continuam escritos na linha de baixo. */
@@ -11540,6 +11541,7 @@
        contando nos outros painéis e nos cartões; só não tem a quem pagar. */
     var mot    = agruparMov(L, function(m){ return m.motorista; })
       .filter(function(g){ return g.v !== ''; }).sort(porRetornoG);
+    unidadeDosMotoristas(mot, L);
     MOT_TODOS = mot;
     mot = recorteRank(mot);
     var quem   = cortarG(agruparMov(L, function(m){
@@ -11597,6 +11599,35 @@
   })();
   function guardarRank(){
     try { localStorage.setItem('qdc_rank_motorista', JSON.stringify({ modo: RANK_MOT.modo, nomes: RANK_MOT.nomes })); } catch (e) {}
+  }
+  /* A UNIDADE DO MOTORISTA (01/12/2026, a pedido). O cadastro de motorista nao tem
+     unidade, e o nome no lancamento e' digitado — entao ela sai DOS LANCAMENTOS: a
+     FILIAL por onde passou a maior parte das caixas dele no recorte da tela. A Matriz
+     so' aparece para quem nao passou por filial nenhuma: quase toda carga sai dela, e
+     medida junto com as filiais ela ganharia de todo mundo e o rotulo nao diria nada
+     (medido em nov/2026: 24 de 25 nomes dariam "São Vicente"). E' uma leitura dos
+     dados, e nao um vinculo: muda se ele passar a rodar por outra unidade. */
+  function unidadeDosMotoristas(lista, L){
+    var unid = {}, matriz = {};
+    ((DADOS && DADOS.locais) || []).forEach(function(l){
+      if (!/^(FILIAL|GALPAO)$/i.test(l.Tipo)) return;
+      unid[l.ID] = String(l.Nome || '').replace(/^(Matriz|Filial)\s+/i, '');
+      if (/^GALPAO$/i.test(l.Tipo) || /^matriz/i.test(l.Nome || '')) matriz[l.ID] = true;
+    });
+    var conta = {};
+    L.forEach(function(m){
+      var nome = m.motorista; if (!nome) return;
+      var u = unid[m.origemId] ? m.origemId : unid[m.destinoId] ? m.destinoId : '';
+      if (!u) return;
+      var c = conta[nome] || (conta[nome] = {});
+      c[u] = (c[u] || 0) + qtdQueConta(m);
+    });
+    lista.forEach(function(g){
+      var c = conta[g.v], melhor = '', n = 0;
+      if (c) Object.keys(c).forEach(function(u){ if (!matriz[u] && c[u] > n){ n = c[u]; melhor = u; } });
+      if (c && !melhor) Object.keys(c).forEach(function(u){ if (c[u] > n){ n = c[u]; melhor = u; } });
+      g.un = melhor ? unid[melhor] : '';
+    });
   }
   function recorteRank(lista){
     if (RANK_MOT.modo === 'escolher')
