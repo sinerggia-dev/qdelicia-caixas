@@ -11323,10 +11323,14 @@
        antigo (10, do tempo em que havia o par) a cor pararia no meio da escala. */
     return abreSecaoG(dim)+' style="--c1:'+tomDeg(i / 5)+';--c2:'+tomDeg((i + 1) / 5)+'">'+
       '<div class="g__c"'+alcaG()+'><h3 class="g__t">'+Q.esc(titulo)+'</h3>'+
+      /* NO MOTORISTA O CANTO SAI (30/11/2026, a pedido): o total e o saldo dele somam o
+         "Outros", e a linha Total logo abaixo nao — dois numeros diferentes para a mesma
+         pergunta, lado a lado. Fica so' a linha Total, sem o "Outros". */
+      (campo === 'mvMotorista' ? '' :
       '<span class="g__soma" title="total de caixas neste painel">'+Q.num(soma)+'</span>'+
       '<span class="g__saldo'+(saldoP ? ' g__saldo--tem' : '')+'" '+
         'title="saldo do recorte: retorno menos saída">saldo '+
-        (saldoP > 0 ? '+' : '')+Q.num(saldoP)+'</span>'+
+        (saldoP > 0 ? '+' : '')+Q.num(saldoP)+'</span>')+
       '<span class="g__n">'+Q.esc(nota)+'</span></div>'+
       /* A SOMA DAS TRES MEDIDAS DO PAINEL, a pedido (30/11/2026): cada linha mostra a
          sua saida, retorno e saldo, e somar as linhas de cabeca era o que se fazia. Sai

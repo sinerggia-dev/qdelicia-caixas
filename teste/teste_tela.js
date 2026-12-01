@@ -7799,7 +7799,11 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
     ok(titulos.join('|') === 'Total por dia|Por trecho|Por motorista|Por quem lançou|Por tipo de caixa',
       'a tela desenha CINCO painéis, um por dimensão — o "Saldo por…" saiu, porque cada ' +
       'linha do painel de volume já mostra saída, retorno e saldo', titulos);
-    ok((caixaG.innerHTML.match(/class="g__saldo/g) || []).length === 5,
+    /* QUATRO desde 30/11/2026: o do motorista saiu a pedido — ele somava o "Outros" e
+       ficava ao lado da linha Total, que nao soma. */
+    ok((caixaG.innerHTML.match(/class="g__saldo/g) || []).length === 4 &&
+       !/data-grafico="motorista"[^]*?class="g__saldo[^]*?<\/section>/.test(
+         (caixaG.innerHTML.match(/<section class="g" data-grafico="motorista"[\s\S]*?<\/section>/) || [''])[0]),
       'e cada painel traz o SALDO do recorte no cabeçalho, que era o único número próprio ' +
       'do painel que saiu');
 
@@ -27977,7 +27981,9 @@ console.log('\n== o total de caixas no cabeçalho do painel ==');
 
   /* MILHAR COM PONTO, como todo número do sistema: `2340` cru se lê como "dois mil
      trezentos e quarenta" só depois de contar as casas com o dedo. */
-  var grande = painelG(0, 'Por motorista', [{ total: 2340 }, { total: 120 }], '2 nomes', 'mvMotorista');
+  var grande = painelG(0, 'Por trecho', [{ total: 2340 }, { total: 120 }], '2 trechos', 'mvTrecho');
+  ok(soma(painelG(0, 'Por motorista', [{ total: 2340 }], '1 nome', 'mvMotorista')) === null,
+    'e o painel do motorista não leva o total nem o saldo no canto — eles somavam o "Outros", ao lado da linha Total que não soma');
   ok(soma(grande) === '2.460',
     'e o total sai com o ponto do milhar, como todo número do sistema', soma(grande));
 
@@ -32302,7 +32308,7 @@ console.log('\n== motorista: ranking pelo retorno, percentual no lugar do total 
   ok(l.map(function (x) { return x.k; }).join('') === 'CBA',
     'o motorista que mais TROUXE caixa vem em cima, e não o que mais movimentou; empate desempata pelo total',
     l.map(function (x) { return x.k; }));
-  ok(/var mot\s*= cortarG\(agruparMov\([^;]*\.sort\(porRetornoG\)\);/.test(adm),
+  ok(/var mot\s*= cortarG\(agruparMov\([\s\S]*?\.sort\(porRetornoG\)\);/.test(adm),
     'e é essa a ordem que o painel do motorista usa antes de cortar no "Outros"');
   var iB = adm.indexOf('  function barraG(g, maior, campo){');
   var b = adm.slice(iB, adm.indexOf('\n  }\n', iB));
