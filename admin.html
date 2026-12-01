@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=4874e175">
+<link rel="stylesheet" href="styles.css?v=5b0d66a2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17868,7 +17868,7 @@
       var q = window.qtdQueConta(m);
       return { o: m.origemId || '', d: m.destinoId || '', t: m.tipoCaixa || nomeTipo[m.tipoCaixaId] || '—',
                q: q || 0, dia: String(m.dataRef || m.dataHora || '').slice(0, 10),
-               em: String(m.dataHora || m.dataRef || '') };
+               em: String(m.dataHora || m.dataRef || ''), mot: String(m.motorista || '').trim() };
     }).filter(function(m){ return m.q && m.dia; });
 
     /* As filiais em ordem do que mais recebem: a maior primeiro, como no modelo. */
@@ -17884,7 +17884,73 @@
 
     return { t: Date.now(), movs: movs, unid: unid, grupo: grupo, tipos: listaTipos, nomeTipo: nomeTipo,
              rotas: (painel && painel.rotas) || [], locaisPainel: (painel && painel.locais) || [],
-             inicio: inicio || hoje(), matriz: mat ? mat.id : '' };
+             inicio: inicio || hoje(), matriz: mat ? mat.id : '',
+             cadMot: ((dados && dados.motoristas) || []).reduce(function(o, x){
+               if (x.Nome) o[x.Nome] = 1; if (x.Apelido) o[x.Apelido] = 1; return o; }, {}) };
+  }
+
+  /* ============ POR ONDE CADA MOTORISTA PASSOU (01/12/2026, a pedido) ============
+   * O cadastro do motorista nao tem unidade, e o mesmo motorista roda por mais de uma
+   * filial: o Flavio, meio Ceasa meio Maceio. Este quadro mostra a divisao, em vez de
+   * escolher uma por ele. Conta so' as FILIAIS: a Matriz esta' em quase toda carga, e
+   * contada junto ela engoliria a divisao. Na carga "Matriz → Filial X" a ponta que
+   * conta e' a filial — olhar a origem primeiro jogava a ida inteira para a Matriz.
+   * Segue o periodo, os meses e o tipo de caixa da Vitrine; com uma filial escolhida
+   * no alto, mostra so' quem passou por ela, mas com a divisao inteira dele. */
+  function motoristasPorUnidade(per){
+    var fil = {}, uMap = {};
+    BASE.unid.forEach(function(u){ uMap[u.id] = u; if (!u.matriz) fil[u.id] = true; });
+    var conta = {}, soMatriz = {};
+    BASE.movs.forEach(function(m){
+      if (!m.mot || !dentro(m, per)) return;
+      if (EST.tipo !== 'todas' && m.t !== EST.tipo) return;
+      var u = fil[m.o] ? m.o : fil[m.d] ? m.d : '';
+      if (!u){ if (uMap[m.o] || uMap[m.d]) soMatriz[m.mot] = true; return; }
+      var c = conta[m.mot] || (conta[m.mot] = {});
+      c[u] = (c[u] || 0) + m.q;
+    });
+    var lista = Object.keys(conta).map(function(n){
+      var c = conta[n], tot = 0;
+      Object.keys(c).forEach(function(u){ tot += c[u]; });
+      var partes = Object.keys(c).sort(function(a, b){ return c[b] - c[a]; })
+        .map(function(u){ return { u: uMap[u], n: c[u], p: c[u] / tot }; });
+      return { nome: n, tot: tot, partes: partes, cad: !!BASE.cadMot[n] };
+    });
+    var sel = EST.u !== 'todas' && fil[EST.u] ? EST.u : '';
+    if (sel) lista = lista.filter(function(x){ return conta[x.nome][sel]; });
+    lista.sort(function(a, b){ return b.tot - a.tot; });
+    var semFilial = Object.keys(soMatriz).filter(function(n){ return !conta[n]; }).length;
+    return { lista: lista, semFilial: semFilial, sel: sel ? uMap[sel] : null };
+  }
+  function blocoMotoristas(per){
+    var R = motoristasPorUnidade(per);
+    var dividido = R.lista.filter(function(x){ return x.partes.length > 1 && x.partes[0].p < 0.8; }).length;
+    var linhas = R.lista.map(function(x){
+      var p0 = x.partes[0];
+      var tag = x.partes.length === 1 ? '<span class="pu-st st-bom">uma filial</span>'
+              : p0.p < 0.8 ? '<span class="pu-st st-atencao">dividido</span>'
+              : '<span class="pu-st st-nada">' + x.partes.length + ' filiais</span>';
+      return '<div class="pu-mot">' +
+        '<div class="pu-mot__cab"><span class="pu-mot__nome">' + esc(x.nome) +
+          (x.cad ? '' : ' <small class="pu-mot__fora">fora do cadastro</small>') + '</span>' + tag + '</div>' +
+        '<div class="pu-pilha pu-mot__barra" role="img" aria-label="' + esc(x.partes.map(function(p){ return p.u.nome + ' ' + Math.round(p.p * 100) + '%'; }).join(', ')) + '">' +
+          x.partes.map(function(p){ return '<div class="pu-u' + p.u.cor + ' pu-mot__fatia" style="width:' + (p.p * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
+        '<div class="pu-mot__leg">' + x.partes.map(function(p){
+          return '<span class="pu-u' + p.u.cor + '"><i></i>' + esc(p.u.curto) + ' <b class="pu-num">' + Math.round(p.p * 100) + '%</b> <small class="pu-num">' + f(p.n) + '</small></span>';
+        }).join('') + '<span class="pu-mot__tot pu-num">' + f(x.tot) + ' caixas</span></div></div>';
+    }).join('') || '<div class="pu-vazio">Nenhum motorista passou por filial ' + (EST.hoje ? 'hoje' : 'no período') + '.</div>';
+    return '<section class="pu-box" aria-label="Motoristas por unidade"><div class="pu-box__cab"><div><h3>Motoristas — por onde passaram</h3>' +
+        '<span class="s">' + esc(PER_TXT) + ' · ' + R.lista.length + ' motoristas' + (R.sel ? ' que passaram por ' + esc(R.sel.curto) : '') +
+        ' · ' + dividido + ' divididos entre filiais</span></div>' +
+        '<div class="pu-ctl">' +
+        '<button type="button" class="pu-share pu-share--grupo" data-pu-share="Motoristas por unidade" title="Compartilhar como imagem">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
+          '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg> Compartilhar todos</button></div></div>' +
+      '<div class="pu-box__corpo">' + linhas + '</div>' +
+      '<div class="pu-leg-sem"><span>% das caixas que o motorista levou ou trouxe de cada FILIAL; a Matriz não entra na conta</span>' +
+        '<span>"dividido": nenhuma filial passa de 80%</span>' +
+        (R.semFilial ? '<span>' + R.semFilial + ' nomes só rodaram entre Matriz e rotas, e não aparecem aqui</span>' : '') + '</div></section>';
   }
 
   /* Soma por unidade e por tipo. `s` saiu da unidade, `e` entrou; `pS` diz para onde
@@ -18148,6 +18214,7 @@
           '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg> Compartilhar todos</button></div></div>' +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th>' +
           BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
+      blocoMotoristas(per) +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
         ', o primeiro lançamento — sem a contagem inicial, por isso a Matriz aparece negativa.</p>';
 

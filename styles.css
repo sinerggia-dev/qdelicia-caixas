@@ -5060,3 +5060,17 @@ tr.lin-item > td:first-child{padding-left:30px;
   .g__rank-lista .marca{min-height:44px;display:flex;align-items:center;font-size:16px}
 }
 .gb__un{font-size:.88em;font-weight:500;color:var(--txt3)}
+/* MOTORISTAS — POR ONDE PASSARAM (Painel Vitrine). */
+.pu-mot{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--linha)}
+.pu-mot:first-child{border-top:0;padding-top:0}
+.pu-mot__cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pu-mot__nome{font-weight:600;min-width:0}
+.pu-mot__fora{font-weight:500;color:var(--txt3)}
+.pu-mot__barra{height:14px;border-radius:6px}
+.pu-mot__barra .pu-mot__fatia{background:var(--uc)}
+.pu-mot__leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12.5px;color:var(--txt2)}
+.pu-mot__leg span{display:inline-flex;align-items:center;gap:5px}
+.pu-mot__leg i{width:9px;height:9px;border-radius:2px;background:var(--uc)}
+.pu-mot__leg b{color:var(--txt)}
+.pu-mot__leg small{color:var(--txt3)}
+.pu-mot__tot{margin-left:auto;color:var(--txt3)}
