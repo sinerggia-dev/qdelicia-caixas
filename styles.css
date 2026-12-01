@@ -5012,3 +5012,8 @@ tr.lin-item > td:first-child{padding-left:30px;
   .pu-foto-larga .pu-tab--cartao .pu-sem{justify-content:flex-start}
   .pu-foto-larga .pu-tab--cartao .pu-sem-t{text-align:left}
 }
+/* A foto em UMA coluna, da largura de um celular: unidades e alertas. */
+.pu-grupo.pu-foto-coluna{width:440px;max-width:none;box-sizing:border-box;padding:12px;background:var(--bg)}
+.pu-foto-coluna .pu-cards,.pu-foto-coluna .pu-alertas{grid-template-columns:1fr}
+/* Os numeros do topo, em duas colunas, numa largura que o WhatsApp nao encolhe tanto. */
+.pu-grupo[data-pu-g="kpis"].pu-foto-larga{width:520px}

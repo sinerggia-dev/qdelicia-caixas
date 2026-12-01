@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=6d756bbf">
+<link rel="stylesheet" href="styles.css?v=6e306850">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18247,16 +18247,22 @@
     /* As tabelas (`.pu-box`) também: no celular cada unidade vira um cartão empilhado, e
        na imagem eles saem dois a dois. A busca, os botões e o CSV ficam de fora da foto. */
     var largo = btn.hasAttribute('data-pu-grupo') || alvo.classList.contains('pu-box');
-    if (largo) alvo.classList.add('pu-foto-larga');
+    /* AS UNIDADES E OS ALERTAS SAEM UM EMBAIXO DO OUTRO (01/12/2026, a pedido): em
+       duas colunas a imagem ficava larga, e no celular o WhatsApp a encolhia ate' os
+       numeros ficarem pequenos. Numa coluna da largura de um celular, ela abre sem
+       encolher e se le rolando. Os numeros do topo seguem em duas colunas, que cabem. */
+    var g = btn.getAttribute('data-pu-grupo');
+    var classe = (g === 'cards' || g === 'alertas') ? 'pu-foto-coluna' : largo ? 'pu-foto-larga' : '';
+    if (classe) alvo.classList.add(classe);
     function tirarCab(){
       if (cab.parentNode) cab.parentNode.removeChild(cab);
-      alvo.classList.remove('pu-foto-larga');
+      if (classe) alvo.classList.remove(classe);
     }
     Promise.all([carregarH2C(), pronto]).then(function(r){
       var h2c = r[0];
       var fundo = getComputedStyle(document.body).backgroundColor;
       return h2c(alvo, {
-        backgroundColor: fundo, scale: Math.min(2, window.devicePixelRatio || 2), logging: false,
+        backgroundColor: fundo, scale: Math.min(3, Math.max(2, window.devicePixelRatio || 2)), logging: false,
         ignoreElements: function(n){
           return n.classList && (n.classList.contains('pu-share') || n.classList.contains('pu-ctl'));
         }
