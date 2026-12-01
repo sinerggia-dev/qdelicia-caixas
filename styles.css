@@ -4992,3 +4992,6 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-grupo-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pu-grupo-cab > span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
 .pu-share--grupo{width:auto;padding:0 12px;gap:6px;font:inherit;font-size:13px;font-weight:600}
+/* A FOTO DO GRUPO em duas colunas, qualquer que seja a tela (ver `compartilhar`). */
+.pu-grupo.pu-foto-larga{width:760px;max-width:none;box-sizing:border-box}
+.pu-foto-larga .pu-cards,.pu-foto-larga .pu-kpis,.pu-foto-larga .pu-alertas{grid-template-columns:repeat(2,minmax(0,1fr))}

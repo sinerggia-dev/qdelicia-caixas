@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=5af045e1">
+<link rel="stylesheet" href="styles.css?v=c9bcf9f0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18236,7 +18236,16 @@
     alvo.insertBefore(cab, alvo.firstChild);
     var logo = cab.querySelector('img');
     var pronto = logo.decode ? logo.decode().catch(function(){}) : Promise.resolve();
-    function tirarCab(){ if (cab.parentNode) cab.parentNode.removeChild(cab); }
+    /* O GRUPO SAI EM DUAS COLUNAS, como os números do topo (01/12/2026, a pedido): no
+       celular os cartões das unidades ficam um por linha, e a imagem das cinco saía
+       comprida demais para ler no WhatsApp. Por um instante o grupo ganha a largura de
+       uma tela de computador, é fotografado e volta. */
+    var largo = btn.hasAttribute('data-pu-grupo');
+    if (largo) alvo.classList.add('pu-foto-larga');
+    function tirarCab(){
+      if (cab.parentNode) cab.parentNode.removeChild(cab);
+      alvo.classList.remove('pu-foto-larga');
+    }
     Promise.all([carregarH2C(), pronto]).then(function(r){
       var h2c = r[0];
       var fundo = getComputedStyle(document.body).backgroundColor;
