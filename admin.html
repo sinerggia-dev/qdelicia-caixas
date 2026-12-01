@@ -11278,8 +11278,10 @@
               ' aria-pressed="'+(lig ? 'true' : 'false')+'"'
             : ' disabled')+'>'+
       '<span class="gb__r"><span class="gb__k">'+Q.esc(g.k)+'</span>'+
-      (campo === 'mvMotorista' ? pctG(g) : '')+
-      '<b class="gb__v">'+Q.num(g.total)+'</b></span>'+
+      /* No motorista o percentual toma o lugar do total (saida + retorno), a pedido: ao
+         lado da taxa, a soma das duas confundia — parecia o retorno. Saida, retorno e
+         saldo continuam escritos na linha de baixo. */
+      (campo === 'mvMotorista' ? pctG(g) : '<b class="gb__v">'+Q.num(g.total)+'</b>')+'</span>'+
       /* COM O SALDO: o numero grande desta linha e o TOTAL — quanto se mexeu —, e a
          pergunta que falta e quanto FALTA. Sem ele, a unica forma de saber era abrir o
          painel do par e procurar a mesma linha. */
@@ -11353,6 +11355,7 @@
   }
 
   function porTotalG(a, b){ return b.total - a.total; }
+  function porRetornoG(a, b){ return (b.retorno - a.retorno) || (b.total - a.total); }
 
   /* O TRECHO é o par de pontas SEM direção: "Matriz → João Pessoa" e "João Pessoa →
      Matriz" são a mesma perna da operação vista dos dois lados. Separados, cada barra
@@ -11408,7 +11411,11 @@
     if (dias.length > TETO_G) dias = dias.slice(dias.length - TETO_G);
 
     var trecho = cortarG(agruparMov(L, trechoDo).sort(porTotalG));
-    var mot    = cortarG(agruparMov(L, function(m){ return m.motorista; }).sort(porTotalG));
+    /* O RANKING DO MOTORISTA E' PELO RETORNO (30/11/2026, a pedido): quem mais trouxe
+       caixa de volta em cima — e nao quem mais movimentou, nem a maior taxa. Empate no
+       retorno desempata pelo total. Os cinco de cima saem desta ordem, e o resto vira
+       "Outros" como antes. */
+    var mot    = cortarG(agruparMov(L, function(m){ return m.motorista; }).sort(porRetornoG));
     var quem   = cortarG(agruparMov(L, function(m){
       return [m.usuario, m.usuarioId]; }).sort(porTotalG));
     var caixa  = cortarG(agruparMov(L, function(m){

@@ -7726,7 +7726,7 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
        QUANTIDADE, e sem ela aqui o sandbox estoura em vez de medir. Entra a DE
        VERDADE, tirada do arquivo, e nao um duble — um duble mediria a regra que
        eu escrevi na bancada. */
-    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'parG', 'pctG', 'trilhoG', 'reguaG',
+    var PECAS = ['qtdQueConta', 'agruparMov', 'cortarG', 'porTotalG', 'porRetornoG', 'parG', 'pctG', 'trilhoG', 'reguaG',
                  'abreSecaoG', 'alcaG', 'juntarOrdem', 'ordemColunas',
                  'barraG', 'painelG',
                  'desenharGraficosMov'];
@@ -32290,6 +32290,24 @@ console.log('\n# a janela "Enviar acesso", no molde do Manual Digital');
      /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=a%40b\.com&su=Assunto/.test(l.gmail) &&
      /^mailto:a@b\.com\?subject=Assunto&body=/.test(l.mailto),
     'os links do Outlook, do Gmail e do mailto levam destinatário, assunto e texto', l);
+})();
+
+console.log('\n== motorista: ranking pelo retorno, percentual no lugar do total ==');
+(function () {
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var i = adm.indexOf('  function porRetornoG(a, b){');
+  var f = new Function(adm.slice(i, adm.indexOf('\n', i)) + '\n return porRetornoG;')();
+  var l = [{ k: 'A', retorno: 10, total: 900 }, { k: 'B', retorno: 50, total: 60 },
+           { k: 'C', retorno: 50, total: 80 }].sort(f);
+  ok(l.map(function (x) { return x.k; }).join('') === 'CBA',
+    'o motorista que mais TROUXE caixa vem em cima, e não o que mais movimentou; empate desempata pelo total',
+    l.map(function (x) { return x.k; }));
+  ok(/var mot\s*= cortarG\(agruparMov\([^;]*\.sort\(porRetornoG\)\);/.test(adm),
+    'e é essa a ordem que o painel do motorista usa antes de cortar no "Outros"');
+  var iB = adm.indexOf('  function barraG(g, maior, campo){');
+  var b = adm.slice(iB, adm.indexOf('\n  }\n', iB));
+  ok(/campo === 'mvMotorista' \? pctG\(g\) : '<b class="gb__v">'/.test(b),
+    'na linha do motorista o percentual ocupa o lugar do total (saída + retorno), que confundia ao lado dele');
 })();
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
