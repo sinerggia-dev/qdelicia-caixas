@@ -4982,3 +4982,8 @@ tr.lin-item > td:first-child{padding-left:30px;
   .pu-mes .multi__b{min-height:44px;height:44px;font-size:16px}
   .pu-mes .multi__p .marca{min-height:44px;display:flex;align-items:center;font-size:16px}
 }
+.pu-grupo{display:flex;flex-direction:column;gap:10px}
+.pu-grupo[data-pu-foto]{padding:12px;background:var(--bg)}
+.pu-grupo-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pu-grupo-cab > span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+.pu-share--grupo{width:auto;padding:0 12px;gap:6px;font:inherit;font-size:13px;font-weight:600}

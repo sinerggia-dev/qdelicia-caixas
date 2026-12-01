@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=a315e8c3">
+<link rel="stylesheet" href="styles.css?v=2a87ad43">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17806,11 +17806,20 @@
      lancamento": um quadro mandado sozinho pelo WhatsApp tem de dizer de quando e'. */
   var PER_TXT = '';
   function rodapePer(){ return '<div class="pu-per">' + esc(PER_TXT) + '</div>'; }
-  function kpi(cls, rot, valor, linhas){
+  function kpi(cls, rot, valor, linhas, perProprio){
     return '<div class="pu-kpi ' + cls + '">' + share(rot) + '<span class="r">' + esc(rot) + '</span>' +
       '<span class="v pu-num">' + esc(valor) + '</span><div>' +
       (linhas || []).map(function(l){ return '<div class="pu-l"><span>' + esc(l.k) + '</span><b class="pu-num">' + esc(l.v) + '</b></div>'; }).join('') +
-      '</div>' + (PER_TXT ? rodapePer() : '') + '</div>';
+      '</div>' + (perProprio ? '<div class="pu-per">' + esc(perProprio) + '</div>' : PER_TXT ? rodapePer() : '') + '</div>';
+  }
+  /* COMPARTILHAR O GRUPO INTEIRO (01/12/2026, a pedido): os seis números de uma vez, as
+     unidades de uma vez, os alertas de uma vez — em vez de um quadro por imagem. */
+  function cabGrupo(titulo, alvo){
+    return '<div class="pu-grupo-cab"><span>' + esc(titulo) + '</span>' +
+      '<button type="button" class="pu-share pu-share--grupo" data-pu-share="' + esc(titulo) + '" data-pu-grupo="' + alvo + '" title="Compartilhar o grupo inteiro como imagem">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
+      '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg> Compartilhar todos</button></div>';
   }
   function cabecalho(){
     return '<div class="pu-atual">Atualizado às ' + new Date(BASE.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
@@ -17893,14 +17902,15 @@
       kp.push(kpi('k-neutro ' + corTaxa(tM), 'Taxa de retorno', pct(tM), [{ k: tM === null ? 'nada saiu ' + quando : 'voltou ÷ saiu', v: '' }]));
       kp.push(kpi('k-ambar' + (tSaldo < 0 ? ' t-verm' : ''), EST.hoje ? 'Saldo nas unidades hoje' : 'Saldo nas unidades', sinal(tSaldo),
         saldos.map(function(x){ return { k: x.k, v: sinal(x.n) }; })));
-      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }]));
+      /* OS 7 DIAS TEM PERIODO PROPRIO: nao seguem o filtro, e o rodape dizia o do filtro. */
+      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
     } else if (sel){
       var r = rot(sel.u), t = taxa(sel.x.a, sel.x.b);
       kp.push(kpi('k-verde', r.a, f(sel.x.a), ou(linhasGrupo(sel.u, sel.x.pA), 'nada ' + quando)));
       kp.push(kpi('k-azul', r.b, f(sel.x.b), ou(linhasGrupo(sel.u, sel.x.dB, true), 'nada ' + quando)));
       kp.push(kpi('k-verm', r.c, sinal(sel.x.a - sel.x.b), ou(porTipoDe(sel), 'nada ' + quando)));
       kp.push(kpi('k-neutro ' + corTaxa(t), r.taxaLonga, pct(t), [{ k: t === null ? (sel.u.matriz ? 'nada saiu ' : 'nada recebido ') + quando : r.b.toLowerCase() + ' ÷ ' + r.a.toLowerCase(), v: '' }]));
-      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }]));
+      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
     }
 
     var chips = [{ id: 'todas', nome: 'Todas as unidades', cor: 0 }].concat(BASE.unid.map(function(u){ return { id: u.id, nome: u.curto, cor: u.cor }; }))
@@ -17969,8 +17979,10 @@
             '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
           '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
         '</div></div>' +
-      '<section class="pu-kpis" aria-label="Números">' + kp.join('') + '</section>' +
-      '<section class="pu-cards" aria-label="Unidades">' + cards + '</section>' +
+      '<div class="pu-grupo" data-pu-g="kpis">' + cabGrupo('Números' + (sel ? ' — ' + sel.u.curto : ''), 'kpis') +
+      '<section class="pu-kpis" aria-label="Números">' + kp.join('') + '</section></div>' +
+      '<div class="pu-grupo" data-pu-g="cards">' + cabGrupo('Unidades', 'cards') +
+      '<section class="pu-cards" aria-label="Unidades">' + cards + '</section></div>' +
       '<section class="pu-box" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
         '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos</span></div>' +
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
@@ -18151,7 +18163,8 @@
     el.innerHTML =
       '<div class="pu-barra"><div class="pu-h2"><h3>O que precisa de ação</h3><span>' + nU + ' urgentes · ' + (AL.length - nU) + ' para acompanhar ou conferir</span></div>' + cabecalho() + '</div>' +
       '<div class="pu-aviso" role="note"><span><b>Saldos contam a partir de ' + br(BASE.inicio) + ', sem a contagem inicial.</b> Eles mostram para onde as caixas foram desde então, não o estoque real. Valores negativos quase sempre são caixas que já estavam no lugar antes do sistema, ou lançamento com origem errada.</span></div>' +
-      '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section>' +
+      '<div class="pu-grupo" data-pu-g="alertas">' + cabGrupo('Alertas', 'alertas') +
+      '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section></div>' +
       '<section class="pu-box"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' +
         '<div class="pu-box__corpo"><div class="pu-pilha" role="img" aria-label="' + esc(ONDE.map(function(o){ return o.nome + ' ' + f(o.n); }).join(', ')) + '">' +
           ONDE.map(function(o){ return '<div class="' + o.cls + '" style="width:' + (o.n / somaOnde * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
@@ -18204,7 +18217,9 @@
     return tira(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'quadro';
   }
   function compartilhar(btn){
-    var alvo = btn.closest('.pu-kpi, .pu-card, .pu-box, .pu-alerta');
+    var alvo = btn.hasAttribute('data-pu-grupo')
+      ? btn.closest('[data-pu-g="' + btn.getAttribute('data-pu-grupo') + '"]')
+      : btn.closest('.pu-kpi, .pu-card, .pu-box, .pu-alerta');
     if (!alvo) return;
     var nome = btn.getAttribute('data-pu-share');
     var tela = document.querySelector('#pgDecisao.ativa') ? 'Painel Decisão' : 'Painel Vitrine';
