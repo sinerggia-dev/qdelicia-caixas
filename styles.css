@@ -4919,3 +4919,6 @@ tr.lin-item > td:first-child{padding-left:30px;
   .pu-tab--cartao td.pu-num{display:grid;grid-template-columns:1fr auto auto;gap:0 4px}
 }
 @media (max-width:720px){ .pu-tab--cartao td[data-r]::before{font-weight:400} }
+.g__tot{font-size:clamp(10px,.85vw,12px);font-weight:600;color:var(--txt2);margin:-4px 0 10px;
+  padding:0 0 8px;border-bottom:1px dashed var(--linha)}
+.g__tot .gb__par{font-weight:500}

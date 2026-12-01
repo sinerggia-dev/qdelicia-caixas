@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=8cb39e03">
+<link rel="stylesheet" href="styles.css?v=1e055f75">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11314,6 +11314,16 @@
         'title="saldo do recorte: retorno menos saída">saldo '+
         (saldoP > 0 ? '+' : '')+Q.num(saldoP)+'</span>'+
       '<span class="g__n">'+Q.esc(nota)+'</span></div>'+
+      /* A SOMA DAS TRES MEDIDAS DO PAINEL, a pedido (30/11/2026): cada linha mostra a
+         sua saida, retorno e saldo, e somar as linhas de cabeca era o que se fazia. Sai
+         da MESMA lista das barras e pelo MESMO `parG` das linhas — mesma cor, mesma
+         ordem, e nao ha uma segunda conta para discordar. */
+      (lista.length
+        ? '<div class="g__tot">Total: '+parG({
+            saida: lista.reduce(function(a, g){ return a + (g.saida || 0); }, 0),
+            retorno: lista.reduce(function(a, g){ return a + (g.retorno || 0); }, 0)
+          }, true)+'</div>'
+        : '')+
       (lista.length
         ? lista.map(function(g){ return barraG(g, maior, campo); }).join('')
         : '<p class="g__vazio">sem dados no recorte</p>')+

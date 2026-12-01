@@ -2567,8 +2567,12 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
   var fonteR = iR < 0 ? '' : admS.slice(iR, admS.indexOf('\n  }', iR) + 4);
   var iAS = admS.indexOf('  function abreSecaoG(dim){');
   var fonteAS = iAS < 0 ? '' : admS.slice(iAS, admS.indexOf('\n  function painelG(', iAS));
+  /* `parG` DE VERDADE, recortado: desde 30/11/2026 o cabecalho soma saida, retorno e
+     saldo do painel pela mesma funcao das linhas. */
+  var iPG = admS.indexOf('  function parG(g, comSaldo){');
+  var fontePG = iPG < 0 ? '' : admS.slice(iPG, admS.indexOf('\n  }', iPG) + 4);
   var P = new Function('Q', 'tomDeg', 'barraG', 'podeArranjarColunas',
-    fonteR + fonteAS + fonteP + '\n return painelG;')(
+    fonteR + fonteAS + fontePG + fonteP + '\n return painelG;')(
     { esc: function (x) { return String(x == null ? '' : x); },
       num: function (n) { return String(n); } },
     function (t) { return 'tom' + t; }, function () { return '<i></i>'; },
@@ -2577,6 +2581,13 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
                 { total: 100, saida: 50, retorno: 50 },
                 { total: 1201, saida: 401, retorno: 800 }];
   var h = P(2, 'Por tipo de caixa', CAIXAS, '3 tipos', 'mvCaixa', 'caixa');
+  /* A SOMA DAS TRES MEDIDAS no topo do painel: 4196+50+401 saiu, 3000+50+800 voltou,
+     saldo 3850-4647 = -797 — e com as mesmas classes de cor das linhas. */
+  ok(/class="g__tot">Total: <span class="gb__par">saída <b class="gb__n gb__n--s">4647<\/b> · retorno <b class="gb__n gb__n--r">3850<\/b> · saldo <b class="gb__n gb__n--sa">-797<\/b>/.test(h),
+    'o painel mostra a SOMA de saída, retorno e saldo de todas as linhas — sem conta de cabeça',
+    (h.match(/class="g__tot">.*?<\/div>/) || [''])[0]);
+  ok(P(2, 'Por trecho', [], '0', 'mvTrecho', 'trecho').indexOf('g__tot') < 0,
+    'e painel vazio não ganha linha de total zerada');
   ok(/class="g__soma"[^>]*>8497</.test(h),
     'o número grande do cabeçalho continua sendo o TOTAL de caixas do painel', h.slice(0, 400));
   ok(/class="g__saldo g__saldo--tem"[^>]*>saldo -797</.test(h),
@@ -7848,7 +7859,10 @@ console.log('\n== os cinco recortes em gráfico, em Movimentos ==');
      * uma: um painel que ficasse de fora passaria despercebido numa grade de dez.
      */
     var linhas = (caixaG.innerHTML.match(/<button class="gb[^"]*"/g) || []).length;
-    var comPar = (caixaG.innerHTML.match(/<span class="gb__par">/g) || []).length;
+    /* O total do topo de cada painel (`g__tot`) usa o mesmo par, e nao e linha: fica
+       fora da conta, senao ele esconderia uma linha sem par. */
+    var comPar = (caixaG.innerHTML.replace(/<div class="g__tot">[\s\S]*?<\/div>/g, '')
+      .match(/<span class="gb__par">/g) || []).length;
     ok(linhas > 0 && comPar === linhas,
       'toda linha de todo painel traz saída e retorno escritos — o número grande ' +
       'sozinho não diz do que a barra é feita, e desenho não se confere nem se dita ' +
@@ -27911,8 +27925,10 @@ console.log('\n== o total de caixas no cabeçalho do painel ==');
     'e recortou a régua que os dois painéis do par dividem', fonteR.length);
   var iAS = adm.indexOf('  function abreSecaoG(dim){');
   var fonteAS = iAS < 0 ? '' : adm.slice(iAS, adm.indexOf('\n  function painelG(', iAS));
+  var iPG2 = adm.indexOf('  function parG(g, comSaldo){');
+  var fontePG2 = iPG2 < 0 ? '' : adm.slice(iPG2, adm.indexOf('\n  }', iPG2) + 4);
   var painelG = new Function('Q', 'tomDeg', 'barraG', 'podeArranjarColunas',
-    fonteR + fonteAS + fonte + '\n return painelG;')(
+    fonteR + fonteAS + fontePG2 + fonte + '\n return painelG;')(
     { esc: function (s) { return String(s == null ? '' : s); },
       num: function (n) { return Number(n || 0).toLocaleString('pt-BR'); } },
     function () { return '#000'; },
