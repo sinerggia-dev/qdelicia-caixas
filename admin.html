@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=2a87ad43">
+<link rel="stylesheet" href="styles.css?v=5af045e1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18223,24 +18223,29 @@
     if (!alvo) return;
     var nome = btn.getAttribute('data-pu-share');
     var tela = document.querySelector('#pgDecisao.ativa') ? 'Painel Decisão' : 'Painel Vitrine';
-    var quando = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     alvo.setAttribute('data-pu-foto', '1');
     if (Q.toast) Q.toast('Gerando a imagem…');
-    carregarH2C().then(function(h2c){
+    /* O TOPO DA IMAGEM e' o topo do app (01/12/2026, a pedido): a marca, o nome do
+       aplicativo e o nome da pagina — sem hora nem tempo; o periodo ja' vem em cada
+       quadro. Entra no quadro DE VERDADE por um instante, e nao so' na copia que o
+       html2canvas faz: na copia o logo ainda nao carregou quando ela e' fotografada, e
+       a imagem saia com um buraco no lugar da marca. */
+    var cab = document.createElement('div');
+    cab.className = 'pu-foto-cab';
+    cab.innerHTML = '<img src="logo.png" width="243" height="165" alt=""><div><b>Controle de Caixas</b><span>' + esc(tela) + '</span></div>';
+    alvo.insertBefore(cab, alvo.firstChild);
+    var logo = cab.querySelector('img');
+    var pronto = logo.decode ? logo.decode().catch(function(){}) : Promise.resolve();
+    function tirarCab(){ if (cab.parentNode) cab.parentNode.removeChild(cab); }
+    Promise.all([carregarH2C(), pronto]).then(function(r){
+      var h2c = r[0];
       var fundo = getComputedStyle(document.body).backgroundColor;
       return h2c(alvo, {
         backgroundColor: fundo, scale: Math.min(2, window.devicePixelRatio || 2), logging: false,
-        ignoreElements: function(n){ return n.classList && n.classList.contains('pu-share'); },
-        onclone: function(doc){
-          var c = doc.querySelector('[data-pu-foto]'); if (!c) return;
-          var cab = doc.createElement('div');
-          cab.className = 'pu-foto-cab';
-          cab.textContent = 'Qdelícia · ' + tela + ' · gerado em ' + quando;
-          c.insertBefore(cab, c.firstChild);
-        }
+        ignoreElements: function(n){ return n.classList && n.classList.contains('pu-share'); }
       });
     }).then(function(canvas){
-      alvo.removeAttribute('data-pu-foto');
+      alvo.removeAttribute('data-pu-foto'); tirarCab();
       canvas.toBlob(function(blob){
         if (!blob) return Q.toast && Q.toast('Não deu para gerar a imagem.', 'erro');
         var arq = new File([blob], nomeArquivo(tela + ' ' + nome) + '.png', { type: 'image/png' });
@@ -18267,7 +18272,7 @@
         });
       }, 'image/png');
     }).catch(function(e){
-      alvo.removeAttribute('data-pu-foto');
+      alvo.removeAttribute('data-pu-foto'); tirarCab();
       if (Q.toast) Q.toast(e.message || 'Não deu para gerar a imagem.', 'erro');
     });
   }

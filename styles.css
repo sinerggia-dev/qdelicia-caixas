@@ -4965,7 +4965,12 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-alerta .onde{margin-left:auto}
 .pu-box__cab .pu-share{margin-left:auto}
 .pu-per{margin-top:auto;padding-top:6px;font-size:11px;color:var(--txt3)}
-.pu-foto-cab{font-size:11px;color:var(--txt3);padding:6px 10px;border-bottom:1px dashed var(--linha)}
+.pu-foto-cab{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:4px;
+  background:var(--surface);border-bottom:1px solid var(--linha)}
+.pu-foto-cab img{height:40px;width:auto}
+.pu-foto-cab div{display:flex;flex-direction:column;line-height:1.2}
+.pu-foto-cab b{font-size:15px;color:var(--txt)}
+.pu-foto-cab span{font-size:13px;font-weight:600;color:var(--txt2)}
 .pu-previa{display:block;max-width:100%;max-height:60vh;margin:10px auto;border-radius:10px;border:1px solid var(--linha)}
 @media (max-width:1023px){ .pu-share{width:40px;height:40px} .pu-kpi .r{padding-right:44px} }
 /* No celular, um cartao de unidade por linha. Com 180px de minimo, um aparelho de 412px
