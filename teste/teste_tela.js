@@ -32355,14 +32355,21 @@ console.log('\n== a unidade do motorista sai dos lancamentos ==');
                          { ID: 'L019', Nome: 'Filial Ceasa', Tipo: 'FILIAL' },
                          { ID: 'L011', Nome: 'João Pessoa', Tipo: 'ROTA' }] };
   var f = new Function('DADOS', 'qtdQueConta', corpo + '\n return unidadeDosMotoristas;')(DADOS, function (m) { return m.qtd; });
-  var lista = [{ v: 'Ana' }, { v: 'Bia' }, { v: 'Cid' }];
+  var lista = [{ v: 'Ana' }, { v: 'Bia' }, { v: 'Cid' }, { v: 'Dan' }];
+  DADOS.locais.push({ ID: 'L017', Nome: 'Filial Maceió', Tipo: 'FILIAL' });
   f(lista, [
     { motorista: 'Ana', origemId: 'L001', destinoId: 'L011', qtd: 900 },
     { motorista: 'Ana', origemId: 'L011', destinoId: 'L019', qtd: 300 },
     { motorista: 'Bia', origemId: 'L001', destinoId: 'L011', qtd: 50 },
-    { motorista: 'Cid', origemId: 'L011', destinoId: 'L011', qtd: 50 }
+    { motorista: 'Cid', origemId: 'L011', destinoId: 'L011', qtd: 50 },
+    /* A IDA DA MATRIZ PARA A FILIAL conta para a filial: Dan levou 500 para Maceió e
+       trouxe 100 da Ceasa — é Maceió, e não Ceasa (a primeira versão olhava a origem,
+       achava a Matriz, e só a devolução da Ceasa contava). */
+    { motorista: 'Dan', origemId: 'L001', destinoId: 'L017', qtd: 500 },
+    { motorista: 'Dan', origemId: 'L019', destinoId: 'L001', qtd: 100 }
   ]);
-  ok(lista[0].un === 'Ceasa' && lista[1].un === 'São Vicente' && lista[2].un === '',
+  ok(lista[0].un === 'Filial Ceasa' && lista[1].un === 'Matriz São Vicente' && lista[2].un === '' &&
+     lista[3].un === 'Filial Maceió',
     'cada motorista ganha a FILIAL por onde mais passou — mesmo com mais caixa pela Matriz, que quase toda carga atravessa; a Matriz só para quem não passou por filial; e quem não passou por unidade nenhuma fica sem',
     lista.map(function (g) { return g.un; }));
 })();

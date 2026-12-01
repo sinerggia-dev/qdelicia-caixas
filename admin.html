@@ -11611,13 +11611,20 @@
     var unid = {}, matriz = {};
     ((DADOS && DADOS.locais) || []).forEach(function(l){
       if (!/^(FILIAL|GALPAO)$/i.test(l.Tipo)) return;
-      unid[l.ID] = String(l.Nome || '').replace(/^(Matriz|Filial)\s+/i, '');
+      /* O NOME INTEIRO, com "Filial" na frente: "João Pessoa" sozinho e' tambem o nome
+         da ROTA, e a pessoa perguntou qual dos dois era (01/12/2026). */
+      unid[l.ID] = String(l.Nome || '');
       if (/^GALPAO$/i.test(l.Tipo) || /^matriz/i.test(l.Nome || '')) matriz[l.ID] = true;
     });
     var conta = {};
     L.forEach(function(m){
       var nome = m.motorista; if (!nome) return;
-      var u = unid[m.origemId] ? m.origemId : unid[m.destinoId] ? m.destinoId : '';
+      /* A FILIAL DA PONTA, e nao a primeira unidade que aparecer: na carga "Matriz →
+         Filial Ceasa" a origem tambem e' unidade, e olhar a origem primeiro contava a ida
+         inteira para a Matriz — so' as devolucoes pesavam para a filial. Medido
+         assim, o Flavio saia 100% Ceasa quando e' 53% Ceasa e 47% Maceio. */
+      var o = m.origemId, d = m.destinoId;
+      var u = (unid[o] && !matriz[o]) ? o : (unid[d] && !matriz[d]) ? d : unid[o] ? o : unid[d] ? d : '';
       if (!u) return;
       var c = conta[nome] || (conta[nome] = {});
       c[u] = (c[u] || 0) + qtdQueConta(m);
