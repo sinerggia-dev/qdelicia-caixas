@@ -448,6 +448,7 @@ async function rotaPost(p) {
   if (acao === 'conferir') return await conferir(p);
   if (acao === 'conferirChegada') return await conferirChegada(p);
   if (acao === 'documento') return await documento(p);
+  if (acao === 'backup') return await backup(p);
   if (acao === 'cancelar') return await cancelar(p);
   if (acao === 'descancelar') return await descancelar(p);
   if (acao === 'corrigir') return await corrigir(p);
@@ -1033,6 +1034,49 @@ async function conferir(p) {
  *
  * O ENDERECO, E NAO OS BYTES: devolver o arquivo faria esta rota carregar cada foto na
  * memoria do servidor para repassa-la, e o navegador ja sabe buscar um endereco. */
+/* ================= O BACKUP (03/12/2026, a pedido) =================
+ *
+ * O plano gratuito do Supabase NAO tem backup automatico. Esta rota entrega as tabelas
+ * cruas, como o banco as guarda, para a tela montar UM arquivo e baixar no computador.
+ *
+ * POR PAGINA, E NAO TUDO DE UMA VEZ: a resposta de uma funcao da Vercel tem teto de
+ * ~4,5 MB, e `movimentos` passa disso em poucos meses. A tela pede tabela por tabela,
+ * pagina por pagina, e junta.
+ *
+ * DUAS GUARDAS EM CADA PAGINA, e nao so' na primeira: a marca `backup` no cadastro e a
+ * senha da operacao. Conferir so' na primeira deixaria as seguintes abertas para quem
+ * soubesse montar o pedido — e este arquivo e' a empresa inteira.
+ *
+ * NAO CARREGA TUDO para conferir quem pede: le so' usuarios e config. O backup ja' e' a
+ * maior leitura que o app faz; somar o `carregarTudo` a cada pagina dobraria a conta.
+ *
+ * FICA DE FORA `codigos_senha`: codigos de 30 minutos, que nao servem para nada depois. */
+var TABELAS_BACKUP = [
+  ['usuarios', 'id'], ['locais', 'id'], ['tipos_caixa', 'id'], ['motoristas', 'nome'],
+  ['veiculos', 'placa'], ['fornecedores', 'nome'], ['locais_padrao', 'nome'],
+  ['config', 'chave'], ['movimentos', 'id'], ['pedidos_senha', 'id'],
+  ['falhas_gravacao', 'id'], ['migracoes', 'id']
+];
+async function backup(p) {
+  var usuarios = (await db.selectAll('usuarios', 'id')).map(db.USUARIO.de);
+  var config = {};
+  (await db.selectAll('config', 'chave')).forEach(function (r) { config[r.chave] = r.valor; });
+  var semMarca = L.barraAcao(usuarios, p.usuarioId || p.quem, 'backup');
+  if (semMarca) return semMarca;
+  if (!conferirSenhaDe('backup', p.senha, config)) {
+    return { ok: false, erro: 'Senha incorreta.' };
+  }
+  if (!p.tabela) {
+    return { ok: true, tabelas: TABELAS_BACKUP.map(function (t) { return t[0]; }),
+             pagina: db.PAGINA };
+  }
+  var t = TABELAS_BACKUP.filter(function (x) { return x[0] === String(p.tabela); })[0];
+  if (!t) return { ok: false, erro: 'Tabela fora do backup: ' + p.tabela };
+  var de = Math.max(0, parseInt(p.de, 10) || 0);
+  var linhas = await db.selectPagina(t[0], t[1], de);
+  return { ok: true, tabela: t[0], de: de, linhas: linhas, fim: linhas.length < db.PAGINA };
+}
+
 async function documento(p) {
   var d = await db.carregarTudo();
   /* A MARCA DO CADASTRO antes da senha: sem ela, a senha nao abre. */
@@ -1846,7 +1890,9 @@ var SENHAS_OPERACAO = [
     chave: 'senhaExcluirCadastro',
     diz: 'usu\u00e1rio, local, ve\u00edculo, motorista, fornecedor ou tipo de caixa' },
   { id: 'documento', nome: 'Baixar canhoto ou foto', chave: 'senhaDocumento',
-    diz: 'entrega o endere\u00e7o do arquivo, que abre sem senha depois' }
+    diz: 'entrega o endere\u00e7o do arquivo, que abre sem senha depois' },
+  { id: 'backup', nome: 'Baixar backup', chave: 'senhaBackup',
+    diz: 'o arquivo com todos os dados, inclusive nomes, telefones e o hash das senhas' }
 ];
 
 function senhaDaOperacao(id) {

@@ -1057,7 +1057,11 @@ var ACOES_LANCAMENTO = [
   { id: 'excluirCadastro', nome: 'Excluir cadastro',
     diz: 'usuário, local, veículo, motorista, fornecedor ou tipo de caixa' },
   { id: 'documento', nome: 'Baixar canhoto ou foto',
-    diz: 'entrega o endereço do arquivo' }
+    diz: 'entrega o endereço do arquivo' },
+  /* O BACKUP (03/12/2026, a pedido): o arquivo com TODAS as tabelas, inclusive nomes,
+     telefones e o hash das senhas. Nasce desmarcado para todo mundo; o ADMIN pode sempre. */
+  { id: 'backup', nome: 'Baixar backup',
+    diz: 'o arquivo com todos os dados do sistema' }
 ];
 
 /* A LISTA DA PESSOA. Antes da coluna existir (`Acoes` ausente), vale o que valia: as

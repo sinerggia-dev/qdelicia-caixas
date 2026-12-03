@@ -71,6 +71,16 @@ async function selectAll(tabela, ordem) {
   }
 }
 
+/* UMA PAGINA CRUA, para o backup: as linhas como o banco as guarda (snake_case, todas as
+   colunas), sem passar pelos tradutores — o arquivo tem de poder voltar ao banco igual. */
+async function selectPagina(tabela, ordem, de) {
+  var q = '/rest/v1/' + tabela + '?select=*' + (ordem ? '&order=' + ordem : '') +
+    '&limit=' + PAGINA + '&offset=' + (de || 0);
+  var lote = await req(q, { method: 'GET', headers: cabecalhos() });
+  if (!Array.isArray(lote)) throw new Error('Não deu para ler ' + tabela + '.');
+  return lote;
+}
+
 /* O MAIOR ID GRAVADO, perguntado ao banco e nao deduzido de uma lista. E' a segunda
    trava contra o defeito de 04/11: mesmo que a leitura venha incompleta por qualquer
    motivo, o proximo id parte do que o banco realmente tem. */
@@ -575,7 +585,7 @@ async function carregarTudo() {
 
 module.exports = {
   configurado: configurado,
-  selectAll: selectAll, maiorId: maiorId, PAGINA: PAGINA, insert: insert, update: update, remover: remover,
+  selectAll: selectAll, selectPagina: selectPagina, maiorId: maiorId, PAGINA: PAGINA, insert: insert, update: update, remover: remover,
   removerVarios: removerVarios, atualizarVarios: atualizarVarios, salvarConfig: salvarConfig,
   rpc: rpc,
   subirArquivo: subirArquivo, carregarTudo: carregarTudo,

@@ -153,6 +153,21 @@ modelos aprovados no artefato de design. Moram num `<script>` próprio no fim do
 - Aba nova nasce negada: a migração `2026-11-30-abas-vitrine-decisao` marcou só os ADMIN. Para
   gerente ver, marcar no cadastro.
 
+## Backup (03/12/2026, a pedido)
+
+O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos
+dados** (`#cardBackup`, só para quem tem a marca `backup` — o ADMIN sempre) pede a senha da
+operação e baixa `backup-qdelicia-AAAA-MM-DD-HHhMM.json` com todas as tabelas **cruas**
+(snake_case, como o banco guarda), menos `codigos_senha`. A rota `backup` entrega **uma página de
+uma tabela por vez** (teto de ~4,5 MB de resposta da Vercel) e confere marca + senha **em toda
+página**; a tela junta. Não usa `carregarTudo` — lê só usuarios e config para conferir.
+
+Voltar: `python scripts/restaurar_backup.py <arquivo.json>` gera uma pasta de `.sql` numerados
+(`jsonb_populate_recordset` + `on conflict do nothing`, movimentos em pedaços de 400) para colar
+no SQL Editor, com `LEIA-ANTES.txt`. **Devolve o que falta; não sobrescreve** o que existe.
+Testado num Postgres 16 local montado com bootstrap + schema + todas as migrações: ida e volta
+idêntica por md5 de cada tabela, e rodar duas vezes não duplica.
+
 ## Não existe valor em dinheiro
 
 Removido em setembro/2026 a pedido do usuário. Não há preço de caixa, KPI de valor exposto, coluna

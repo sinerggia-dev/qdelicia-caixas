@@ -1909,6 +1909,14 @@
       <button class="mini" type="button" id="btnTestarAlerta">Enviar e-mail de teste</button>
       <p id="alertaResultado" style="margin:8px 0 0"></p>
     </div>
+    <!-- O BACKUP (03/12/2026, a pedido). O plano gratuito do Supabase nao guarda copia
+         nenhuma: este botao e' a unica. Aparece para quem tem a marca `backup` (o ADMIN
+         sempre) e pede a senha da operacao a cada vez. -->
+    <div class="card" id="cardBackup" hidden>
+      <h2>Backup dos dados<span class="sub">Baixa um arquivo com todas as tabelas do sistema. Faça uma vez por dia e guarde numa pasta só sua — o arquivo tem nomes, telefones e o hash das senhas.</span></h2>
+      <button class="btn" type="button" id="btnBackup" style="flex:0;min-width:200px">⬇ Baixar backup</button>
+      <p id="backupResultado" style="margin:8px 0 0"></p>
+    </div>
     <!-- AS SENHAS DAS OPERACOES PROTEGIDAS.
          Era UMA senha para tudo, e o escritorio pediu separadas: quem corrige um numero
          errado nao e' necessariamente quem apaga o cadastro de uma pessoa, e com uma
@@ -2153,6 +2161,8 @@
     var faixa = document.getElementById('faixaFalhas');
     var cardAl = document.getElementById('cardAlerta');
     if (cardAl) cardAl.hidden = !(s && Q.ehAdmin());
+    var cardBk = document.getElementById('cardBackup');
+    if (cardBk) cardBk.hidden = !(s && Q.podeAcao(s, 'backup'));
     if (!faixa || !s || !Q.ehAdmin()) { if (faixa) faixa.hidden = true; return; }
     Q.get({ acao:'falhas', quem: s.id }).then(function(r){
       FALHAS = (r && r.ok && r.falhas) || [];
@@ -2212,6 +2222,91 @@
         ? '✓ Enviado. Confira a caixa de entrada (e o spam) do e-mail configurado.'
         : '✗ Não saiu: ' + (r.motivo || 'motivo desconhecido') + '.';
     }).catch(function(err){ out.textContent = '✗ ' + err.message; });
+  });
+  /* ================= O BACKUP =================
+   * A rota entrega uma pagina de uma tabela por vez (teto de resposta da Vercel), e e' aqui
+   * que o arquivo e' montado. A senha vai em todo pedido — o servidor confere em cada
+   * pagina — e mora so' nesta funcao: nao fica no campo nem em lugar nenhum depois. */
+  document.addEventListener('click', function(e){
+    if (!e.target || e.target.id !== 'btnBackup') return;
+    modal('<h3 style="margin:0 0 4px">Baixar backup</h3>'+
+      '<div class="sub" style="margin-bottom:12px">Pede a <b>senha das opera\u00e7\u00f5es '+
+      'protegidas</b> (ou a do backup, se houver uma pr\u00f3pria).</div>'+
+      '<div><label for="senhaBk">Senha</label>'+
+        '<input type="password" id="senhaBk" autocomplete="current-password"></div>'+
+      '<p class="erro-destrava" id="erroBk" hidden></p>'+
+      '<div class="linha-btn" style="margin-top:10px">'+
+        '<button class="btn" type="button" id="btnOkBk">Baixar</button></div>');
+    var campo = document.getElementById('senhaBk');
+    var erro = document.getElementById('erroBk');
+    var bt = document.getElementById('btnOkBk');
+    var out = document.getElementById('backupResultado');
+    function dizer(m){ erro.textContent = m || ''; erro.hidden = !m; }
+    function tentar(){
+      var senha = campo.value;
+      campo.value = '';
+      if (!senha) { dizer('Digite a senha.'); campo.focus(); return; }
+      dizer(''); bt.disabled = true; bt.textContent = 'Conferindo\u2026';
+      var quem = (Q.sessao() || {}).id;
+      var arquivo = { app: 'qdelicia-caixas', formato: 1, geradoEm: new Date().toISOString(),
+                      geradoPor: quem, tabelas: {}, contagem: {} };
+      function pedir(extra){
+        var p = { acao: 'backup', senha: senha, usuarioId: quem };
+        for (var k in extra) p[k] = extra[k];
+        return Q.post(p).then(function(r){
+          if (!r || r.ok === false) throw new Error((r && r.erro) || 'falha ao ler');
+          return r;
+        });
+      }
+      pedir({}).then(function(r){
+        fecharModal();
+        var tabelas = r.tabelas || [], i = 0;
+        function proxima(){
+          if (i >= tabelas.length) return Promise.resolve();
+          var nome = tabelas[i++];
+          arquivo.tabelas[nome] = [];
+          function pagina(de){
+            if (out) out.textContent = 'Lendo ' + nome + '\u2026';
+            return pedir({ tabela: nome, de: de }).then(function(pg){
+              arquivo.tabelas[nome] = arquivo.tabelas[nome].concat(pg.linhas || []);
+              if (!pg.fim) return pagina(de + (pg.linhas || []).length);
+            });
+          }
+          return pagina(0).then(function(){
+            arquivo.contagem[nome] = arquivo.tabelas[nome].length;
+            return proxima();
+          });
+        }
+        return proxima();
+      }).then(function(){
+        if (!arquivo.contagem.movimentos && arquivo.contagem.movimentos !== 0) return;
+        var d = new Date(), z = function(n){ return (n < 10 ? '0' : '') + n; };
+        var nomeArq = 'backup-qdelicia-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' +
+          z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.json';
+        var blob = new Blob([JSON.stringify(arquivo)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = nomeArq;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+        senha = '';
+        var resumo = Object.keys(arquivo.contagem).map(function(k){
+          return k + ' ' + arquivo.contagem[k]; }).join(' \u00b7 ');
+        if (out) out.textContent = '\u2713 ' + nomeArq + ' (' +
+          Math.round(blob.size / 1024).toLocaleString('pt-BR') + ' KB) \u2014 ' + resumo;
+        Q.toast('Backup baixado.', 'ok');
+      }).catch(function(err){
+        senha = '';
+        bt.disabled = false; bt.textContent = 'Baixar';
+        var msg = (err && err.message) || 'sem conex\u00e3o';
+        if (document.getElementById('senhaBk')) { dizer(msg); campo.focus(); }
+        else if (out) out.textContent = '\u2717 O backup n\u00e3o terminou: ' + msg +
+          '. Nada foi baixado \u2014 tente de novo.';
+      });
+    }
+    bt.addEventListener('click', tentar);
+    campo.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') tentar(); });
+    campo.focus();
   });
   document.addEventListener('click', function(e){
     var b = e.target && e.target.closest && e.target.closest('[data-resolver-falha]');

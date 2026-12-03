@@ -135,6 +135,8 @@ const falso = Object.assign({}, real, {
     }
     return todas;
   },
+  selectPagina: async (t, ordem, de) =>
+    (tabelas[t] || []).map((r) => Object.assign({}, r)).slice(de || 0, (de || 0) + real.PAGINA),
   maiorId: async (t) => {
     if (CORTE.semMaior) throw new Error('sem a pergunta');
     return tabelas[t].map((r) => r.id).sort().pop() || '';
@@ -650,12 +652,12 @@ async function main() {
   ok(La.acoesDe({ Acoes: [], PodeCorrigir: true }).length === 0,
     'e com a lista, ela manda — vazia e vazia, mesmo com a marca antiga ligada');
   ok(La.ACOES_LANCAMENTO.map((a) => a.id).join() ===
-     'corrigir,corrigirCarga,restaurar,cancelar,excluir,apagarFiltro,excluirCadastro,documento',
-    'sao as oito acoes, na ordem do cadastro');
+     'corrigir,corrigirCarga,restaurar,cancelar,excluir,apagarFiltro,excluirCadastro,documento,backup',
+    'sao as nove acoes, na ordem do cadastro (backup entrou em 03/12/2026)');
   const idx = require('fs').readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   const comSenhaR = (idx.match(/conferirSenhaDe\('(\w+)'/g) || []).map((x) => x.split("'")[1]);
   const semMarcaNaRota = comSenhaR.filter((id) => !new RegExp("barraAcao\\([^)]*'" + id + "'\\)").test(idx));
-  ok(comSenhaR.length === 7 && semMarcaNaRota.length === 0,
+  ok(comSenhaR.length === 8 && semMarcaNaRota.length === 0,
     'TODA operacao que pede senha tambem confere a marca — a proxima senha nova que ' +
     'entrar sem a marca seria a porta dos fundos', semMarcaNaRota);
 
@@ -1949,6 +1951,37 @@ async function main() {
       'e com a senha certa ela entrega o endere\u00e7o \u2014 sem este controle, as duas provas ' +
       'acima passariam com uma rota que nunca entrega nada', comSenha.url);
 
+    /* ---- O BACKUP (03/12/2026): marca + senha em TODA pagina ---- */
+    var admBk = tabelas.usuarios.find((u) => String(u.perfil || '').toUpperCase() === 'ADMIN');
+    var outroBk = tabelas.usuarios.find((u) => String(u.perfil || '').toUpperCase() !== 'ADMIN' &&
+      !(Array.isArray(u.acoes) && u.acoes.indexOf('backup') >= 0));
+    var bkSem = await POST({ acao: 'backup', usuarioId: admBk.id });
+    ok(bkSem.ok === false, 'backup sem senha não entrega nada', bkSem.erro);
+    var bkErr = await POST({ acao: 'backup', usuarioId: admBk.id, senha: 'outra123' });
+    ok(bkErr.ok === false, 'backup com a senha errada também não', bkErr.erro);
+    if (outroBk) {
+      var bkMarca = await POST({ acao: 'backup', usuarioId: outroBk.id, senha: 'trocada9' });
+      ok(bkMarca.ok === false, 'quem não tem a marca backup não baixa, nem com a senha certa',
+         bkMarca.erro);
+    }
+    var bkLista = await POST({ acao: 'backup', usuarioId: admBk.id, senha: 'trocada9' });
+    ok(bkLista.ok && bkLista.tabelas.indexOf('movimentos') >= 0 &&
+       bkLista.tabelas.indexOf('usuarios') >= 0 && bkLista.tabelas.indexOf('codigos_senha') < 0,
+      'com a marca e a senha, o backup lista as tabelas — sem os códigos de senha temporários',
+      bkLista.tabelas);
+    var bkPag = await POST({ acao: 'backup', usuarioId: admBk.id, senha: 'trocada9',
+                             tabela: 'movimentos', de: 0 });
+    ok(bkPag.ok && bkPag.linhas.length === Math.min(tabelas.movimentos.length, 1000) &&
+       bkPag.linhas[0] && 'origem_id' in bkPag.linhas[0],
+      'e a página vem CRUA, como o banco guarda (origem_id), para poder voltar igual',
+      bkPag.linhas && bkPag.linhas.length);
+    var bkPagSem = await POST({ acao: 'backup', usuarioId: admBk.id, tabela: 'movimentos' });
+    ok(bkPagSem.ok === false, 'e cada página confere a senha de novo — não só a primeira',
+       bkPagSem.erro);
+    var bkFora = await POST({ acao: 'backup', usuarioId: admBk.id, senha: 'trocada9',
+                              tabela: 'codigos_senha' });
+    ok(bkFora.ok === false, 'tabela fora da lista é recusada', bkFora.erro);
+
     var canhoto = await POST({ acao: 'documento', id: idDoc, qual: 'assinatura',
                                senha: 'trocada9', quem: quemDoc });
     ok(canhoto.ok === true && canhoto.url.indexOf('canhoto-zz') > 0,
@@ -2100,8 +2133,8 @@ async function main() {
     await POST({ acao: 'salvarConfig', chave: 'senhaExcluirCadastro', valor: 'soApaga9' });
     const dOps = await GET({ acao: 'dados' });
     const lista = dOps.operacoesComSenha || [];
-    ok(lista.length === 7,
-      'a rota manda as SETE opera\u00e7\u00f5es \u2014 escrita na tela, a lista divergiria no dia em ' +
+    ok(lista.length === 8,
+      'a rota manda as OITO opera\u00e7\u00f5es \u2014 escrita na tela, a lista divergiria no dia em ' +
       'que uma operacao nova entrasse s\u00f3 no servidor', lista.length);
     const umCad = lista.find((o) => o.id === 'excluirCadastro');
     const umCor = lista.find((o) => o.id === 'corrigir');
