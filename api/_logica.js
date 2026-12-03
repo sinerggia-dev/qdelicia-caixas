@@ -796,6 +796,54 @@ function veConferencia(u) {
   return abas.some(function (a) { return ABAS_DE_CONFERENCIA.indexOf(a) >= 0; });
 }
 
+/* ================= A ROTA QUE TEM FILIAL COM O MESMO NOME (03/12/2026) =================
+ *
+ * "João Pessoa" (rota) e "Filial João Pessoa" (filial) são a MESMA praça, e quem lança
+ * na chegada escolhia ora uma, ora a outra. O saldo se partia em dois lugares: a rota
+ * ficava NEGATIVA (devolução sem saída) e a filial acumulava as transferências sem as
+ * devoluções. A pedido do administrador, para GERENTE e CONFERENTE a rota gêmea deixa de
+ * existir: o lançamento vai para a filial.
+ *
+ * A GÊMEA É ACHADA PELO NOME — "Filial " + o nome da rota, sem acento e sem caixa — e só
+ * entre filiais ATIVAS. Uma lista de ids digitada aqui ficaria para trás no dia em que
+ * abrirem a próxima filial.
+ *
+ * SÓ SAÍDA, DEVOLUÇÃO E TRANSFERÊNCIA. Ajuste e perda são correção de saldo feita de
+ * propósito num lugar escolhido: trocá-lo por baixo seria corrigir o saldo errado.
+ * O MOTORISTA FICA DE FORA, e as outras funções também: o pedido foi para quem recebe
+ * a carga. */
+var PERFIS_QUE_USAM_A_FILIAL = ['GERENTE', 'CONFERENTE'];
+var TIPOS_QUE_USAM_A_FILIAL = ['SAIDA', 'DEVOLUCAO', 'TRANSFERENCIA'];
+
+function chaveDeNome(s) {
+  return semAcentoSimples(s).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function perfilUsaFilial(perfil) {
+  return PERFIS_QUE_USAM_A_FILIAL.indexOf(chaveDeNome(perfil).toUpperCase()) >= 0;
+}
+/** A filial ativa chamada "Filial <nome da rota>", ou nada. */
+function filialGemea(locais, id) {
+  var lista = locais || [];
+  var rota = lista.filter(function (l) { return String(l.ID) === String(id || ''); })[0];
+  if (!rota || String(rota.Tipo).toUpperCase() !== 'ROTA') return null;
+  var alvo = chaveDeNome('Filial ' + rota.Nome);
+  return lista.filter(function (l) {
+    return String(l.Tipo).toUpperCase() === 'FILIAL' && ativo(l.Ativo) &&
+           chaveDeNome(l.Nome) === alvo;
+  })[0] || null;
+}
+/** Troca, no pedido, a rota gêmea pela filial. Devolve o que trocou. */
+function trocarRotaPelaFilial(p, perfil, locais) {
+  var trocas = [];
+  if (!p || !perfilUsaFilial(perfil)) return trocas;
+  if (TIPOS_QUE_USAM_A_FILIAL.indexOf(String(p.tipo || '').toUpperCase()) < 0) return trocas;
+  ['origemId', 'destinoId'].forEach(function (k) {
+    var f = filialGemea(locais, p[k]);
+    if (f) { trocas.push({ campo: k, de: String(p[k]), para: String(f.ID) }); p[k] = f.ID; }
+  });
+  return trocas;
+}
+
 function semAcentoSimples(s) {
   var v = String(s == null ? '' : s);
   return v.normalize ? v.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : v;
@@ -4190,6 +4238,8 @@ function usuariosPublicos(usuarios) {
 }
 
 module.exports = {
+  perfilUsaFilial: perfilUsaFilial, filialGemea: filialGemea,
+  trocarRotaPelaFilial: trocarRotaPelaFilial,
   loginUnico: loginUnico,
   VAZIA_LIBERA: VAZIA_LIBERA, podeItem: podeItem, peneirarPor: peneirarPor,
   localDoAjuste: localDoAjuste, podeAjustarEm: podeAjustarEm,

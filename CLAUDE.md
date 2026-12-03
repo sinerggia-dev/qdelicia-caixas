@@ -56,6 +56,17 @@ separados de propósito: somar os dois esconde onde a caixa está.
 
 Banco antigo se resolve sozinho: ver a seção de migração automática.
 
+## Rota com filial de mesmo nome: gerente e conferente lançam na filial (03/12/2026, a pedido)
+
+"João Pessoa" (rota L011) e "Filial João Pessoa" (L016) — idem Maceió L012/L017 e Natal L013/L021 —
+são a mesma praça, e quem recebia a carga escolhia ora uma, ora a outra: a rota ficava negativa e a
+filial inchada. Para **GERENTE e CONFERENTE**, em SAÍDA, DEVOLUÇÃO e TRANSFERÊNCIA, o servidor troca
+a rota pela filial (`L.trocarRotaPelaFilial`, em `gravarMovimento`), e o app de campo nem mostra a
+rota (`Q.semRotaGemea`, dentro de `locaisPor`). A gêmea é achada pelo NOME ("Filial " + nome da
+rota, sem acento/caixa, filial ativa). Motorista, ajuste e perda não mudam. A migração
+`2026-12-03-rota-gemea-vira-filial` trouxe o passado (com histórico, o "desfazer" funciona) e deu a
+filial a quem tinha só a rota nas listas Saída/Destino/Retorno. O teste_api compara as duas cópias.
+
 ## Perfis
 
 `Admin, Gestor, Gerente, Conferente, Motorista, Promotor`. `Galpao` foi renomeado para

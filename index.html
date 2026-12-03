@@ -757,7 +757,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=bf493902"></script>
+<script src="app.js?v=991532eb"></script>
 <script>
 (function(){
   'use strict';
@@ -994,8 +994,12 @@
 
   /* ---------------- formulários ---------------- */
   function locaisPor(tipos){
-    return Q.ordenarLocais((DADOS.locais||[]).filter(function(l){
-      return tipos.indexOf(String(l.Tipo).toUpperCase())>=0 && Q.ativo(l.Ativo);
+    /* A FILIAL ENTRA NA CONTA MESMO QUANDO O CAMPO NÃO A OFERECE: é ela que diz se a
+       rota tem gêmea. Peneirada antes, a lista só de rotas nunca acharia a filial. */
+    var todos = (DADOS.locais||[]).filter(function(l){ return Q.ativo(l.Ativo); });
+    var semGemea = Q.semRotaGemea(todos, (Q.sessao()||{}).perfil);
+    return Q.ordenarLocais(semGemea.filter(function(l){
+      return tipos.indexOf(String(l.Tipo).toUpperCase())>=0;
     }));
   }
 

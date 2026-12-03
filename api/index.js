@@ -504,6 +504,11 @@ async function gravarMovimento(p) {
       'uma, e o sistema não escolhe por você — uma baixa o estoque e a outra não.' };
   }
 
+  /* GERENTE E CONFERENTE LANÇAM NA FILIAL, nunca na rota de mesmo nome (03/12/2026):
+     ver `trocarRotaPelaFilial`. Aqui, e não só no seletor do celular, porque há tela em
+     cache e fila offline mandando a rota. O perfil vem do CADASTRO, não do pedido. */
+  L.trocarRotaPelaFilial(p, quem && quem.Perfil, d.locais);
+
   var op = L.operacaoDoTipo(p.tipo);
   if (quem && !L.podeOperacao(quem, op)) {
     return { ok: false, erro: 'Este usuário não está habilitado a lançar ' +

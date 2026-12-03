@@ -8135,6 +8135,62 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
     'resposta repetida', gravada && [gravada.motorista, gravada.fornecedor]);
 }
 
+/* ===== A ROTA GÊMEA DA FILIAL (03/12/2026) =====
+   Gerente e conferente lançam na "Filial João Pessoa" mesmo escolhendo a rota
+   "João Pessoa"; motorista, ajuste e perda ficam onde foram lançados. */
+(function(){
+  var LGGm = require('../api/_logica');
+  var locGGm = [
+    { ID: 'R1', Nome: 'João Pessoa', Tipo: 'ROTA', Ativo: true },
+    { ID: 'F1', Nome: 'Filial Joao  Pessoa', Tipo: 'FILIAL', Ativo: true },
+    { ID: 'R2', Nome: 'Recife', Tipo: 'ROTA', Ativo: true },
+    { ID: 'F2', Nome: 'Filial Ceasa', Tipo: 'FILIAL', Ativo: true },
+    { ID: 'R3', Nome: 'Natal', Tipo: 'ROTA', Ativo: true },
+    { ID: 'F3', Nome: 'Filial Natal', Tipo: 'FILIAL', Ativo: false },
+    { ID: 'M', Nome: 'Matriz', Tipo: 'FILIAL', Ativo: true }
+  ];
+  ok(LGGm.filialGemea(locGGm, 'R1') && LGGm.filialGemea(locGGm, 'R1').ID === 'F1',
+    'a rota "João Pessoa" tem gêmea na "Filial Joao  Pessoa" (sem acento, espaço a mais)');
+  ok(!LGGm.filialGemea(locGGm, 'R2'), 'Recife não tem filial de mesmo nome');
+  ok(!LGGm.filialGemea(locGGm, 'R3'), 'filial desativada não é gêmea');
+  ok(!LGGm.filialGemea(locGGm, 'F1'), 'filial não tem gêmea — só rota');
+  var pcGm = { tipo: 'DEVOLUCAO', origemId: 'R1', destinoId: 'M' };
+  LGGm.trocarRotaPelaFilial(pcGm, 'Conferente', locGGm);
+  ok(pcGm.origemId === 'F1' && pcGm.destinoId === 'M', 'devolução do conferente vai para a filial', pcGm);
+  var pgGm = { tipo: 'SAIDA', origemId: 'M', destinoId: 'R1' };
+  LGGm.trocarRotaPelaFilial(pgGm, 'GERENTE', locGGm);
+  ok(pgGm.destinoId === 'F1', 'saída do gerente para a rota vai para a filial', pgGm);
+  var pmGm = { tipo: 'DEVOLUCAO', origemId: 'R1', destinoId: 'M' };
+  LGGm.trocarRotaPelaFilial(pmGm, 'Motorista', locGGm);
+  ok(pmGm.origemId === 'R1', 'o motorista continua lançando na rota', pmGm);
+  var paGm = { tipo: 'AJUSTE', origemId: '', destinoId: 'R1' };
+  LGGm.trocarRotaPelaFilial(paGm, 'Gerente', locGGm);
+  ok(paGm.destinoId === 'R1', 'ajuste fica no local escolhido', paGm);
+  var prGm = { tipo: 'DEVOLUCAO', origemId: 'R2', destinoId: 'M' };
+  LGGm.trocarRotaPelaFilial(prGm, 'Conferente', locGGm);
+  ok(prGm.origemId === 'R2', 'rota sem gêmea não muda', prGm);
+
+  /* A CÓPIA DO CELULAR (app.js, semRotaGemea) dá a mesma resposta. */
+  var fsG = require('fs'), vmG = require('vm');
+  var srcG = fsG.readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
+  var iG = srcG.indexOf('  function chaveDeNomeLocal(');
+  var jG = srcG.indexOf('  function ordenarLocais(');
+  var trechoGm = srcG.slice(iG, jG);
+  var iA = srcG.indexOf('  function ativo(v)');
+  var fimA = srcG.indexOf('\n  }\n', iA) + 4;
+  var ctxG = {};
+  vmG.runInNewContext(srcG.slice(iA, fimA) + trechoGm + ' this.f = semRotaGemea;', ctxG);
+  ok(trechoGm.length > 300 && typeof ctxG.f === 'function', 'o recorte do app.js trouxe a função');
+  ['Gerente', 'conferente', 'Motorista', 'Admin'].forEach(function (perf) {
+    var telaGm = ctxG.f(locGGm, perf).map(function (l) { return l.ID; });
+    var servidorGm = locGGm.filter(function (l) {
+      return !(LGGm.perfilUsaFilial(perf) && LGGm.filialGemea(locGGm, l.ID));
+    }).map(function (l) { return l.ID; });
+    ok(telaGm.join() === servidorGm.join(),
+      'celular e servidor concordam sobre a rota gêmea para ' + perf, [telaGm, servidorGm]);
+  });
+})();
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }

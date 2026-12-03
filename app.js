@@ -1030,6 +1030,29 @@
      ensaio continua mandando mais: uma "Matriz Teste" segue no fim. */
   function pesoMatriz(v) { return /matriz/i.test(String(v == null ? '' : v)) ? 0 : 1; }
 
+  /* A ROTA QUE TEM FILIAL COM O MESMO NOME SOME PARA GERENTE E CONFERENTE (03/12/2026).
+     Cópia da regra de `filialGemea`/`perfilUsaFilial` em api/_logica.js — o celular não
+     carrega aquele arquivo, e o teste_api compara as duas. O servidor troca a rota pela
+     filial de qualquer jeito; aqui é para a pessoa não ver duas opções da mesma praça. */
+  function chaveDeNomeLocal(s) {
+    var v = String(s == null ? '' : s);
+    if (v.normalize) v = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return v.toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function semRotaGemea(lista, perfil) {
+    var p = chaveDeNomeLocal(perfil).toUpperCase();
+    if (['GERENTE', 'CONFERENTE'].indexOf(p) < 0) return lista || [];
+    var filiais = {};
+    (lista || []).forEach(function (l) {
+      if (String(l.Tipo).toUpperCase() === 'FILIAL' && ativo(l.Ativo))
+        filiais[chaveDeNomeLocal(l.Nome)] = 1;
+    });
+    return (lista || []).filter(function (l) {
+      return !(String(l.Tipo).toUpperCase() === 'ROTA' &&
+               filiais[chaveDeNomeLocal('Filial ' + l.Nome)]);
+    });
+  }
+
   function ordenarLocais(lista) {
     function peso(l) {
       var t = ORDEM_TIPO[String(l.Tipo).toUpperCase()];
@@ -3603,7 +3626,7 @@
     podeCancelar: podeCancelar, podeAcao: podeAcao,
     cache: cache, carregarDados: carregarDados, semApi: semApi,
     precisaConfirmar: precisaConfirmar, precisaConfirmarCaixa: precisaConfirmarCaixa,
-    ativo: ativo, ordenarLocais: ordenarLocais, ordenarPorNome: ordenarPorNome,
+    ativo: ativo, ordenarLocais: ordenarLocais, semRotaGemea: semRotaGemea, ordenarPorNome: ordenarPorNome,
     temTeste: temTeste, num: num, dec: dec, dataBR: dataBR, hoje: hoje,
     LIVROS: LIVROS, nomeDoLivro: nomeDoLivro, basesDaSessao: basesDaSessao,
     credencialTrocada: credencialTrocada,
