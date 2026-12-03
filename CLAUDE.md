@@ -56,15 +56,17 @@ separados de propósito: somar os dois esconde onde a caixa está.
 
 Banco antigo se resolve sozinho: ver a seção de migração automática.
 
-## Rota com filial de mesmo nome: gerente e conferente lançam na filial (03/12/2026, a pedido)
+## Rota com filial de mesmo nome: todo lançamento vai para a filial (03/12/2026, a pedido)
 
 "João Pessoa" (rota L011) e "Filial João Pessoa" (L016) — idem Maceió L012/L017 e Natal L013/L021 —
 são a mesma praça, e quem recebia a carga escolhia ora uma, ora a outra: a rota ficava negativa e a
-filial inchada. Para **GERENTE e CONFERENTE**, em SAÍDA, DEVOLUÇÃO e TRANSFERÊNCIA, o servidor troca
+filial inchada. Para **todos os perfis** (começou só gerente/conferente; horas depois o usuário
+estendeu ao motorista, cuja declaração partia a carga em duas origens), em SAÍDA, DEVOLUÇÃO e TRANSFERÊNCIA, o servidor troca
 a rota pela filial (`L.trocarRotaPelaFilial`, em `gravarMovimento`), e o app de campo nem mostra a
 rota (`Q.semRotaGemea`, dentro de `locaisPor`). A gêmea é achada pelo NOME ("Filial " + nome da
-rota, sem acento/caixa, filial ativa). Motorista, ajuste e perda não mudam. A migração
-`2026-12-03-rota-gemea-vira-filial` trouxe o passado (com histórico, o "desfazer" funciona) e deu a
+rota, sem acento/caixa, filial ativa). Ajuste e perda não mudam. `PERFIS_QUE_USAM_A_FILIAL = null`
+quer dizer todos; uma lista volta a restringir. As migrações `2026-12-03-rota-gemea-vira-filial` e
+`…-todos` trouxeram o passado (com histórico, o "desfazer" funciona) e deu a
 filial a quem tinha só a rota nas listas Saída/Destino/Retorno. O teste_api compara as duas cópias.
 
 ## Perfis

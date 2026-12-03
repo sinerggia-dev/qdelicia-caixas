@@ -812,13 +812,18 @@ function veConferencia(u) {
  * propósito num lugar escolhido: trocá-lo por baixo seria corrigir o saldo errado.
  * O MOTORISTA FICA DE FORA, e as outras funções também: o pedido foi para quem recebe
  * a carga. */
-var PERFIS_QUE_USAM_A_FILIAL = ['GERENTE', 'CONFERENTE'];
+/* TODOS OS PERFIS desde 03/12/2026 13h, a pedido: "deve ficar tudo como Filial João
+   Pessoa, ainda que o motorista envie como rota". A declaração do motorista com a rota
+   partia a mesma carga em duas origens na tela de Movimentos Motoristas. `null` = todos;
+   uma lista volta a restringir. */
+var PERFIS_QUE_USAM_A_FILIAL = null;
 var TIPOS_QUE_USAM_A_FILIAL = ['SAIDA', 'DEVOLUCAO', 'TRANSFERENCIA'];
 
 function chaveDeNome(s) {
   return semAcentoSimples(s).toLowerCase().replace(/\s+/g, ' ').trim();
 }
 function perfilUsaFilial(perfil) {
+  if (!PERFIS_QUE_USAM_A_FILIAL) return true;
   return PERFIS_QUE_USAM_A_FILIAL.indexOf(chaveDeNome(perfil).toUpperCase()) >= 0;
 }
 /** A filial ativa chamada "Filial <nome da rota>", ou nada. */

@@ -8162,7 +8162,7 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok(pgGm.destinoId === 'F1', 'saída do gerente para a rota vai para a filial', pgGm);
   var pmGm = { tipo: 'DEVOLUCAO', origemId: 'R1', destinoId: 'M' };
   LGGm.trocarRotaPelaFilial(pmGm, 'Motorista', locGGm);
-  ok(pmGm.origemId === 'R1', 'o motorista continua lançando na rota', pmGm);
+  ok(pmGm.origemId === 'F1', 'o motorista também vai para a filial (pedido de 03/12, 13h)', pmGm);
   var paGm = { tipo: 'AJUSTE', origemId: '', destinoId: 'R1' };
   LGGm.trocarRotaPelaFilial(paGm, 'Gerente', locGGm);
   ok(paGm.destinoId === 'R1', 'ajuste fica no local escolhido', paGm);

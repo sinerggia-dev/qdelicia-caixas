@@ -1030,7 +1030,7 @@
      ensaio continua mandando mais: uma "Matriz Teste" segue no fim. */
   function pesoMatriz(v) { return /matriz/i.test(String(v == null ? '' : v)) ? 0 : 1; }
 
-  /* A ROTA QUE TEM FILIAL COM O MESMO NOME SOME PARA GERENTE E CONFERENTE (03/12/2026).
+  /* A ROTA QUE TEM FILIAL COM O MESMO NOME SOME PARA TODOS (03/12/2026).
      Cópia da regra de `filialGemea`/`perfilUsaFilial` em api/_logica.js — o celular não
      carrega aquele arquivo, e o teste_api compara as duas. O servidor troca a rota pela
      filial de qualquer jeito; aqui é para a pessoa não ver duas opções da mesma praça. */
@@ -1040,8 +1040,8 @@
     return v.toLowerCase().replace(/\s+/g, ' ').trim();
   }
   function semRotaGemea(lista, perfil) {
-    var p = chaveDeNomeLocal(perfil).toUpperCase();
-    if (['GERENTE', 'CONFERENTE'].indexOf(p) < 0) return lista || [];
+    /* TODOS OS PERFIS, como no servidor (PERFIS_QUE_USAM_A_FILIAL = null). O `perfil`
+       continua no contrato para o dia em que voltar a ser restrito. */
     var filiais = {};
     (lista || []).forEach(function (l) {
       if (String(l.Tipo).toUpperCase() === 'FILIAL' && ativo(l.Ativo))
