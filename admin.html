@@ -3009,7 +3009,14 @@
     if (p==='pgLancamentosMotorista') { TELA_PARES = TELA_DECL; carregarDecl(); }
     if (p==='pgLancamentoMotorista')  { TELA_PARES = TELA_LANC; carregarDecl(); }
     if (p==='pgColunas') desenharColunas();
-    if ((p==='pgVitrine' || p==='pgDecisao') && window.abrirPainelUnidade) window.abrirPainelUnidade(p);
+    /* O SCRIPT DOS DOIS PAINÉIS MORA NO FIM DO ARQUIVO. Abrindo direto neles (a aba
+       lembrada ao recarregar), esta função roda antes de ele existir, e a página ficava
+       em "Carregando…" até a pessoa sair e voltar. O pedido fica anotado, e o script o
+       cumpre assim que nasce. */
+    if (p==='pgVitrine' || p==='pgDecisao') {
+      if (window.abrirPainelUnidade) window.abrirPainelUnidade(p);
+      else window.PAINEL_UNIDADE_PENDENTE = p;
+    }
   };
 
   /* ---------------- selects e itens ---------------- */
@@ -17833,6 +17840,17 @@
     });
   }
   window.abrirPainelUnidade = abrir;
+  /* O PEDIDO QUE CHEGOU ANTES DESTE SCRIPT (ver `aoAbrirAba`), e, por garantia, a página
+     que já estiver aberta: as duas portas levam ao mesmo `abrir`, que não pede duas vezes. */
+  (function(){
+    var p = window.PAINEL_UNIDADE_PENDENTE;
+    window.PAINEL_UNIDADE_PENDENTE = '';
+    ['pgVitrine', 'pgDecisao'].forEach(function(id){
+      var sec = document.getElementById(id);
+      if (sec && sec.classList.contains('ativa')) p = id;
+    });
+    if (p) abrir(p);
+  })();
   window.compartilharElemento = function(alvo, nome, tela, classe){ fotografar(alvo, nome, tela, classe || ''); };
 
   function preparar(rm, painel, dados){
