@@ -5017,8 +5017,15 @@
          — não existe contagem na chegada de uma carga que está saindo. Sem esta linha,
          toda saída do sistema passaria a aparecer como "conferida por Nestor", e o
          cartão Conferido somaria o que saiu junto com o que voltou. */
+      /* COM DECLARAÇÃO TAMBÉM (03/12/2026, a pedido do administrador): o gerente vale
+         como conferente. Antes a guarda `!par.declarado` deixava o número dele como
+         referência sempre que o motorista declarava, e a carga ficava "Sem
+         conferência" com a contagem feita — Luciano e Isaque, 30/11, João Pessoa. O
+         preço, aceito: se o gerente copiar a declaração, a tela diz "Bateu" sem
+         contagem independente. As outras guardas continuam: havendo contagem de
+         CONFERENTE ela manda, e uma mão de perfil que não confere desfaz tudo. */
       if (par.tipo === 'Retorno' &&
-          !par.conferido && !par.declarado && par.informados.length &&
+          !par.conferido && par.informados.length &&
           par.informados.every(function(x){ return x.confere; })) {
         par.conferido = par.saida;
         par.saida = 0;

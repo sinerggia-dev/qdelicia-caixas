@@ -20459,17 +20459,18 @@ console.log('\n== Motorista/Conferente ==');
     'qualquer das duas seria dizer que ele conferiu a si mesmo',
     [bateu[0].conferenteTxt, bateu[0].informanteTxt]);
 
-  /* O GERENTE NÃO É CONFERENTE, e é esta a linha que a tela errava: o 500 dele caía em
-     Conferido, a tela dizia "bateu" contra a declaração, e ninguém tinha contado nada. */
+  /* O GERENTE VALE COMO CONFERENTE, inclusive com declaração (03/12/2026, a pedido do
+     administrador). Antes o 500 dele ficava como referência e a carga dizia "Sem
+     conferência" com a contagem feita. Agora ele vai para Conferido e é comparado com o
+     que o motorista declarou. */
   var soGerente = montarPares([saidaDe({ qtd: 500 }), declDe({ qtd: 410 })]);
-  ok(soGerente[0].conferido === 0 && soGerente[0].saida === 500,
-    'o que o gerente informa NÃO conta como conferência — contava, e a coluna Conferido ' +
-    'mostrava o número de quem não conferiu a carga',
+  ok(soGerente[0].conferido === 500 && soGerente[0].saida === 0,
+    'o que o gerente lança num retorno vale como conferência, mesmo com declaração',
     [soGerente[0].saida, soGerente[0].conferido]);
-  ok(soGerente[0].situacao === 'Sem conferência' && soGerente[0].difConf === null,
-    'e o par fica "Sem conferência", com a diferença em travessão — virando −500, a ' +
-    'tela acusaria uma falta de quinhentas caixas que ninguém viu',
-    [soGerente[0].situacao, soGerente[0].difConf]);
+  ok(soGerente[0].situacao === 'Divergente' && soGerente[0].declaradoTotal === 410 &&
+     soGerente[0].conferenteTxt === 'Wellington',
+    'e é comparado com a DECLARAÇÃO do motorista, com o nome do gerente em Conferente',
+    [soGerente[0].situacao, soGerente[0].declaradoTotal, soGerente[0].conferenteTxt]);
 
   /* ---- A CARGA FOI CONFERIDA E O NUMERO NAO VEIO ----
    *
@@ -20661,19 +20662,25 @@ console.log('\n== Motorista/Conferente ==');
     'nem a do gestor \u2014 a lista \u00e9 fechada, e papel que entra aqui entra por decis\u00e3o do ' +
     'escrit\u00f3rio e n\u00e3o por parecer graduado', soDoGestor[0].conferido);
 
-  /* HAVENDO DECLARACAO, o numero do gerente volta a ser a referencia: a carga tem dois
-     lados, e mover o dele faria a tela comparar a declaracao com a referencia e chamar
-     uma das duas de contagem. */
+  /* HAVENDO DECLARACAO, o numero do gerente CONTA (03/12/2026, a pedido): era
+     referencia, e a carga de Luciano e Isaque (30/11) ficava "Sem conferencia" com a
+     contagem do Nestor feita. */
   var gerenteComDecl = montarPares([
     saidaDe({ qtd: 810, usuario: 'Nestor Neto' }), declDe({ qtd: 790 })
   ]);
-  ok(gerenteComDecl[0].conferido === 0 && gerenteComDecl[0].saida === 810,
-    'havendo DECLARA\u00c7\u00c3O, o n\u00famero do gerente volta a ser a refer\u00eancia \u2014 movendo-o, a ' +
-    'tela compararia a declara\u00e7\u00e3o com a refer\u00eancia e chamaria uma das duas de contagem',
+  ok(gerenteComDecl[0].conferido === 810 && gerenteComDecl[0].saida === 0,
+    'havendo declaração, o número do gerente vai para Conferido',
     [gerenteComDecl[0].saida, gerenteComDecl[0].conferido]);
-  ok(gerenteComDecl[0].situacao === 'Sem confer\u00eancia',
-    'e a carga continua cobrando a confer\u00eancia que de fato falta',
-    gerenteComDecl[0].situacao);
+  ok(gerenteComDecl[0].situacao === 'Divergente' &&
+     gerenteComDecl[0].conferenteTxt === 'Nestor Neto',
+    'e a carga compara 790 declarados com 810 contados pelo Nestor',
+    [gerenteComDecl[0].situacao, gerenteComDecl[0].conferenteTxt]);
+  var gerenteIgual = montarPares([
+    saidaDe({ qtd: 307, usuario: 'Nestor Neto' }), declDe({ qtd: 307 })
+  ]);
+  ok(gerenteIgual[0].situacao === 'Bateu',
+    'e quando o gerente contou o mesmo que o motorista declarou, bateu',
+    gerenteIgual[0].situacao);
 
   /* HAVENDO CONTAGEM DE CONFERENTE, idem — e este e' o defeito antigo, que tem bancada
      propria logo acima. Aqui ele e' medido pelo caminho NOVO: a porta de baixo nao pode
