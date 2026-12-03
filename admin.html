@@ -17978,6 +17978,20 @@
         if (m.em > A[m.d].ult) A[m.d].ult = m.em;
         if (m.dia > A[m.d].ultDia) A[m.d].ultDia = m.dia;
       }
+      /* A DEVOLUCAO DA FILIAL PARA FORA TAMBEM E' RETORNO (03/12/2026). A caixa que a
+         Matriz mandou para a filial e a filial devolveu direto ao fornecedor (ou a uma
+         rota) fechou o ciclo — so' nao passou pela Matriz. O Painel de Ativos sempre
+         contou assim (toda DEVOLUCAO e' "voltou"), e a Vitrine contava so' o que entrou
+         na Matriz: no mesmo periodo, 77,1% num e 59,8% no outro. A diferenca era
+         exatamente isto — 3.918 caixas das filiais ao fornecedor. Entra no "voltou" da
+         Matriz, com uma linha propria para nao parecer que chegou nela. */
+      if (A[m.o] && !A[m.d] && BASE.matriz && m.o !== BASE.matriz){
+        var z = t(BASE.matriz, m.t), gz = 'Das filiais ' + ({ Fornecedor: 'ao fornecedor', Rotas: 'a rotas', Clientes: 'a clientes' }[BASE.grupo(m.d)] || 'a outros');
+        /* Em `ex`, e nao em `e`: conta no VOLTOU, mas nao no SALDO da Matriz — essas
+           caixas nao entraram nela, e somadas ali o saldo das unidades contaria duas
+           vezes a mesma devolucao (uma na filial, outra na Matriz). */
+        z.ex = (z.ex || 0) + m.q; z.dEx = z.dEx || {}; z.dEx[gz] = (z.dEx[gz] || 0) + m.q;
+      }
     });
     return A;
   }
@@ -17986,7 +18000,12 @@
   function orientar(u, ag, escolhidos){
     var porTipo = BASE.tipos.map(function(tp){
       var r = ag.tipos[tp] || { s: 0, e: 0, pS: {}, dE: {} };
-      return u.matriz ? { t: tp, a: r.s, b: r.e, pA: r.pS, dB: r.dE } : { t: tp, a: r.e, b: r.s, pA: r.dE, dB: r.pS };
+      if (!u.matriz) return { t: tp, a: r.e, b: r.s, bE: r.s, pA: r.dE, dB: r.pS };
+      var dB = {}; Object.keys(r.dE).forEach(function(g){ dB[g] = r.dE[g]; });
+      Object.keys(r.dEx || {}).forEach(function(g){ dB[g] = (dB[g] || 0) + r.dEx[g]; });
+      /* `b` e' o que VOLTOU ao ciclo (inclui a filial devolvendo ao fornecedor);
+         `bE` e' o que ENTROU na Matriz, e e' dele que sai o saldo. */
+      return { t: tp, a: r.s, b: r.e + (r.ex || 0), bE: r.e, pA: r.pS, dB: dB };
     });
     var sel = porTipo.filter(function(x){ return !escolhidos || escolhidos.indexOf(x.t) >= 0; });
     function tot(k){ return sel.reduce(function(n, x){ return n + x[k]; }, 0); }
@@ -17995,14 +18014,15 @@
       sel.forEach(function(x){ Object.keys(x[k]).forEach(function(g){ o[g] = (o[g] || 0) + x[k][g]; }); });
       return o;
     }
-    return { a: tot('a'), b: tot('b'), pA: grp('pA'), dB: grp('dB'), porTipo: porTipo, sel: sel,
+    return { a: tot('a'), b: tot('b'), bE: tot('bE'), pA: grp('pA'), dB: grp('dB'), porTipo: porTipo, sel: sel,
              ult: ag.ult, ultDia: ag.ultDia };
   }
 
   /* As linhas "para onde / de onde". Na Matriz as tres de sempre aparecem mesmo zeradas,
      e na ordem Filiais, Fornecedor, Rotas; o resto so se houver. */
   function linhasGrupo(u, mapa, deOnde){
-    var ordem = u.matriz ? ['Filiais', 'Fornecedor', 'Rotas', 'Clientes', 'Sem origem', 'Outros']
+    var ordem = u.matriz ? ['Filiais', 'Fornecedor', 'Rotas', 'Clientes', 'Sem origem', 'Outros',
+                            'Das filiais ao fornecedor', 'Das filiais a rotas', 'Das filiais a clientes', 'Das filiais a outros']
                          : ['Matriz', 'Fornecedor', 'Rotas', 'Filiais', 'Clientes', 'Sem origem', 'Outros'];
     var nomesF = deOnde ? { Matriz: 'à Matriz', Fornecedor: 'ao Fornecedor', Rotas: 'a rotas', Filiais: 'a filiais', Clientes: 'a clientes' }
                         : { Matriz: 'da Matriz', Fornecedor: 'do Fornecedor', Rotas: 'de rotas', Filiais: 'de filiais', Clientes: 'de clientes' };
@@ -18131,19 +18151,19 @@
     }
     function ou(l, vazio){ return l.length ? l : [{ k: vazio, v: '' }]; }
     function rot(u){
-      return u.matriz ? { a: 'Saiu', b: 'Voltou', c: 'Fora da matriz', taxaLonga: 'Taxa de retorno', porTipo: 'Fora da matriz, por tipo' }
+      return u.matriz ? { a: 'Saiu', b: 'Voltou', c: 'Não voltou', taxaLonga: 'Taxa de retorno', porTipo: 'Não voltou, por tipo' }
                       : { a: 'Recebeu', b: 'Devolveu', c: 'Ficou na filial', taxaLonga: 'Taxa de devolução', porTipo: 'Ficou na filial, por tipo' };
     }
 
     var kp = [];
     if (!sel && M){
       var tM = taxa(M.x.a, M.x.b);
-      var saldos = UNV.map(function(v){ return { k: v.u.curto, m: v.u.matriz ? 1 : 0, n: v.u.matriz ? v.x.b - v.x.a : v.x.a - v.x.b }; })
+      var saldos = UNV.map(function(v){ return { k: v.u.curto, m: v.u.matriz ? 1 : 0, n: v.u.matriz ? v.x.bE - v.x.a : v.x.a - v.x.b }; })
         .sort(function(p, q){ return (q.m - p.m) || (q.n - p.n); });
       var tSaldo = saldos.reduce(function(s, x){ return s + x.n; }, 0);
       kp.push(kpi('k-verde', 'Saiu da matriz', f(M.x.a), ou(linhasGrupo(M.u, M.x.pA), 'nada saiu ' + quando)));
-      kp.push(kpi('k-azul', 'Voltou à matriz', f(M.x.b), ou(linhasGrupo(M.u, M.x.dB, true), 'nada voltou ' + quando)));
-      kp.push(kpi('k-verm' + (M.x.a - M.x.b < 0 ? ' t-verde' : ''), 'Fora da matriz', sinal(M.x.a - M.x.b), ou(porTipoDe(M), 'nada ' + quando)));
+      kp.push(kpi('k-azul', 'Voltou', f(M.x.b), ou(linhasGrupo(M.u, M.x.dB, true), 'nada voltou ' + quando)));
+      kp.push(kpi('k-verm' + (M.x.a - M.x.b < 0 ? ' t-verde' : ''), 'Não voltou', sinal(M.x.a - M.x.b), ou(porTipoDe(M), 'nada ' + quando)));
       kp.push(kpi('k-neutro ' + corTaxa(tM), 'Taxa de retorno', pct(tM), [{ k: tM === null ? 'nada saiu ' + quando : 'voltou ÷ saiu', v: '' }]));
       kp.push(kpi('k-ambar' + (tSaldo < 0 ? ' t-verm' : ''), EST.hoje ? 'Saldo nas unidades hoje' : 'Saldo nas unidades', sinal(tSaldo),
         saldos.map(function(x){ return { k: x.k, v: sinal(x.n) }; })));
@@ -18194,7 +18214,7 @@
     var linhas = UNV.filter(function(v){ return EST.seg === 'todas' || (EST.seg === 'matriz' ? v.u.matriz : !v.u.matriz); })
       .filter(function(v){ return !q || tira(v.u.nome).indexOf(q) >= 0; });
     var tab = linhas.map(function(v){
-      var r = rot(v.u), s = v.x.a - v.x.b;
+      var r = rot(v.u), s = v.u.matriz ? v.x.a - v.x.bE : v.x.a - v.x.b;
       var sa = v.x.porTipo.reduce(function(n, p){ return n + p.a; }, 0), sb = v.x.porTipo.reduce(function(n, p){ return n + p.b; }, 0);
       var saldo = s === 0 ? '0' : (s > 0 ? (v.u.matriz ? '−' : '+') : (v.u.matriz ? '+' : '−')) + f(Math.abs(s));
       var cs = s === 0 ? '' : v.u.matriz ? (s > 0 ? ' t-verm' : ' t-verde') : ' t-ambar';
@@ -18267,7 +18287,7 @@
       var x = orientar(v.u, AG[v.u.id], escolhidos), l = [v.u.curto, v.u.matriz ? 'Matriz: saiu / voltou' : 'Filial: recebeu / devolveu'];
       var sa = 0, sb = 0;
       x.porTipo.forEach(function(p){ l.push(p.a, p.b); sa += p.a; sb += p.b; });
-      l.push(sa, sb, v.u.matriz ? sb - sa : sa - sb);
+      l.push(sa, sb, v.u.matriz ? x.bE - sa : sa - sb);
       rows.push(l);
     });
     var txt = '﻿' + rows.map(function(r){ return r.map(function(c){ return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n');
@@ -18292,7 +18312,7 @@
     var U = BASE.unid.map(function(u){
       var x = orientar(u, AG[u.id]), x7 = orientar(u, AG7[u.id]);
       var net = AGS.map(function(A){ var y = orientar(u, A[u.id]); return y.a - y.b; });
-      var saldo = (u.saldo !== null && u.saldo !== undefined) ? Number(u.saldo) : (u.matriz ? x.b - x.a : x.a - x.b);
+      var saldo = (u.saldo !== null && u.saldo !== undefined) ? Number(u.saldo) : (u.matriz ? x.bE - x.a : x.a - x.b);
       return { u: u, x: x, a7: x7.a, b7: x7.b, net: net, acum: net.filter(function(n){ return n > 0; }).length, saldo: saldo,
                t7: taxa(x7.a, x7.b), tt: taxa(x.a, x.b), ultDia: x.ultDia };
     });
