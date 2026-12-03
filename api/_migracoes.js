@@ -1015,5 +1015,26 @@ module.exports = [
       "  where upper(coalesce(perfil,'')) = 'ADMIN' and jsonb_array_length(abas) > 0",
       "    and not (abas @> '[\"pgDecisao\"]'::jsonb);"
     ].join('\n')
+  },
+  {
+    id: '2026-12-03-origem-ceasa-r2170-r2190-r2192',
+    nota: 'tres devolucoes de 30/11 lancadas com origem Recife passam para Filial Ceasa',
+    sql: [
+      "-- CORRECAO DE DADO pedida pelo administrador (Natanael Silva, 03/12/2026): as",
+      "-- devolucoes R002170 (Jose Paulino, 302), R002190 (Valcy Silva Filho, 203) e",
+      "-- R002192 (Alcimar Silva, 1.832) foram lancadas na chegada com origem Recife (L014),",
+      "-- e as caixas vieram da Filial Ceasa (L019). So' a ORIGEM muda: quantidade, data,",
+      "-- motorista e quem lancou ficam. Cada linha ganha a entrada no historico no mesmo",
+      "-- formato da correcao da tela, entao o 'desfazer correcao' tambem funciona nela.",
+      "-- Repetivel: so' mexe em quem ainda esta com origem Recife.",
+      "update public.movimentos",
+      "   set origem_id = 'L019',",
+      "       historico = coalesce(historico, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(",
+      "         'em', '2026-12-03T11:20:00', 'por', 'U017', 'campo', 'origem',",
+      "         'motivo', 'Correção pedida pelo administrador: as caixas vieram da Filial Ceasa, e não da rota Recife.',",
+      "         'de', 'Recife', 'para', 'Filial Ceasa', 'campoId', 'OrigemID', 'deCru', 'L014', 'paraCru', 'L019'))",
+      " where id in ('M002170','M002171','M002172','M002190','M002191','M002192','M002193','M002194')",
+      "   and origem_id = 'L014';"
+    ].join('\n')
   }
 ];
