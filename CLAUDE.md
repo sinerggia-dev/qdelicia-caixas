@@ -169,6 +169,9 @@ Ele vai no pedido (`tipos`) e o servidor peneira os movimentos na porta (`L.reco
 saldo corrido depende do histórico anterior ao período. Como o período, vale para o `PAINEL`
 inteiro, inclusive a aba Painel. Uma primeira versão genérica ali ("filtrar as linhas") foi
 desfeita: não era o pedido.
+Em **Movimentos Gerais** o tipo de caixa fica na barra, logo depois da busca (`#caixaRapidaMov`), e
+não é filtro novo: espelha o `mvCaixa` da gaveta nos dois sentidos (`espelharCaixa()`), e é o
+`mvCaixa` que vai no pedido. Dois campos com escolhas próprias para o mesmo recorte brigariam.
 
 ## Backup (03/12/2026, a pedido)
 
