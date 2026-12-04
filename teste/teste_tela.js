@@ -32455,10 +32455,11 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   ok(/fvG\('dia'/.test(adm) && /fvG\('trecho'/.test(adm) && /fvG\('motorista'/.test(adm) &&
      /fvG\('quem'/.test(adm) && /fvG\('caixa'/.test(adm) && /FV\.botao\(fvId/.test(adm),
     'os cinco gráficos de Movimentos Gerais filtram e têm o botão');
-  ok(/<div class="fv-linha" id="fvAtivos"><\/div>\s*<div id="tabelaFluxo">/.test(adm) &&
+  ok(/<div class="fv-linha" id="fvAtivos"><\/div>\s*<\/div>\s*<div id="tabelaFluxo">/.test(adm) &&
+     adm.indexOf('<div class="faixa-agrupar">') < adm.indexOf('id="barraAgruparFluxo"') &&
      adm.indexOf("barraAgruparFluxo") < adm.indexOf('id="fvAtivos"') &&
      /FV\.botao\(fvId, fvOps/.test(adm) && /FV_FLUXO\.modo !== modo/.test(adm),
-    'o Painel de Ativos tem o filtro numa linha própria, fora do "Agrupar por", e ele peneira as linhas e os grupos');
+    'o Painel de Ativos tem o filtro na faixa do "Agrupar por", à direita e separado dele (fora do bloco que some nas visões de gente), e ele peneira as linhas e os grupos');
   ok(/n\.classList\.contains\('fv'\)/.test(adm),
     'a imagem compartilhada sai sem o botão — mas com a frase do filtro');
 })();

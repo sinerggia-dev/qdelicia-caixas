@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=be3fb896">
+<link rel="stylesheet" href="styles.css?v=33a11646">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -881,6 +881,12 @@
              É UMA ESCOLHA, E NÃO O PADRÃO, como o agrupar das outras duas tabelas: quem
              abre esta tela para conferir UM dia perde a linha de vista se ela nascer
              dentro de uma gaveta fechada. -->
+        <!-- O "AGRUPAR POR" E O FILTRO DO VISUAL NA MESMA FAIXA (04/12/2026, a pedido:
+             "deveria ficar nesse local", no vão à direita do agrupar). Continuam DOIS
+             controles, com um risco entre eles — o filtro não vira parte do agrupar. E
+             a faixa é um contêiner, e não o próprio `barraAgruparFluxo`: ele some nas
+             visões de gente, e o filtro tem de ficar. -->
+        <div class="faixa-agrupar">
         <div class="barra-agrupar" id="barraAgruparFluxo">
           <label for="fxAgrupar">Agrupar por</label>
           <select id="fxAgrupar">
@@ -893,9 +899,8 @@
           </select>
           <span class="barra-agrupar__n" id="fxAgruparN"></span>
         </div>
-        <!-- O FILTRO DO VISUAL (04/12/2026, a pedido): numa linha só dele, separado do
-             "Agrupar por" e da gaveta de filtros. Quem escreve é `desenharFluxo`. -->
         <div class="fv-linha" id="fvAtivos"></div>
+        </div>
         <div id="tabelaFluxo"><div class="vazio">Carregando…</div></div>
       </div>
     </div>
