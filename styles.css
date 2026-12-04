@@ -5116,3 +5116,6 @@ tr.lin-item > td:first-child{padding-left:30px;
   .fv .fv__b{min-height:44px;height:44px;font-size:14px}
   .fv .fv__p .marca{min-height:44px}
 }
+.fv-dica{font-size:12px;color:var(--txt2)}
+#fvAtivos{margin:0 0 8px}
+#fvAtivos:empty{display:none}

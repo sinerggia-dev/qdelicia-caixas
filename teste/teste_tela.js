@@ -4469,7 +4469,7 @@ console.log('\n== Painel de Ativos: juntar as linhas ==');
                'unidadesDaLinha', 'ladoDaCasa', 'agruparFluxo', 'celulasDoGrupo',
                'saldoFinalDaLinha', 'podeFiltrarPelaLinha', 'linhaDeGrupo',
                'linhaDeFluxo', 'corpoDaTabela'];
-  var SOLTAS = ['GRUPO_SEM_CASA', 'COL_DO_GRUPO', 'TIPOS_DO_CHIP'];
+  var SOLTAS = ['GRUPO_SEM_CASA', 'COL_DO_GRUPO', 'TIPOS_DO_CHIP', 'FV_FLUXO'];
   var semSolta = SOLTAS.filter(function (n) { return !varA(n); });
   ok(!semSolta.length,
     'e recortou as declara\u00e7\u00f5es soltas que o agrupar usa \u2014 faltando uma, o modo por ' +
@@ -32455,6 +32455,10 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   ok(/fvG\('dia'/.test(adm) && /fvG\('trecho'/.test(adm) && /fvG\('motorista'/.test(adm) &&
      /fvG\('quem'/.test(adm) && /fvG\('caixa'/.test(adm) && /FV\.botao\(fvId/.test(adm),
     'os cinco gráficos de Movimentos Gerais filtram e têm o botão');
+  ok(/<div class="fv-linha" id="fvAtivos"><\/div>\s*<div id="tabelaFluxo">/.test(adm) &&
+     adm.indexOf("barraAgruparFluxo") < adm.indexOf('id="fvAtivos"') &&
+     /FV\.botao\(fvId, fvOps/.test(adm) && /FV_FLUXO\.modo !== modo/.test(adm),
+    'o Painel de Ativos tem o filtro numa linha própria, fora do "Agrupar por", e ele peneira as linhas e os grupos');
   ok(/n\.classList\.contains\('fv'\)/.test(adm),
     'a imagem compartilhada sai sem o botão — mas com a frase do filtro');
 })();
