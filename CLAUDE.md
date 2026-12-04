@@ -153,6 +153,18 @@ modelos aprovados no artefato de design. Moram num `<script>` próprio no fim do
 - Aba nova nasce negada: a migração `2026-11-30-abas-vitrine-decisao` marcou só os ADMIN. Para
   gerente ver, marcar no cadastro.
 
+## O filtro de cada visual (04/12/2026, a pedido)
+
+Todo gráfico de Movimentos Gerais e todo quadro da Vitrine e da Decisão tem um botão **Filtrar**
+próprio (`FV`, no script principal, exportado em `window.FV`): lista suspensa de várias escolhas,
+numa linha só dele (`.fv-linha`) logo abaixo do cabeçalho do visual — **separado** da barra de
+filtros da página, como pedido. Lista os itens daquele visual e mexe **só nele**. Marcado é
+mostrado; nada escolhido = todos; todos desmarcados guarda `__nada__` e o visual diz que está
+vazio pelo filtro. **Filtra os dados, não o DOM**: os totais do visual somam só o que aparece. Em
+Movimentos entra antes do corte em seis e do rank. Guardado no `localStorage`
+(`qdc_filtro_visual`). A imagem compartilhada sai sem o botão e com a frase "filtro: N de M".
+Painel de Ativos e Painel ficaram de fora (tabelas com filtros próprios).
+
 ## Backup (03/12/2026, a pedido)
 
 O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos
