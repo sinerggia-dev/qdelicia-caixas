@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=33a11646">
+<link rel="stylesheet" href="styles.css?v=6c88acc3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11125,7 +11125,7 @@
     function esc(t){ return Q.esc(String(t == null ? '' : t)); }
     /* `ops` = [{v, t}], já na ordem em que o visual mostra; `redesenhar` é chamado a
        cada marca, e o painel volta aberto (ele é redesenhado junto). */
-    function botao(id, ops, redesenhar, rotulo){
+    function botao(id, ops, redesenhar, rotulo, curto){
       ops = (ops || []).map(function(o){ return { v: String(o.v), t: o.t == null ? String(o.v) : String(o.t) }; });
       opsDe[id] = ops; ao[id] = redesenhar;
       var s = sel(id), nada = s[0] === NADA;
@@ -11136,7 +11136,10 @@
           'title="Escolher o que aparece neste visual">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
           'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"></path></svg> ' +
-          (rotulo ? esc(rotulo) + ': ' + (s.length ? n + ' de ' + ops.length : 'todos')
+          /* `curto`: o rótulo mora FORA do botão (em cima, como Unidade e Módulo), e o
+             botão diz só o estado. */
+          (curto ? (nada ? 'Nenhum' : s.length ? n + ' de ' + ops.length : esc(curto))
+           : rotulo ? esc(rotulo) + ': ' + (s.length ? n + ' de ' + ops.length : 'todos')
                   : (s.length ? 'Filtro ' + n + '/' + ops.length : 'Filtrar')) + '</button>' +
         '<div class="multi__p fv__p"' + (abre ? '' : ' hidden') + '>' +
           '<div class="multi__acoes"><button type="button" class="mini" data-fv-todos="' + esc(id) + '">mostrar todos</button>' +
@@ -18175,13 +18178,34 @@
    * conta e' a filial — olhar a origem primeiro jogava a ida inteira para a Matriz.
    * Segue o periodo, os meses e o tipo de caixa da Vitrine; com uma filial escolhida
    * no alto, mostra so' quem passou por ela, mas com a divisao inteira dele. */
+  /* ================= O TIPO DE CAIXA DA VITRINE (04/12/2026, a pedido) =================
+     Lista suspensa de várias escolhas ao lado de Unidade e Módulo, no lugar do antigo
+     seletor "Caixa", que escolhia um tipo só. É a peça `FV`, guardada no aparelho.
+     `null` = todos; lista vazia = nenhum marcado. */
+  var FV_TIPO_VIT = 'vit_tipo_caixa';
+  function tiposEsc(){
+    var s = window.FV ? window.FV.selecionados(FV_TIPO_VIT) : [];
+    if (!s.length) return null;
+    return s[0] === '__nada__' ? [] : s.filter(function(t){ return BASE.tipos.indexOf(t) >= 0; });
+  }
+  function tipoTxt(){
+    var t = tiposEsc();
+    return !t ? '' : t.length ? ' · só ' + t.join(', ') : ' · nenhum tipo marcado';
+  }
+  function tipoDd(){
+    if (!window.FV) return '';
+    return '<div class="pu-dd pu-dd--fv"><span class="pu-dd__r">Tipo de caixa</span>' +
+      window.FV.botao(FV_TIPO_VIT, BASE.tipos.map(function(t){ return { v: t, t: t }; }),
+        function(){ desenharVitrine(); }, '', 'Todos os tipos') + '</div>';
+  }
   function motoristasPorUnidade(per){
     var fil = {}, uMap = {};
     BASE.unid.forEach(function(u){ uMap[u.id] = u; if (!u.matriz) fil[u.id] = true; });
     var conta = {}, soMatriz = {};
     BASE.movs.forEach(function(m){
       if (!m.mot || !dentro(m, per)) return;
-      if (EST.tipo !== 'todas' && m.t !== EST.tipo) return;
+      var te = tiposEsc();
+      if (te && te.indexOf(m.t) < 0) return;
       var u = fil[m.o] ? m.o : fil[m.d] ? m.d : '';
       if (!u){ if (uMap[m.o] || uMap[m.d]) soMatriz[m.mot] = true; return; }
       var c = conta[m.mot] || (conta[m.mot] = {});
@@ -18422,7 +18446,7 @@
   function desenharVitrine(){
     var el = alvo('pgVitrine'); if (!el) return;
     var per = periodo(), h = hoje(), d7 = soma(h, -6);
-    var escolhidos = EST.tipo === 'todas' ? null : [EST.tipo];
+    var escolhidos = tiposEsc();
     var AG = somar(BASE.movs, function(m){ return dentro(m, per); });
     var AG7 = somar(BASE.movs, function(m){ return m.dia >= d7 && m.dia <= h; });
     var nLanc = BASE.movs.filter(function(m){ return dentro(m, per); }).length;
@@ -18436,10 +18460,10 @@
     PER_TXT = (EST.hoje ? 'Hoje, ' + br(h)
                : EST.meses.length ? EST.meses.slice().sort().map(rotMes).join(', ')
                : br(per[0]) + '/' + per[0].slice(0, 4) + ' a ' + br(per[1]) + '/' + per[1].slice(0, 4)) +
-      (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '');
+      tipoTxt();
     function porTipoDe(v){
       return v.x.porTipo.filter(function(p){ return p.a || p.b; })
-        .map(function(p){ return { k: p.t, v: sinal(p.a - p.b), on: EST.tipo === p.t }; });
+        .map(function(p){ return { k: p.t, v: sinal(p.a - p.b), on: !!tiposEsc() && tiposEsc().indexOf(p.t) >= 0 }; });
     }
     function ou(l, vazio){ return l.length ? l : [{ k: vazio, v: '' }]; }
     function rot(u){
@@ -18462,14 +18486,14 @@
       kp.push(K('k-ambar' + (tSaldo < 0 ? ' t-verm' : ''), EST.hoje ? 'Saldo nas unidades hoje' : 'Saldo nas unidades', sinal(tSaldo),
         saldos.map(function(x){ return { k: x.k, v: sinal(x.n) }; })));
       /* OS 7 DIAS TEM PERIODO PROPRIO: nao seguem o filtro, e o rodape dizia o do filtro. */
-      kp.push(K('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
+      kp.push(K('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }], br(d7) + ' a ' + br(h) + tipoTxt()));
     } else if (sel){
       var r = rot(sel.u), t = taxa(sel.x.a, sel.x.b);
       kp.push(K('k-verde', r.a, f(sel.x.a), ou(linhasGrupo(sel.u, sel.x.pA), 'nada ' + quando)));
       kp.push(K('k-azul', r.b, f(sel.x.b), ou(linhasGrupo(sel.u, sel.x.dB, true), 'nada ' + quando)));
       kp.push(K('k-verm', r.c, sinal(sel.x.a - sel.x.b), ou(porTipoDe(sel), 'nada ' + quando)));
       kp.push(K('k-neutro ' + corTaxa(t), r.taxaLonga, pct(t), [{ k: t === null ? (sel.u.matriz ? 'nada saiu ' : 'nada recebido ') + quando : r.b.toLowerCase() + ' ÷ ' + r.a.toLowerCase(), v: '' }]));
-      kp.push(K('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
+      kp.push(K('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }], br(d7) + ' a ' + br(h) + tipoTxt()));
     }
 
     /* A UNIDADE E O MÓDULO SÃO LISTAS SUSPENSAS (01/12/2026, a pedido): a fileira de
@@ -18477,7 +18501,7 @@
        ficava fora da tela. */
     var chips = listaSuspensa('u', 'Unidade', [{ v: 'todas', t: 'Todas as unidades', cor: 0 }]
         .concat(BASE.unid.map(function(u){ return { v: u.id, t: u.curto + (u.matriz ? ' (Matriz)' : ''), cor: u.cor }; })), EST.u) +
-      listaSuspensa('modV', 'Módulo', MODULOS_V, EST.modV);
+      listaSuspensa('modV', 'Módulo', MODULOS_V, EST.modV) + tipoDd();
 
     var opsKp = kp.map(function(k){ return { v: k.r, t: k.r }; });
     var kpVis = fvFiltra('vit_kpis', kp, function(k){ return k.r; });
@@ -18525,13 +18549,9 @@
     var segs = [['todas', 'Todas'], ['matriz', 'Matriz'], ['filiais', 'Filiais']].map(function(s){
       return '<button type="button" data-pu-seg="' + s[0] + '" aria-pressed="' + (EST.seg === s[0]) + '">' + s[1] + '</button>';
     }).join('');
-    var opTipos = '<option value="todas">Todas</option>' + BASE.tipos.map(function(t){
-      return '<option value="' + esc(t) + '"' + (EST.tipo === t ? ' selected' : '') + '>' + esc(t) + '</option>';
-    }).join('');
-
     var sub = (sel ? (sel.u.matriz ? 'Matriz · o que saiu e voltou' : 'Filial · o que recebeu e devolveu') :
                'Consolidado da Matriz e das ' + (BASE.unid.length - 1) + ' filiais') +
-              (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '') +
+              tipoTxt() +
               (EST.hoje ? ' · hoje, ' + br(h) : ' · ' + br(per[0]) + ' a ' + br(per[1]));
 
     el.innerHTML =
@@ -18542,7 +18562,6 @@
           seletorMeses() +
           '<label class="pu-campo pu-campo--per"><span class="pu-campo__t">Período</span> <input type="date" data-pu-de value="' + per[0] + '" aria-label="Data inicial"> <span>até</span> ' +
             '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
-          '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
         '</div></div>' +
       '<div class="pu-grupo" data-mod-id="kpis" data-pu-g="kpis">' + cabGrupo('Números' + (sel ? ' — ' + sel.u.curto : ''), 'kpis') +
       fvLinha('vit_kpis', opsKp) +
@@ -18578,7 +18597,7 @@
   function tira(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 
   function exportarCsv(){
-    var per = periodo(), escolhidos = EST.tipo === 'todas' ? null : [EST.tipo];
+    var per = periodo(), escolhidos = tiposEsc();
     var AG = somar(BASE.movs, function(m){ return dentro(m, per); });
     var cab = ['Unidade', 'Papel'];
     BASE.tipos.forEach(function(t){ cab.push(t + ' (1º)', t + ' (2º)'); });
@@ -18938,7 +18957,7 @@
     });
     raiz.addEventListener('change', function(e){
       var t = e.target;
-      if (t.hasAttribute('data-pu-tipo')){ EST.tipo = t.value || 'todas'; desenharVitrine(); }
+
       if (t.hasAttribute('data-pu-mes')){
         var i = EST.meses.indexOf(t.value);
         if (t.checked && i < 0) EST.meses.push(t.value);

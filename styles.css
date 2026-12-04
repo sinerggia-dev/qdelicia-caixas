@@ -5124,3 +5124,13 @@ tr.lin-item > td:first-child{padding-left:30px;
 #fvAtivos{margin:0}
 .faixa-agrupar>.barra-agrupar:not([hidden])+#fvAtivos{padding-left:22px;border-left:1px solid var(--linha)}
 #fvAtivos:empty{display:none}
+/* O TIPO DE CAIXA DA VITRINE ao lado de Unidade e Módulo: o mesmo rosto delas, e não o
+   botão-pílula dos filtros de visual. */
+.pu-dd--fv .fv{display:block}
+.pu-dd--fv .fv .fv__b{display:flex;width:100%;max-width:none;min-height:40px;height:40px;
+  padding:0 30px 0 12px;border-radius:10px;font-size:inherit}
+.pu-dd--fv .fv .fv__p{width:260px}
+@media (max-width:720px){
+  .pu-dd--fv .fv .fv__b{min-height:44px;height:44px;font-size:16px}
+  .pu-dd--fv .fv .fv__p{width:auto;right:0}
+}

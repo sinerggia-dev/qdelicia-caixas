@@ -32463,6 +32463,9 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,
     'e o servidor peneira os movimentos pelos tipos pedidos — vazio é todos');
+  ok(/listaSuspensa\('modV', 'Módulo', MODULOS_V, EST\.modV\) \+ tipoDd\(\)/.test(adm) &&
+     adm.indexOf('data-pu-tipo') < 0 && adm.indexOf("EST.tipo !== 'todas'") < 0,
+    'na Vitrine o tipo de caixa é uma lista de várias escolhas ao lado de Unidade e Módulo, e o seletor antigo de um tipo só saiu (dois filtros do mesmo campo brigariam)');
   ok(/n\.classList\.contains\('fv'\)/.test(adm),
     'a imagem compartilhada sai sem o botão — mas com a frase do filtro');
 })();
