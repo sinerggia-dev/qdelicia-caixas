@@ -2561,7 +2561,7 @@ console.log('\n== um painel por dimensao, com o saldo no cabecalho ==');
   var admS = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
   ok(admS.indexOf('function painelSaldoG(') < 0 && admS.indexOf('function barraSaldoG(') < 0,
     'o painel "Saldo por…" não existe mais — ele repetia a linha e a barra do painel do lado');
-  var iP = admS.indexOf('  function painelG(i, titulo, lista, nota, campo, dim){');
+  var iP = admS.indexOf('  function painelG(i, titulo, lista, nota, campo, dim, fv, fvAviso){');
   var fonteP = iP < 0 ? '' : admS.slice(iP, admS.indexOf('\n  }', iP) + 4);
   var iR = admS.indexOf('  function reguaG(lista){');
   var fonteR = iR < 0 ? '' : admS.slice(iR, admS.indexOf('\n  }', iR) + 4);
@@ -27938,7 +27938,7 @@ console.log('\n== o total de caixas no cabeçalho do painel ==');
    * A PROVA RODA O CONSTRUTOR. Lida no arquivo, ela responderia "a palavra `soma` está
    * ali?" — e estaria, mesmo somando a lista errada, ou contando linhas em vez de
    * quantidades. A pergunta é outra: DADAS ESTAS BARRAS, QUE NÚMERO SAI NO CABEÇALHO? */
-  var iP = adm.indexOf('  function painelG(i, titulo, lista, nota, campo, dim){');
+  var iP = adm.indexOf('  function painelG(i, titulo, lista, nota, campo, dim, fv, fvAviso){');
   var fonte = iP < 0 ? '' : adm.slice(iP, adm.indexOf('\n  }', iP) + 4);
   ok(fonte.length > 400 && fonte.indexOf('g__soma') > 0,
     'a conferência recortou o construtor do painel — recorte vazio faria as provas ' +
@@ -32407,6 +32407,56 @@ console.log('\n== filtro rapido de mes/ano em Movimentos ==');
   ok(lst.map(function (x) { return x.id || x.ID; }).sort().join(',') === 'a,c',
     'e o servidor peneira pelos meses: set e nov trazem setembro e novembro, e não outubro',
     lst.map(function (x) { return x.id || x.ID; }));
+})();
+
+console.log('\n== o filtro de cada visual (04/12/2026) ==');
+(function () {
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var i = adm.indexOf('  var FV = (function(){');
+  var j = adm.indexOf('  window.FV = FV;', i);
+  ok(i > 0 && j > i, 'o filtro de visual existe como UMA peça, usada por todas as telas');
+  var guardado = {}, ouvintes = {};
+  var docFalso = { addEventListener: function (t, f) { ouvintes[t] = f; },
+                   querySelectorAll: function () { return []; } };
+  var lsFalso = { getItem: function (k) { return guardado[k] || null; },
+                  setItem: function (k, v) { guardado[k] = v; } };
+  var FVt = new Function('localStorage', 'document', 'Q',
+    adm.slice(i, j) + '\n return FV;')(lsFalso, docFalso,
+    { esc: function (x) { return String(x).replace(/"/g, '&quot;'); } });
+  var L = [{ k: 'Ana' }, { k: 'Bia' }, { k: 'Caio' }];
+  ok(FVt.filtrar('t', L, function (g) { return g.k; }).length === 3,
+    'nada escolhido = todos aparecem (é filtro, não permissão)');
+  var h = FVt.botao('t', L.map(function (g) { return { v: g.k }; }), function () {});
+  ok((h.match(/ checked/g) || []).length === 3 && /Filtrar/.test(h),
+    'e a lista abre com TUDO marcado — marcado é mostrado, desmarcar é tirar', h.length);
+  ok(/class="fv multi/.test(h) && /data-fv-abrir="t"/.test(h) && /class="multi__p fv__p" hidden/.test(h),
+    'é uma lista suspensa de várias escolhas (o rosto do .multi), fechada até o toque');
+  guardado.qdc_filtro_visual = JSON.stringify({ t: ['Bia'] });
+  var FV2 = new Function('localStorage', 'document', 'Q', adm.slice(i, j) + '\n return FV;')(
+    lsFalso, docFalso, { esc: String });
+  var f2 = FV2.filtrar('t', L, function (g) { return g.k; });
+  ok(f2.length === 1 && f2[0].k === 'Bia', 'escolhida só a Bia, só ela passa', f2);
+  FV2.botao('t', L.map(function (g) { return { v: g.k }; }), function () {});
+  ok(FV2.aviso('t', 3) === 'filtro: 1 de 3',
+    'e o visual DIZ que está filtrado — inclusive na imagem compartilhada', FV2.aviso('t', 3));
+  guardado.qdc_filtro_visual = JSON.stringify({ t: ['__nada__'] });
+  var FV3 = new Function('localStorage', 'document', 'Q', adm.slice(i, j) + '\n return FV;')(
+    lsFalso, docFalso, { esc: String });
+  ok(FV3.filtrar('t', L, function (g) { return g.k; }).length === 0,
+    'todos desmarcados esvazia o visual (e ele diz por quê) — não volta a mostrar tudo calado');
+
+  /* EM TODOS OS VISUAIS: os cinco gráficos de Movimentos (uma chamada por painel), e
+     os quatro quadros da Vitrine e os quatro da Decisão. */
+  ['vit_kpis', 'vit_cards', 'vit_tipos', 'vit_mot', 'dec_alertas', 'dec_onde', 'dec_unid', 'dec_tempo']
+    .forEach(function (id) {
+      ok(adm.indexOf("fvLinha('" + id + "'") > 0 && adm.indexOf("fvFiltra('" + id + "'") > 0,
+        'o quadro ' + id + ' tem o botão E filtra os próprios dados (um sem o outro é botão que não faz nada)');
+    });
+  ok(/fvG\('dia'/.test(adm) && /fvG\('trecho'/.test(adm) && /fvG\('motorista'/.test(adm) &&
+     /fvG\('quem'/.test(adm) && /fvG\('caixa'/.test(adm) && /FV\.botao\(fvId/.test(adm),
+    'os cinco gráficos de Movimentos Gerais filtram e têm o botão');
+  ok(/n\.classList\.contains\('fv'\)/.test(adm),
+    'a imagem compartilhada sai sem o botão — mas com a frase do filtro');
 })();
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');

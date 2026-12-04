@@ -5092,3 +5092,27 @@ tr.lin-item > td:first-child{padding-left:30px;
   .pu-dd .multi__b{min-height:44px;height:44px;font-size:16px}
   .pu-dd__op{min-height:44px;font-size:16px}
 }
+
+/* ================= O FILTRO DE CADA VISUAL (04/12/2026, a pedido) =================
+   Uma linha só dele, abaixo do cabeçalho do quadro: separado de qualquer outro filtro.
+   O botão usa o rosto do `.multi` (lista suspensa de várias escolhas), menor, e diz
+   "Filtro 3/9" quando está filtrando — com a borda marcada do `.multi.tem`. */
+.fv-linha{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.pu-box>.fv-linha{margin:0;padding:8px 14px;border-bottom:1px solid var(--linha)}
+.pu-grupo>.fv-linha{margin:0}
+.fv{display:inline-block;flex:0 0 auto}
+.fv .fv__b{min-height:32px;height:32px;padding:0 30px 0 10px;font-size:12.5px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:5px;width:auto;max-width:230px}
+.fv .fv__p{left:0;right:auto;width:260px;max-width:calc(100vw - 40px)}
+.fv-aviso{font-size:12px;color:var(--marca-txt);font-weight:600}
+.fv__vazio{margin:4px 2px;font-size:12.5px;color:var(--txt2)}
+/* O PAINEL ABERTO PRECISA SAIR DO QUADRO: o gráfico isola a pilha (o painel do lado
+   pintaria por cima) e a caixa do Vitrine recorta o que passa da borda. Só enquanto ele
+   está aberto — fechado, o quadro volta ao desenho de sempre. */
+.g:has(.fv__p:not([hidden])){z-index:20}
+.pu-box:has(.fv__p:not([hidden])){overflow:visible;position:relative;z-index:20}
+.pu-grupo:has(.fv__p:not([hidden])){position:relative;z-index:20}
+@media (max-width:720px){
+  .fv .fv__b{min-height:44px;height:44px;font-size:14px}
+  .fv .fv__p .marca{min-height:44px}
+}

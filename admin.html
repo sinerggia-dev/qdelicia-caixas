@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=a4fa6baf">
+<link rel="stylesheet" href="styles.css?v=1e8997c1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -11059,6 +11059,122 @@
   /* A MESMA REGUA para o Painel Vitrine e o Painel Decisao, que moram noutro <script>
      no fim do arquivo: uma segunda conta ali somaria a declarada crua. */
   window.qtdQueConta = qtdQueConta;
+  /* ================= O FILTRO DE CADA VISUAL (04/12/2026, a pedido) =================
+   *
+   * "Em todos os visuais, um botão de filtro, lista suspensa com várias escolhas,
+   * SEPARADO dos demais filtros." Cada gráfico, quadro ou tabela de Movimentos Gerais,
+   * Vitrine e Decisão ganhou o seu, no próprio cabeçalho — longe da barra de filtros da
+   * página, como pedido. Ele lista os ITENS DAQUELE VISUAL (os motoristas no painel de
+   * motoristas, as unidades no de unidades…) e mexe SÓ nele.
+   *
+   * MARCADO É MOSTRADO. Nada escolhido quer dizer todos — é filtro, não permissão (ver
+   * "Filtro NÃO é permissão" no CLAUDE.md) —, e por isso a lista abre com TUDO marcado:
+   * desmarcar um é tirá-lo. Todos desmarcados guarda a marca `__nada__`, e o visual diz
+   * que está vazio por causa do filtro — vazio sem explicação parece dado faltando.
+   *
+   * QUEM FILTRA É O VISUAL, nos dados, e não a tela escondendo linhas: os totais de cada
+   * visual (a linha Total, o saldo do cabeçalho, as porcentagens do "Onde estão") têm de
+   * somar SÓ o que aparece. Escondendo no DOM, o número de cima somaria o que sumiu.
+   *
+   * Fica guardado no aparelho, como a ordem dos gráficos: é preferência de quem olha. */
+  var FV = (function(){
+    var CHAVE = 'qdc_filtro_visual', NADA = '__nada__';
+    var est = {};
+    try { est = JSON.parse(localStorage.getItem(CHAVE) || '{}') || {}; } catch (e) { est = {}; }
+    var aberto = '', ao = {}, opsDe = {};
+    function guardar(){ try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch (e) {} }
+    function sel(id){ return Array.isArray(est[id]) ? est[id] : []; }
+    function ativo(id){ return sel(id).length > 0; }
+    function passa(id, v){ var s = sel(id); return !s.length || s.indexOf(String(v)) >= 0; }
+    function filtrar(id, lista, chave){
+      if (!ativo(id)) return lista;
+      return lista.filter(function(x){ return passa(id, chave(x)); });
+    }
+    /* A FRASE DO RECORTE, para o visual dizer que está filtrado — inclusive na imagem
+       compartilhada, que sai sem o botão: "Top 3" sem dizer isso pareceria a lista toda. */
+    function aviso(id, total){
+      if (!ativo(id)) return '';
+      var s = sel(id);
+      if (s[0] === NADA) return 'filtro: nenhum item marcado';
+      var n = (opsDe[id] || []).filter(function(o){ return s.indexOf(o.v) >= 0; }).length;
+      return 'filtro: ' + n + ' de ' + (total || (opsDe[id] || []).length);
+    }
+    function esc(t){ return Q.esc(String(t == null ? '' : t)); }
+    /* `ops` = [{v, t}], já na ordem em que o visual mostra; `redesenhar` é chamado a
+       cada marca, e o painel volta aberto (ele é redesenhado junto). */
+    function botao(id, ops, redesenhar){
+      ops = (ops || []).map(function(o){ return { v: String(o.v), t: o.t == null ? String(o.v) : String(o.t) }; });
+      opsDe[id] = ops; ao[id] = redesenhar;
+      var s = sel(id), nada = s[0] === NADA;
+      var n = nada ? 0 : s.length ? ops.filter(function(o){ return s.indexOf(o.v) >= 0; }).length : ops.length;
+      var abre = aberto === id;
+      return '<div class="fv multi' + (s.length ? ' tem' : '') + '" data-fv="' + esc(id) + '">' +
+        '<button type="button" class="multi__b fv__b" data-fv-abrir="' + esc(id) + '" aria-expanded="' + abre + '" ' +
+          'title="Escolher o que aparece neste visual">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"></path></svg> ' +
+          (s.length ? 'Filtro ' + n + '/' + ops.length : 'Filtrar') + '</button>' +
+        '<div class="multi__p fv__p"' + (abre ? '' : ' hidden') + '>' +
+          '<div class="multi__acoes"><button type="button" class="mini" data-fv-todos="' + esc(id) + '">mostrar todos</button>' +
+            '<button type="button" class="mini" data-fv-nada="' + esc(id) + '">desmarcar todos</button></div>' +
+          (ops.length ? '<div class="marcalista">' + ops.map(function(o){
+            var on = !nada && (!s.length || s.indexOf(o.v) >= 0);
+            return '<label class="marca"><input type="checkbox" data-fv-item="' + esc(id) + '" value="' + esc(o.v) + '"' +
+              (on ? ' checked' : '') + '> ' + esc(o.t) + '</label>';
+          }).join('') + '</div>' : '<p class="fv__vazio">nada neste visual agora</p>') +
+        '</div></div>';
+    }
+    function mudar(id, novo){
+      est[id] = novo; if (!novo.length) delete est[id];
+      guardar();
+      if (typeof ao[id] === 'function') ao[id]();
+    }
+    document.addEventListener('click', function(e){
+      var t = e.target && e.target.closest ? e.target : null;
+      if (!t) return;
+      var b = t.closest('[data-fv-abrir]');
+      if (b){
+        e.preventDefault(); e.stopPropagation();
+        var id = b.getAttribute('data-fv-abrir');
+        aberto = aberto === id ? '' : id;
+        document.querySelectorAll('.fv').forEach(function(n){
+          var on = n.getAttribute('data-fv') === aberto;
+          var p = n.querySelector('.fv__p'); if (p) p.hidden = !on;
+          var bb = n.querySelector('[data-fv-abrir]'); if (bb) bb.setAttribute('aria-expanded', on);
+        });
+        return;
+      }
+      var todos = t.closest('[data-fv-todos]'), nada = t.closest('[data-fv-nada]');
+      if (todos || nada){
+        e.preventDefault(); e.stopPropagation();
+        if (todos) mudar(todos.getAttribute('data-fv-todos'), []);
+        else mudar(nada.getAttribute('data-fv-nada'), [NADA]);
+        return;
+      }
+      /* DENTRO DO FILTRO O CLIQUE PARA AQUI: o filtro mora em cabeçalhos que são alça de
+         arrastar e em grupos clicáveis, e marcar uma caixa não pode escolher a unidade
+         nem começar um arrasto. O padrão (marcar a caixa) continua acontecendo. */
+      if (t.closest('.fv')) { e.stopPropagation(); return; }
+      /* CLIQUE FORA FECHA, e clique DENTRO do painel não: marcar várias seguidas é o uso. */
+      if (aberto){
+        aberto = '';
+        document.querySelectorAll('.fv__p').forEach(function(p){ p.hidden = true; });
+        document.querySelectorAll('[data-fv-abrir]').forEach(function(bb){ bb.setAttribute('aria-expanded', 'false'); });
+      }
+    }, true);
+    document.addEventListener('change', function(e){
+      var c = e.target && e.target.getAttribute && e.target.getAttribute('data-fv-item');
+      if (!c) return;
+      e.stopPropagation();
+      var caixa = e.target.closest('.fv');
+      var marcadas = [].slice.call(caixa.querySelectorAll('input[data-fv-item]'))
+        .filter(function(i){ return i.checked; }).map(function(i){ return i.value; });
+      var tot = (opsDe[c] || []).length;
+      mudar(c, marcadas.length === tot ? [] : marcadas.length ? marcadas : [NADA]);
+    }, true);
+    return { botao: botao, filtrar: filtrar, passa: passa, ativo: ativo, aviso: aviso, NADA: NADA };
+  })();
+  window.FV = FV;
 
   function sentidoDoMov(m){
     var t = String(m.tipo || '').toUpperCase();
@@ -11488,7 +11604,7 @@
       ? ' draggable="true" title="Arraste para mudar este gráfico de lugar"' : '';
   }
 
-  function painelG(i, titulo, lista, nota, campo, dim){
+  function painelG(i, titulo, lista, nota, campo, dim, fv, fvAviso){
     var maior = reguaG(lista);
     /* O TOTAL DE CAIXAS NO CABEÇALHO, ao lado da contagem de linhas. Os dois números
        respondem perguntas diferentes e estavam sendo confundidos: "1 dia" diz quantas
@@ -11526,6 +11642,9 @@
         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle>'+
         '<circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>'+
         '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button></div>'+
+      /* O FILTRO DO PAINEL numa linha só dele, abaixo do título e acima do rank: separado
+         de qualquer outro filtro, como pedido (04/12/2026). */
+      (fv ? '<div class="fv-linha">'+fv+(fvAviso ? '<span class="fv-aviso">'+Q.esc(fvAviso)+'</span>' : '')+'</div>' : '')+
       (campo === 'mvMotorista' && typeof rankControle === 'function' ? rankControle() : '')+
       /* A SOMA DAS TRES MEDIDAS DO PAINEL, a pedido (30/11/2026): cada linha mostra a
          sua saida, retorno e saldo, e somar as linhas de cabeca era o que se fazia. Sai
@@ -11552,7 +11671,7 @@
       })()+
       (lista.length
         ? lista.map(function(g){ return barraG(g, maior, campo); }).join('')
-        : '<p class="g__vazio">sem dados no recorte</p>')+
+        : '<p class="g__vazio">'+(fvAviso ? 'nada marcado no filtro deste painel' : 'sem dados no recorte')+'</p>')+
       /* O PERÍODO FILTRADO EMBAIXO DO MOTORISTA (01/12/2026, a pedido): é a conta do
          pagamento, e um valor em reais sem o período não diz a que se refere. */
       (campo === 'mvMotorista' && typeof periodoMovTexto === 'function'
@@ -11633,13 +11752,21 @@
     /* O DIA VAI EM ORDEM DE DATA, e não de tamanho: tempo tem ordem própria, e
        embaralhar por valor destrói a leitura. Havendo mais dias do que cabe, ficam os
        MAIS RECENTES — é para onde se olha. */
+    /* O FILTRO DE CADA PAINEL (04/12/2026) entra ANTES do corte em seis e do rank: a
+       lista do botão é a do painel inteiro, e escolher um nome que estava no "Outros"
+       tem de trazê-lo para fora do agregado, e não sumir com ele. */
+    var TODOS_G = {};
+    /* `typeof FV`: o teste roda este trecho recortado, sem o resto do arquivo. */
+    var temFV = typeof FV !== 'undefined';
+    function fvG(id, lista){ TODOS_G[id] = lista; return temFV ? FV.filtrar('mov_' + id, lista, function(g){ return g.k; }) : lista; }
     var dias = agruparMov(L, function(m){
       var d = String(m.dataRef || '').slice(0, 10);
       return [Q.dataBR(m.dataRef), d];
     }).sort(function(a, b){ return a.v < b.v ? -1 : 1; });
+    dias = fvG('dia', dias);
     if (dias.length > TETO_G) dias = dias.slice(dias.length - TETO_G);
 
-    var trecho = cortarG(agruparMov(L, trechoDo).sort(porTotalG));
+    var trecho = cortarG(fvG('trecho', agruparMov(L, trechoDo).sort(porTotalG)));
     /* O RANKING DO MOTORISTA E' PELO RETORNO (30/11/2026, a pedido): quem mais trouxe
        caixa de volta em cima — e nao quem mais movimentou, nem a maior taxa. Empate no
        retorno desempata pelo total. Os cinco de cima saem desta ordem, e o resto vira
@@ -11651,12 +11778,13 @@
     var mot    = agruparMov(L, function(m){ return m.motorista; })
       .filter(function(g){ return g.v !== ''; }).sort(porRetornoG);
     unidadeDosMotoristas(mot, L);
+    mot = fvG('motorista', mot);
     MOT_TODOS = mot;
     mot = recorteRank(mot);
-    var quem   = cortarG(agruparMov(L, function(m){
-      return [m.usuario, m.usuarioId]; }).sort(porTotalG));
-    var caixa  = cortarG(agruparMov(L, function(m){
-      return [m.tipoCaixa, m.tipoCaixaId]; }).sort(porTotalG));
+    var quem   = cortarG(fvG('quem', agruparMov(L, function(m){
+      return [m.usuario, m.usuarioId]; }).sort(porTotalG)));
+    var caixa  = cortarG(fvG('caixa', agruparMov(L, function(m){
+      return [m.tipoCaixa, m.tipoCaixaId]; }).sort(porTotalG)));
 
     var pl = function(n, s1, s2){ return n + ' ' + (n === 1 ? s1 : s2); };
 
@@ -11688,7 +11816,11 @@
     box.innerHTML = ordemColunas(GRAFICOS_MOV).map(function(id, i){
       var d = DIMENSOES[id];
       var nota = pl(d.lista.length, d.s1, d.s2);
-      return painelG(i, tituloVol(id, d), d.lista, nota, d.campo, id);
+      var fvId = 'mov_' + id;
+      var fv = !temFV ? '' : FV.botao(fvId, (TODOS_G[id] || []).map(function(g){ return { v: g.k, t: g.k }; }),
+        function(){ desenharGraficosMov(GRAF_L || []); });
+      return painelG(i, tituloVol(id, d), d.lista, nota, d.campo, id, fv,
+        temFV ? FV.aviso(fvId, (TODOS_G[id] || []).length) : '');
     }).join('');
     pintarLegendaMov(L);
     ligarArrastarGraficos();
@@ -18045,6 +18177,8 @@
   }
   function blocoMotoristas(per){
     var R = motoristasPorUnidade(per);
+    var opsMot = R.lista.map(function(x){ return { v: x.nome, t: x.nome }; });
+    R.lista = fvFiltra('vit_mot', R.lista, function(x){ return x.nome; });
     var dividido = R.lista.filter(function(x){ return x.partes.length > 1 && x.partes[0].p < 0.8; }).length;
     var linhas = R.lista.map(function(x){
       var p0 = x.partes[0];
@@ -18068,6 +18202,7 @@
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
           '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
           '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg> Compartilhar todos</button></div></div>' +
+      fvLinha('vit_mot', opsMot) +
       '<div class="pu-box__corpo">' + linhas + '</div>' +
       '<div class="pu-leg-sem"><span>% das caixas que o motorista levou ou trouxe de cada FILIAL; a Matriz não entra na conta</span>' +
         '<span>"dividido": nenhuma filial passa de 80%</span>' +
@@ -18163,6 +18298,18 @@
       '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
       '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>';
   }
+  /* O FILTRO DE CADA VISUAL (04/12/2026, a pedido): uma linha só dele, logo abaixo do
+     cabeçalho do quadro, longe da barra de filtros da página. Ver `FV` no script
+     principal. O redesenho é o da página aberta, que volta com o painel aberto. */
+  function fvLinha(id, ops){
+    if (!window.FV) return '';
+    /* O BOTÃO ANTES DO AVISO: é o botão que registra a lista que o aviso conta. */
+    var bt = window.FV.botao(id, ops, function(){ desenhar(); });
+    var av = window.FV.aviso(id, ops.length);
+    return '<div class="fv-linha">' + bt +
+      (av ? '<span class="fv-aviso">' + esc(av) + '</span>' : '') + '</div>';
+  }
+  function fvFiltra(id, lista, chave){ return window.FV ? window.FV.filtrar(id, lista, chave) : lista; }
   /* O PERIODO DO FILTRO EM CADA BLOCO (01/12/2026, a pedido), no lugar do "ultimo
      lancamento": um quadro mandado sozinho pelo WhatsApp tem de dizer de quando e'. */
   var PER_TXT = '';
@@ -18199,8 +18346,8 @@
   }
   /* COMPARTILHAR O GRUPO INTEIRO (01/12/2026, a pedido): os seis números de uma vez, as
      unidades de uma vez, os alertas de uma vez — em vez de um quadro por imagem. */
-  function cabGrupo(titulo, alvo){
-    return '<div class="pu-grupo-cab"><span>' + esc(titulo) + '</span>' +
+  function cabGrupo(titulo, alvo, fv){
+    return '<div class="pu-grupo-cab"><span>' + esc(titulo) + '</span>' + (fv || '') +
       '<button type="button" class="pu-share pu-share--grupo" data-pu-share="' + esc(titulo) + '" data-pu-grupo="' + alvo + '" title="Compartilhar o grupo inteiro como imagem">' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
@@ -18276,26 +18423,28 @@
     }
 
     var kp = [];
+    /* CADA NÚMERO COM O SEU TÍTULO, para o filtro do grupo saber o que ele é. */
+    function K(){ return { r: arguments[1], h: kpi.apply(null, arguments) }; }
     if (!sel && M){
       var tM = taxa(M.x.a, M.x.b);
       var saldos = UNV.map(function(v){ return { k: v.u.curto, m: v.u.matriz ? 1 : 0, n: v.u.matriz ? v.x.bE - v.x.a : v.x.a - v.x.b }; })
         .sort(function(p, q){ return (q.m - p.m) || (q.n - p.n); });
       var tSaldo = saldos.reduce(function(s, x){ return s + x.n; }, 0);
-      kp.push(kpi('k-verde', 'Saiu da matriz', f(M.x.a), ou(linhasGrupo(M.u, M.x.pA), 'nada saiu ' + quando)));
-      kp.push(kpi('k-azul', 'Voltou', f(M.x.b), ou(linhasGrupo(M.u, M.x.dB, true), 'nada voltou ' + quando)));
-      kp.push(kpi('k-verm' + (M.x.a - M.x.b < 0 ? ' t-verde' : ''), 'Não voltou', sinal(M.x.a - M.x.b), ou(porTipoDe(M), 'nada ' + quando)));
-      kp.push(kpi('k-neutro ' + corTaxa(tM), 'Taxa de retorno', pct(tM), [{ k: tM === null ? 'nada saiu ' + quando : 'voltou ÷ saiu', v: '' }]));
-      kp.push(kpi('k-ambar' + (tSaldo < 0 ? ' t-verm' : ''), EST.hoje ? 'Saldo nas unidades hoje' : 'Saldo nas unidades', sinal(tSaldo),
+      kp.push(K('k-verde', 'Saiu da matriz', f(M.x.a), ou(linhasGrupo(M.u, M.x.pA), 'nada saiu ' + quando)));
+      kp.push(K('k-azul', 'Voltou', f(M.x.b), ou(linhasGrupo(M.u, M.x.dB, true), 'nada voltou ' + quando)));
+      kp.push(K('k-verm' + (M.x.a - M.x.b < 0 ? ' t-verde' : ''), 'Não voltou', sinal(M.x.a - M.x.b), ou(porTipoDe(M), 'nada ' + quando)));
+      kp.push(K('k-neutro ' + corTaxa(tM), 'Taxa de retorno', pct(tM), [{ k: tM === null ? 'nada saiu ' + quando : 'voltou ÷ saiu', v: '' }]));
+      kp.push(K('k-ambar' + (tSaldo < 0 ? ' t-verm' : ''), EST.hoje ? 'Saldo nas unidades hoje' : 'Saldo nas unidades', sinal(tSaldo),
         saldos.map(function(x){ return { k: x.k, v: sinal(x.n) }; })));
       /* OS 7 DIAS TEM PERIODO PROPRIO: nao seguem o filtro, e o rodape dizia o do filtro. */
-      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
+      kp.push(K('k-neutro', 'Últimos 7 dias', f(M.a7), [{ k: 'saiu', v: f(M.a7) }, { k: 'voltou', v: f(M.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
     } else if (sel){
       var r = rot(sel.u), t = taxa(sel.x.a, sel.x.b);
-      kp.push(kpi('k-verde', r.a, f(sel.x.a), ou(linhasGrupo(sel.u, sel.x.pA), 'nada ' + quando)));
-      kp.push(kpi('k-azul', r.b, f(sel.x.b), ou(linhasGrupo(sel.u, sel.x.dB, true), 'nada ' + quando)));
-      kp.push(kpi('k-verm', r.c, sinal(sel.x.a - sel.x.b), ou(porTipoDe(sel), 'nada ' + quando)));
-      kp.push(kpi('k-neutro ' + corTaxa(t), r.taxaLonga, pct(t), [{ k: t === null ? (sel.u.matriz ? 'nada saiu ' : 'nada recebido ') + quando : r.b.toLowerCase() + ' ÷ ' + r.a.toLowerCase(), v: '' }]));
-      kp.push(kpi('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
+      kp.push(K('k-verde', r.a, f(sel.x.a), ou(linhasGrupo(sel.u, sel.x.pA), 'nada ' + quando)));
+      kp.push(K('k-azul', r.b, f(sel.x.b), ou(linhasGrupo(sel.u, sel.x.dB, true), 'nada ' + quando)));
+      kp.push(K('k-verm', r.c, sinal(sel.x.a - sel.x.b), ou(porTipoDe(sel), 'nada ' + quando)));
+      kp.push(K('k-neutro ' + corTaxa(t), r.taxaLonga, pct(t), [{ k: t === null ? (sel.u.matriz ? 'nada saiu ' : 'nada recebido ') + quando : r.b.toLowerCase() + ' ÷ ' + r.a.toLowerCase(), v: '' }]));
+      kp.push(K('k-neutro', 'Últimos 7 dias', f(sel.a7), [{ k: r.a.toLowerCase(), v: f(sel.a7) }, { k: r.b.toLowerCase(), v: f(sel.b7) }], br(d7) + ' a ' + br(h) + (EST.tipo !== 'todas' ? ' · só ' + EST.tipo : '')));
     }
 
     /* A UNIDADE E O MÓDULO SÃO LISTAS SUSPENSAS (01/12/2026, a pedido): a fileira de
@@ -18305,8 +18454,11 @@
         .concat(BASE.unid.map(function(u){ return { v: u.id, t: u.curto + (u.matriz ? ' (Matriz)' : ''), cor: u.cor }; })), EST.u) +
       listaSuspensa('modV', 'Módulo', MODULOS_V, EST.modV);
 
+    var opsKp = kp.map(function(k){ return { v: k.r, t: k.r }; });
+    var kpVis = fvFiltra('vit_kpis', kp, function(k){ return k.r; });
+    var opsUn = UNV.map(function(v){ return { v: v.u.id, t: v.u.curto + (v.u.matriz ? ' (Matriz)' : '') }; });
     var C = 2 * Math.PI * 36;
-    var cards = UNV.map(function(v){
+    var cards = fvFiltra('vit_cards', UNV, function(v){ return v.u.id; }).map(function(v){
       var r = rot(v.u), t = taxa(v.x.a, v.x.b), st = situacao(t), on = EST.u === v.u.id;
       var cheio = t === null ? 0 : Math.min(1, t);
       var tipos = porTipoDe(v);
@@ -18331,7 +18483,8 @@
     }).join('');
 
     var q = tira(EST.busca);
-    var linhas = UNV.filter(function(v){ return EST.seg === 'todas' || (EST.seg === 'matriz' ? v.u.matriz : !v.u.matriz); })
+    var linhas = fvFiltra('vit_tipos', UNV, function(v){ return v.u.id; })
+      .filter(function(v){ return EST.seg === 'todas' || (EST.seg === 'matriz' ? v.u.matriz : !v.u.matriz); })
       .filter(function(v){ return !q || tira(v.u.nome).indexOf(q) >= 0; });
     var tab = linhas.map(function(v){
       var r = rot(v.u), s = v.u.matriz ? v.x.a - v.x.bE : v.x.a - v.x.b;
@@ -18367,9 +18520,11 @@
           '<label class="pu-campo">Caixa <select data-pu-tipo aria-label="Tipo de caixa">' + opTipos + '</select></label>' +
         '</div></div>' +
       '<div class="pu-grupo" data-mod-id="kpis" data-pu-g="kpis">' + cabGrupo('Números' + (sel ? ' — ' + sel.u.curto : ''), 'kpis') +
-      '<section class="pu-kpis" aria-label="Números">' + kp.join('') + '</section></div>' +
+      fvLinha('vit_kpis', opsKp) +
+      '<section class="pu-kpis" aria-label="Números">' + (kpVis.map(function(k){ return k.h; }).join('') || '<div class="pu-vazio">Nenhum número marcado no filtro deste quadro.</div>') + '</section></div>' +
       '<div class="pu-grupo" data-mod-id="cards" data-pu-g="cards">' + cabGrupo('Unidades', 'cards') +
-      '<section class="pu-cards" aria-label="Unidades">' + cards + '</section></div>' +
+      fvLinha('vit_cards', opsUn) +
+      '<section class="pu-cards" aria-label="Unidades">' + (cards || '<div class="pu-vazio">Nenhuma unidade marcada no filtro deste quadro.</div>') + '</section></div>' +
       '<section class="pu-box" data-mod-id="tipos" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
         '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos</span></div>' +
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
@@ -18379,6 +18534,7 @@
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
           '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
           '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg> Compartilhar todos</button></div></div>' +
+        fvLinha('vit_tipos', opsUn) +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th>' +
           BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
       blocoMotoristas(per) +
@@ -18494,15 +18650,19 @@
     }
     var ORD = { urgente: 0, atencao: 1, conferir: 2 };
     AL.sort(function(a, b){ return ORD[a.n] - ORD[b.n]; });
+    var opsAl = []; AL.forEach(function(a){ if (!opsAl.some(function(o){ return o.v === a.onde; })) opsAl.push({ v: a.onde, t: a.onde }); });
+    var nTodos = AL.length, ALtodos = AL;
+    AL = fvFiltra('dec_alertas', AL, function(a){ return a.onde; });
     var NOME = { urgente: 'Urgente', atencao: 'Atenção', conferir: 'Conferir' };
     var ST = { urgente: 'st-baixo', atencao: 'st-atencao', conferir: 'st-conferir' };
-    var nU = AL.filter(function(a){ return a.n === 'urgente'; }).length;
+    /* O CABEÇALHO DA PÁGINA conta TODOS os alertas: o filtro é do quadro, não da página. */
+    var nU = ALtodos.filter(function(a){ return a.n === 'urgente'; }).length;
     var alertas = AL.length ? AL.map(function(a){
       return '<article class="pu-alerta n-' + a.n + (a.cor ? ' pu-u' + a.cor : '') + '"><div class="pu-acab"><span class="pu-st ' + ST[a.n] + '">' + NOME[a.n] + '</span>' +
         '<span class="onde"><span class="pu-pt"></span>' + esc(a.onde) + '</span>' + share(NOME[a.n] + ' ' + a.onde) + '</div>' +
         '<div><span class="n pu-num">' + esc(a.num) + '</span> <span class="tit">' + esc(a.tit) + '</span></div>' +
         '<p>' + esc(a.txt) + '</p><p class="acao">→ ' + esc(a.acao) + '</p></article>';
-    }).join('') : '<div class="pu-vazio">Nada pedindo ação agora.</div>';
+    }).join('') : '<div class="pu-vazio">' + (nTodos ? 'Nenhum alerta marcado no filtro deste quadro.' : 'Nada pedindo ação agora.') + '</div>';
 
     /* ---- onde estao as caixas ---- */
     var M = U.filter(function(v){ return v.u.matriz; })[0];
@@ -18521,11 +18681,15 @@
     var cli = BASE.locaisPainel.filter(function(l){ return Number(l.saldo) > 0 && !/FILIAL/i.test(l.tipo || ''); })
       .reduce(function(s, l){ return s + Number(l.saldo); }, 0);
     if (cli > 0) ONDE.push({ nome: 'Clientes', n: cli, cls: 'f-cli', det: 'nos pontos de entrega' });
+    /* O FILTRO ENTRA ANTES DA SOMA: as porcentagens passam a ser do que ficou marcado. */
+    var opsOnde = ONDE.map(function(o){ return { v: o.nome, t: o.nome }; });
+    ONDE = fvFiltra('dec_onde', ONDE, function(o){ return o.nome; });
     var somaOnde = ONDE.reduce(function(s, o){ return s + o.n; }, 0) || 1;
     var semOrigem = BASE.movs.filter(function(m){ return !m.o && m.d === BASE.matriz; }).reduce(function(s, m){ return s + m.q; }, 0);
 
     /* ---- a tabela das unidades ---- */
-    var linhas = U.map(function(v){
+    var opsU = U.map(function(v){ return { v: v.u.id, t: v.u.curto + (v.u.matriz ? ' (Matriz)' : '') }; });
+    var linhas = fvFiltra('dec_unid', U, function(v){ return v.u.id; }).map(function(v){
       var max = Math.max.apply(null, v.net.map(Math.abs)) || 1;
       var st = v.t7 === null ? ['sem movimento', 'st-nada'] : v.t7 >= 0.8 ? ['em dia', 'st-bom'] : v.t7 >= 0.6 ? ['atenção', 'st-atencao'] : ['cobrar', 'st-baixo'];
       var dias = v.ultDia ? diasEntre(v.ultDia, h) : null;
@@ -18544,7 +18708,9 @@
 
     /* ---- ha quanto tempo estao fora ---- */
     var FX = [['d0_7', 'até 7 dias', 'f-i1'], ['d8_15', '8 a 15 dias', 'f-i2'], ['d16_30', '16 a 30 dias', 'f-i3'], ['d31', 'mais de 30 dias', 'f-i4']];
-    var tempo = rotas.filter(function(r){ return r.saldo > 0 && Number(r.ag.total) > 0; }).sort(function(a, b){ return b.saldo - a.saldo; }).map(function(r){
+    var comTempo = rotas.filter(function(r){ return r.saldo > 0 && Number(r.ag.total) > 0; }).sort(function(a, b){ return b.saldo - a.saldo; });
+    var opsTempo = comTempo.map(function(r){ return { v: r.id, t: r.forn ? r.nome : 'Rota ' + r.nome }; });
+    var tempo = fvFiltra('dec_tempo', comTempo, function(r){ return r.id; }).map(function(r){
       var tot = Number(r.ag.total) || 1;
       var fx = FX.filter(function(x){ return Number(r.ag[x[0]]) > 0; });
       return '<div class="pu-tempo"><div class="d"><b>' + esc(r.forn ? r.nome : 'Rota ' + r.nome) + '</b><span class="pu-num">' + f(r.ag.total) + ' caixas · mais antiga ' + (r.ag.maisAntiga || 0) + ' dias</span></div>' +
@@ -18554,12 +18720,12 @@
     }).join('') || '<div class="pu-vazio">Nenhuma rota com caixa fora agora.</div>';
 
     el.innerHTML =
-      '<div class="pu-barra"><div class="pu-h2"><h3>O que precisa de ação</h3><span>' + nU + ' urgentes · ' + (AL.length - nU) + ' para acompanhar ou conferir</span></div>' + cabecalho() + '</div>' +
+      '<div class="pu-barra"><div class="pu-h2"><h3>O que precisa de ação</h3><span>' + nU + ' urgentes · ' + (ALtodos.length - nU) + ' para acompanhar ou conferir</span></div>' + cabecalho() + '</div>' +
       '<div class="pu-barra"><div class="pu-dds">' + listaSuspensa('modD', 'Módulo', MODULOS_D, EST.modD) + '</div></div>' +
       '<div class="pu-aviso" role="note"><span><b>Saldos contam a partir de ' + br(BASE.inicio) + ', sem a contagem inicial.</b> Eles mostram para onde as caixas foram desde então, não o estoque real. Valores negativos quase sempre são caixas que já estavam no lugar antes do sistema, ou lançamento com origem errada.</span></div>' +
-      '<div class="pu-grupo" data-mod-id="alertas" data-pu-g="alertas">' + cabGrupo('Alertas', 'alertas') +
+      '<div class="pu-grupo" data-mod-id="alertas" data-pu-g="alertas">' + cabGrupo('Alertas', 'alertas') + fvLinha('dec_alertas', opsAl) +
       '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section></div>' +
-      '<section class="pu-box" data-mod-id="onde"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' +
+      '<section class="pu-box" data-mod-id="onde"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' + fvLinha('dec_onde', opsOnde) +
         '<div class="pu-box__corpo"><div class="pu-pilha" role="img" aria-label="' + esc(ONDE.map(function(o){ return o.nome + ' ' + f(o.n); }).join(', ')) + '">' +
           ONDE.map(function(o){ return '<div class="' + o.cls + '" style="width:' + (o.n / somaOnde * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
         '<div class="pu-onde">' + ONDE.map(function(o){
@@ -18570,12 +18736,12 @@
             neg.map(function(r){ return esc(r.nome) + ' ' + sinal(r.saldo); }).join(' · ') + '</span>' : '') +
           (semOrigem ? '<span>' + f(semOrigem) + ' caixas voltaram à Matriz sem origem registrada.</span>' : '') + '</div>' : '') +
         '</div></section>' +
-      '<section class="pu-box" data-mod-id="unid"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span>' + share('Unidades') + '</div>' +
+      '<section class="pu-box" data-mod-id="unid"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span>' + share('Unidades') + '</div>' + fvLinha('dec_unid', opsU) +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
         '<th class="esq">6 semanas</th><th class="esq">Último movimento</th><th class="esq">Situação</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
         '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que devolveu mais do que recebeu</span>' +
         '<span>semanas de ' + br(semanas[0][0]) + ' a ' + br(semanas[5][1]) + '</span></div></section>' +
-      '<section class="pu-box" data-mod-id="tempo"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">posição de ' + br(h) + ' · rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span>' + share('Há quanto tempo estão fora') + '</div>' +
+      '<section class="pu-box" data-mod-id="tempo"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">posição de ' + br(h) + ' · rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span>' + share('Há quanto tempo estão fora') + '</div>' + fvLinha('dec_tempo', opsTempo) +
         '<div class="pu-box__corpo">' + tempo + '</div></section>' +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. Taxa de 7 dias: ' + br(d7) + ' a ' + br(h) + '. Situação: em dia a partir de 80%, atenção de 60% a 80%, cobrar abaixo de 60%.</p>';
   }
@@ -18663,7 +18829,8 @@
       return h2c(alvo, {
         backgroundColor: fundo, scale: Math.min(3, Math.max(2, window.devicePixelRatio || 2)), logging: false,
         ignoreElements: function(n){
-          return n.classList && (n.classList.contains('pu-share') || n.classList.contains('pu-ctl'));
+          return n.classList && (n.classList.contains('pu-share') || n.classList.contains('pu-ctl') ||
+                                 n.classList.contains('fv'));
         }
       });
     }).then(function(canvas){
