@@ -4469,7 +4469,7 @@ console.log('\n== Painel de Ativos: juntar as linhas ==');
                'unidadesDaLinha', 'ladoDaCasa', 'agruparFluxo', 'celulasDoGrupo',
                'saldoFinalDaLinha', 'podeFiltrarPelaLinha', 'linhaDeGrupo',
                'linhaDeFluxo', 'corpoDaTabela'];
-  var SOLTAS = ['GRUPO_SEM_CASA', 'COL_DO_GRUPO', 'TIPOS_DO_CHIP', 'FV_FLUXO'];
+  var SOLTAS = ['GRUPO_SEM_CASA', 'COL_DO_GRUPO', 'TIPOS_DO_CHIP'];
   var semSolta = SOLTAS.filter(function (n) { return !varA(n); });
   ok(!semSolta.length,
     'e recortou as declara\u00e7\u00f5es soltas que o agrupar usa \u2014 faltando uma, o modo por ' +
@@ -32457,9 +32457,12 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
     'os cinco gráficos de Movimentos Gerais filtram e têm o botão');
   ok(/<div class="fv-linha" id="fvAtivos"><\/div>\s*<\/div>\s*<div id="tabelaFluxo">/.test(adm) &&
      adm.indexOf('<div class="faixa-agrupar">') < adm.indexOf('id="barraAgruparFluxo"') &&
-     adm.indexOf("barraAgruparFluxo") < adm.indexOf('id="fvAtivos"') &&
-     /FV\.botao\(fvId, fvOps/.test(adm) && /FV_FLUXO\.modo !== modo/.test(adm),
-    'o Painel de Ativos tem o filtro na faixa do "Agrupar por", à direita e separado dele (fora do bloco que some nas visões de gente), e ele peneira as linhas e os grupos');
+     /FV\.botao\('ativ_tipos'/.test(adm) && /pedido\.tipos = tiposEsc\.join\('\|'\)/.test(adm),
+    'o Painel de Ativos tem o filtro de TIPO DE CAIXA à direita do "Agrupar por", e ele vai no pedido do painel');
+  var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
+  ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,
+    'e o servidor peneira os movimentos pelos tipos pedidos — vazio é todos');
   ok(/n\.classList\.contains\('fv'\)/.test(adm),
     'a imagem compartilhada sai sem o botão — mas com a frase do filtro');
 })();

@@ -1214,6 +1214,21 @@ function loteDo(m) {
 
    A DECLARAÇÃO NÃO PRECISA SER TIRADA AQUI: quem soma passa por `ativos()`, e é lá que
    ela fica de fora, num lugar só. Esta função é sobre o que se QUER VER. */
+/* O TIPO DE CAIXA pedido pela tela (04/12/2026): `tipos` = ids separados por "|".
+   Peneira os MOVIMENTOS na porta, como `recorteTeste`: o painel inteiro (saldo corrido,
+   cartões, pessoas) sai só daqueles tipos. Vazio = todos (é filtro, não permissão). */
+function recorteTipos(dados, tipos) {
+  var pedidos = String(tipos == null ? '' : tipos).split('|')
+    .map(function (x) { return String(x).trim(); }).filter(function (x) { return !!x; });
+  if (!pedidos.length) return dados;
+  var copia = {};
+  Object.keys(dados).forEach(function (k) { copia[k] = dados[k]; });
+  copia.movimentos = (dados.movimentos || []).filter(function (m) {
+    return pedidos.indexOf(String(m.TipoCaixaID || '')) >= 0;
+  });
+  return copia;
+}
+
 function recorteTeste(dados, modo) {
   var pedidas = String(modo == null ? '' : modo).split('|')
     .map(function (x) { return String(x).trim(); })
@@ -4247,6 +4262,7 @@ function usuariosPublicos(usuarios) {
 }
 
 module.exports = {
+  recorteTipos: recorteTipos,
   perfilUsaFilial: perfilUsaFilial, filialGemea: filialGemea,
   trocarRotaPelaFilial: trocarRotaPelaFilial,
   loginUnico: loginUnico,

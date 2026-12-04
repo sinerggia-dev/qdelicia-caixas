@@ -881,11 +881,10 @@
              É UMA ESCOLHA, E NÃO O PADRÃO, como o agrupar das outras duas tabelas: quem
              abre esta tela para conferir UM dia perde a linha de vista se ela nascer
              dentro de uma gaveta fechada. -->
-        <!-- O "AGRUPAR POR" E O FILTRO DO VISUAL NA MESMA FAIXA (04/12/2026, a pedido:
-             "deveria ficar nesse local", no vão à direita do agrupar). Continuam DOIS
-             controles, com um risco entre eles — o filtro não vira parte do agrupar. E
-             a faixa é um contêiner, e não o próprio `barraAgruparFluxo`: ele some nas
-             visões de gente, e o filtro tem de ficar. -->
+        <!-- O "AGRUPAR POR" E O FILTRO DE TIPO DE CAIXA NA MESMA FAIXA (04/12/2026, a
+             pedido: "deveria ficar nesse local", no vão à direita do agrupar). São DOIS
+             controles, com um risco entre eles. A faixa é um contêiner, e não o próprio
+             `barraAgruparFluxo`: ele some nas visões de gente, e o filtro tem de ficar. -->
         <div class="faixa-agrupar">
         <div class="barra-agrupar" id="barraAgruparFluxo">
           <label for="fxAgrupar">Agrupar por</label>
@@ -3293,6 +3292,9 @@
        cartoes somariam o galpao inteiro em cima de uma tabela de tres linhas — e o corte
        de linhas do servidor vem antes, entao nem a tabela estaria certa. */
     var pedido = Q.lendo({ acao:'painel', teste:VER_TESTE });
+    /* O TIPO DE CAIXA escolhido no Painel de Ativos (ver `desenharFluxo`). */
+    var tiposEsc = typeof FV !== 'undefined' ? FV.selecionados('ativ_tipos') : [];
+    if (tiposEsc.length) pedido.tipos = tiposEsc.join('|');
     var de = document.getElementById('rtDe'), ate = document.getElementById('rtAte');
     if (de && de.value) pedido.de = de.value;
     if (ate && ate.value) pedido.ate = ate.value;
@@ -3555,9 +3557,6 @@
      algum e EVAPORARIA da tabela — menos caixas na tela do que o rodape conta, e nada
      dizendo que algo foi escondido. */
   var GRUPO_SEM_CASA = 'Fora das unidades';
-  /* O filtro do visual do Painel de Ativos em vigor: `desenharFluxo` escreve, e o
-     agrupamento em `corpoDaTabela` lê. */
-  var FV_FLUXO = null;
 
   /* GUARDADO NO NAVEGADOR de quem olha, como a ordem e a largura das colunas: e' jeito
      de ler, e nao regra da empresa. */
@@ -7772,13 +7771,7 @@
         return linhaDeFluxo(l, cs, gente, false, '');
       }).join('');
     }
-    return agruparFluxo(lista, modo).filter(function(g){
-      /* NO GRUPO POR UNIDADE A LINHA MORA EM DUAS CASAS: a peneira das linhas deixa
-         passar a perna Matriz > Maceio quando so' Maceio foi marcada, e sem este passo
-         o grupo da Matriz voltaria junto. */
-      return !FV_FLUXO || FV_FLUXO.modo !== modo || typeof FV === 'undefined' ||
-        FV.passa(FV_FLUXO.id, g.rotulo);
-    }).map(function(g){
+    return agruparFluxo(lista, modo).map(function(g){
       var aberto = !!GRUPOS_ABERTOS[g.chave];
       return linhaDeGrupo(g, cs, aberto)+
         /* AS LINHAS DE VERDADE, cada uma na sua e com tudo o que ela ja' tinha: o
@@ -8201,41 +8194,17 @@
     var podeAgrupar = !gente && !porCasa && !emCartoesPainel();
     var agrupado = podeAgrupar && FLUXO_GRUPO !== 'nenhum' && lista.length > 0;
 
-    /* ================= O FILTRO DO VISUAL (04/12/2026, a pedido) =================
-     * O mesmo `FV` de Movimentos, Vitrine e Decisão. Ele lista o que a tabela mostra
-     * como linha AGORA: o grupo escolhido em "Agrupar por" (dias, destinos, unidades…),
-     * a rota (origem > destino) sem agrupar, e o nome nas visões de gente. A lista e a
-     * escolha são de cada visão e cada agrupamento — escolher dias e trocar para
-     * "Destino" não pode esconder destinos com uma marca que era de datas.
-     * OS CARTÕES DE CIMA NÃO MUDAM: eles leem `linhasVivas()`, e são os números da
-     * página; o "total desta lista", embaixo, segue o filtro. */
-    var fvModo = porCasa ? 'unidade' : gente ? 'nome' : (agrupado ? FLUXO_GRUPO : 'rota');
-    var fvId = 'ativ_' + FLUXO_FILTRO + '_' + fvModo;
-    var fvKeys = function(l){
-      if (fvModo === 'nome') return [String(l.nome || '')];
-      var k = MODOS_GRUPO[fvModo](l);
-      if (!Array.isArray(k)) k = [k];
-      if (!k.length) k = [GRUPO_SEM_CASA];
-      return k.map(String);
-    };
-    var fvVisto = {}, fvOps = [];
-    lista.forEach(function(l){ fvKeys(l).forEach(function(k){
-      if (!fvVisto[k]) { fvVisto[k] = 1; fvOps.push(k); } }); });
-    fvOps.sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); });
-    var fvNomeModo = { nome: NOMES_GRUPO[FLUXO_FILTRO] || 'nome', unidade: 'unidade', rota: 'rota (origem > destino)',
-                       destino: 'destino', origem: 'origem', dia: 'dia' }[fvModo] || fvModo;
+    /* ================= O TIPO DE CAIXA (04/12/2026, a pedido) =================
+     * Lista suspensa de várias escolhas, no vão à direita do "Agrupar por". Peneira no
+     * SERVIDOR (`tipos` no pedido do painel, `L.recorteTipos`): o saldo corrido de cada
+     * linha conta o que veio ANTES do período, e só o servidor tem esse histórico —
+     * filtrando aqui, o Saldo final mostraria o estoque de todos os tipos ao lado da
+     * saída de um só. Cartões, chips, tabela e rodapé seguem juntos, como o período. */
     if (typeof FV !== 'undefined') {
-      if (FV.ativo(fvId)) lista = lista.filter(function(l){
-        return fvKeys(l).some(function(k){ return FV.passa(fvId, k); }); });
-      FV_FLUXO = { id: fvId, modo: fvModo };
       var fvBox = document.getElementById('fvAtivos');
-      if (fvBox) {
-        fvBox.innerHTML = FV.botao(fvId, fvOps.map(function(k){
-            return { v: k, t: /^\d{4}-\d\d-\d\d/.test(k) ? Q.dataBR(k) : k }; }),
-          function(){ desenharFluxo(); }) +
-          '<span class="fv-dica">por ' + Q.esc(String(fvNomeModo).toLowerCase()) + '</span>' +
-          (FV.aviso(fvId, fvOps.length) ? '<span class="fv-aviso">' + Q.esc(FV.aviso(fvId, fvOps.length)) + '</span>' : '');
-      }
+      var tiposCad = ((DADOS && DADOS.tipos) || []).filter(function(t){ return Q.ativo(t.Ativo); });
+      if (fvBox) fvBox.innerHTML = FV.botao('ativ_tipos', tiposCad.map(function(t){
+          return { v: t.ID, t: t.Nome }; }), function(){ carregarPainel(); }, 'Tipo de caixa');
     }
     var barraG = document.getElementById('barraAgruparFluxo');
     if (barraG) barraG.hidden = !podeAgrupar;
@@ -11156,7 +11125,7 @@
     function esc(t){ return Q.esc(String(t == null ? '' : t)); }
     /* `ops` = [{v, t}], já na ordem em que o visual mostra; `redesenhar` é chamado a
        cada marca, e o painel volta aberto (ele é redesenhado junto). */
-    function botao(id, ops, redesenhar){
+    function botao(id, ops, redesenhar, rotulo){
       ops = (ops || []).map(function(o){ return { v: String(o.v), t: o.t == null ? String(o.v) : String(o.t) }; });
       opsDe[id] = ops; ao[id] = redesenhar;
       var s = sel(id), nada = s[0] === NADA;
@@ -11167,7 +11136,8 @@
           'title="Escolher o que aparece neste visual">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
           'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"></path></svg> ' +
-          (s.length ? 'Filtro ' + n + '/' + ops.length : 'Filtrar') + '</button>' +
+          (rotulo ? esc(rotulo) + ': ' + (s.length ? n + ' de ' + ops.length : 'todos')
+                  : (s.length ? 'Filtro ' + n + '/' + ops.length : 'Filtrar')) + '</button>' +
         '<div class="multi__p fv__p"' + (abre ? '' : ' hidden') + '>' +
           '<div class="multi__acoes"><button type="button" class="mini" data-fv-todos="' + esc(id) + '">mostrar todos</button>' +
             '<button type="button" class="mini" data-fv-nada="' + esc(id) + '">desmarcar todos</button></div>' +
@@ -11226,7 +11196,8 @@
       var tot = (opsDe[c] || []).length;
       mudar(c, marcadas.length === tot ? [] : marcadas.length ? marcadas : [NADA]);
     }, true);
-    return { botao: botao, filtrar: filtrar, passa: passa, ativo: ativo, aviso: aviso, NADA: NADA };
+    return { botao: botao, filtrar: filtrar, passa: passa, ativo: ativo, aviso: aviso, NADA: NADA,
+             selecionados: sel };
   })();
   window.FV = FV;
 

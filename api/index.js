@@ -158,7 +158,8 @@ async function rotaGet(p) {
          da filial ve' so' o que toca a filial dele — ver `recorteLocais`. */
       return { ok: true, painel: L.painel(
                  L.recorteBases(
-                   L.recorteLancamentos(L.recorteTeste(d, p.teste), d.usuarios, p.quem),
+                   L.recorteLancamentos(L.recorteTipos(L.recorteTeste(d, p.teste), p.tipos),
+                     d.usuarios, p.quem),
                    L.acharUsuario(d.usuarios, p.quem)),
                  null, { de: p.de, ate: p.ate }) };
     /* O SALDO DE UM LUGAR, e mais nada. Ele fica FORA do recorte por pessoa, e isto e

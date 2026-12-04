@@ -163,7 +163,12 @@ mostrado; nada escolhido = todos; todos desmarcados guarda `__nada__` e o visual
 vazio pelo filtro. **Filtra os dados, não o DOM**: os totais do visual somam só o que aparece. Em
 Movimentos entra antes do corte em seis e do rank. Guardado no `localStorage`
 (`qdc_filtro_visual`). A imagem compartilhada sai sem o botão e com a frase "filtro: N de M".
-Painel de Ativos e Painel ficaram de fora (tabelas com filtros próprios).
+No **Painel de Ativos** o que entrou (04/12, a pedido) foi um filtro de **Tipo de caixa**, no vão à
+direita do "Agrupar por" (`#fvAtivos`, dentro de `.faixa-agrupar`), pela mesma peça `FV` com rótulo.
+Ele vai no pedido (`tipos`) e o servidor peneira os movimentos na porta (`L.recorteTipos`), porque o
+saldo corrido depende do histórico anterior ao período. Como o período, vale para o `PAINEL`
+inteiro, inclusive a aba Painel. Uma primeira versão genérica ali ("filtrar as linhas") foi
+desfeita: não era o pedido.
 
 ## Backup (03/12/2026, a pedido)
 
