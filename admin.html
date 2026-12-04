@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=fd991cbe">
+<link rel="stylesheet" href="styles.css?v=7556a9e9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -652,6 +652,10 @@
            as bases DESTA pessoa. Escritas aqui, elas ofereciam a Base Producao para quem
            esta' marcado so' na Base Teste — foi o defeito relatado. -->
       <select id="verTestePainel" class="sel-teste" data-verteste data-bases="mov"></select>
+      <!-- TIPO DE CAIXA: o MESMO filtro do Painel de Ativos (`ativ_tipos`), e não um a mais —
+           as duas páginas leem o mesmo `painel`, que o servidor já peneira pelo tipo. Dois
+           filtros para o mesmo pedido brigariam. -->
+      <div class="fv-slot" id="fvPainelRotas"></div>
       <span class="dica">Lançamento de teste é o de quem tem <b>teste</b> no perfil. Ele conta no saldo como qualquer outro — isto aqui só separa a leitura.</span>
     </div>
     <div class="kpis" id="kpis"></div>
@@ -1581,6 +1585,10 @@
                a vista que na maioria das vezes nao faz nada ensina errado o que os
                outros desta barra fazem — e faz duvidar se a tela estava filtrada quando
                ela nao estava. -->
+          <!-- TIPO DE CAIXA (04/12/2026, a pedido): a mesma peça `FV` dos painéis, e o MESMO
+               filtro nas duas telas de motorista (`mot_tipos`) — elas dividem os pares e o
+               Limpar. Peneira os lançamentos antes de virarem par (`desenharDecl`). -->
+          <div class="bt-campo bt-campo--fv"><label>Tipo de caixa</label><div class="fv-slot" id="fvDecl"></div></div>
           <button class="btn sec" id="btnLimparDecl" type="button" hidden
                   style="flex:0 0 auto;white-space:nowrap">Limpar filtros</button>
         </div>
@@ -1797,6 +1805,7 @@
         <!-- O MESMO BOTAO DA OUTRA TELA. As duas dividem os filtros e a funcao que os
              limpa; posto so' numa delas, a diferenca entre as duas viraria a proxima
              pergunta. -->
+        <div class="bt-campo bt-campo--fv"><label>Tipo de caixa</label><div class="fv-slot" id="fvLancMot"></div></div>
         <button class="btn sec" id="btnLimparLancMot" type="button" hidden
                 style="flex:0 0 auto;white-space:nowrap">Limpar filtros</button>
       </div>
@@ -3328,8 +3337,16 @@
      o painel voltar da rede completo e voltar do cache faltando um quadro.
 
      `montarDobras` vem antes: é ele que cria a aba onde cada quadro escreve o resumo. */
+  /* O tipo de caixa de Movimentos Rotas é o MESMO `ativ_tipos` do Painel de Ativos. */
+  function pintarFvRotas(){
+    var fvR = document.getElementById('fvPainelRotas');
+    if (fvR && typeof FV !== 'undefined') fvR.innerHTML = FV.botao('ativ_tipos',
+      ((DADOS && DADOS.tipos) || []).filter(function(t){ return Q.ativo(t.Ativo); })
+        .map(function(t){ return { v: t.ID, t: t.Nome }; }),
+      function(){ carregarPainel(); }, 'Tipo de caixa');
+  }
   function desenharPainel(){
-    montarDobras();
+    montarDobras(); pintarFvRotas();
     desenharRotas(); desenharKpis(); desenharFluxo();
     desenharTabelaPainel(); desenharGalpoes(); desenharAgingGeral();
   }
@@ -5634,10 +5651,24 @@
   }
 
   function algumFiltroPares(){
-    return camposDoFiltroPares().some(function(id){ return !!valorFiltro(id); });
+    return camposDoFiltroPares().some(function(id){ return !!valorFiltro(id); }) ||
+      (typeof FV !== 'undefined' && FV.ativo(FV_MOT));
+  }
+
+  /* O TIPO DE CAIXA DAS TELAS DE MOTORISTA: um filtro só, desenhado nas duas. */
+  var FV_MOT = 'mot_tipos';
+  function pintarFvPares(){
+    if (typeof FV === 'undefined') return;
+    var ops = ((DADOS && DADOS.tipos) || []).filter(function(t){ return Q.ativo(t.Ativo); })
+      .map(function(t){ return { v: t.ID, t: t.Nome }; });
+    ['fvDecl', 'fvLancMot'].forEach(function(id){
+      var b = document.getElementById(id);
+      if (b) b.innerHTML = FV.botao(FV_MOT, ops, function(){ desenharDecl(); }, '', 'Todos os tipos');
+    });
   }
 
   function mostrarLimparPares(){
+    if (typeof pintarFvPares === 'function') pintarFvPares();
     [['btnLimparDecl', TELA_DECL], ['btnLimparLancMot', TELA_LANC]].forEach(function(par){
       var bt = document.getElementById(par[0]);
       if (!bt) return;
@@ -5663,6 +5694,7 @@
       var cx = e.parentNode;
       if (cx && cx.classList && cx.classList.contains('multi')) pintarMulti(cx);
     });
+    if (typeof FV !== 'undefined') FV.limpar(FV_MOT);
     /* O ATALHO DO DIA APAGA JUNTO: as datas deixaram de ser as dele, e um "Hoje" aceso
        sobre um periodo vazio diz uma coisa com a tabela mostrando outra. */
     [TELA_DECL === TELA_PARES ? 'dcHoje' : 'lmHoje'].forEach(function(id){
@@ -5676,6 +5708,7 @@
   function carregarDecl(){
     var box = document.getElementById(TELA_PARES.box);
     if (!box) return;
+    if (typeof pintarFvPares === 'function') pintarFvPares();
     var f = filtroDecl();
     /* SEM BASE ESCOLHIDA A TELA NÃO PERGUNTA NADA. Carregar "todas" por omissão seria
        abrir os dois livros para quem não pediu nem um — e no dia em que houver um
@@ -6567,7 +6600,10 @@
     if (!box) return;
     var DEFS = defsDecl();
 
-    PARES = montarPares(DECLS);
+    /* O TIPO DE CAIXA PENEIRA OS LANÇAMENTOS, antes do par: um par junta vários tipos,
+       e cortá-lo depois deixaria "Conferido" de um tipo contra "Declarado" de outro. */
+    PARES = montarPares(typeof FV === 'undefined' ? DECLS :
+      FV.filtrar(FV_MOT, DECLS, function(m){ return m.tipoCaixaId; }));
     /* A SITUAÇÃO SE FILTRA DEPOIS DO PAR, e não antes: ela nasce da comparação, e
        peneirar os lançamentos por ela seria peneirar por uma resposta que ainda não
        existe. */
@@ -11227,8 +11263,10 @@
       var tot = (opsDe[c] || []).length;
       mudar(c, marcadas.length === tot ? [] : marcadas.length ? marcadas : [NADA]);
     }, true);
+    /* APAGA SEM REDESENHAR: quem chama (um "Limpar filtros") já redesenha a tela. */
+    function limpar(id){ delete est[id]; guardar(); }
     return { botao: botao, filtrar: filtrar, passa: passa, ativo: ativo, aviso: aviso, NADA: NADA,
-             selecionados: sel };
+             selecionados: sel, limpar: limpar };
   })();
   window.FV = FV;
 

@@ -172,6 +172,10 @@ desfeita: não era o pedido.
 Em **Movimentos Gerais** o tipo de caixa fica na barra, logo depois da busca (`#caixaRapidaMov`), e
 não é filtro novo: espelha o `mvCaixa` da gaveta nos dois sentidos (`espelharCaixa()`), e é o
 `mvCaixa` que vai no pedido. Dois campos com escolhas próprias para o mesmo recorte brigariam.
+Nas telas de motorista (**Movimentos Motoristas** e **Lançamento Motorista**) o tipo de caixa é um
+`FV` só, `mot_tipos`, desenhado nas duas depois da busca (`pintarFvPares`): peneira os lançamentos
+**antes** de virarem par, entra no `algumFiltroPares` e sai no Limpar (`FV.limpar`). Em **Movimentos
+Rotas** o botão é o mesmo `ativ_tipos` do Painel de Ativos — as duas páginas leem o mesmo `painel`.
 
 ## Backup (03/12/2026, a pedido)
 

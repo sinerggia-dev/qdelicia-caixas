@@ -23012,8 +23012,8 @@ console.log('\n== o editor de falas para a demonstracao ==');
   ok(barraHtml.indexOf('class="periodo-linha') < 0,
     'e não há wrapper entre a barra e os campos — um flex que quebra dentro de outro ' +
     'que quebra não cabe numa linha só de forma confiável', barraHtml.slice(0, 160));
-  ok((barraHtml.match(/class="bt-campo/g) || []).length === 3,
-    'os três campos — De, Até e Buscar — são filhos diretos da barra',
+  ok((barraHtml.match(/class="bt-campo/g) || []).length === 4,
+    'os quatro campos — De, Até, Buscar e Tipo de caixa — são filhos diretos da barra',
     (barraHtml.match(/class="bt-campo/g) || []).length);
   ok(!!chip && chip['text-overflow'] === 'ellipsis' && chip['overflow'] === 'hidden',
     'e o que não couber dele vira reticências, em vez de vazar por cima dos botões',
@@ -32465,6 +32465,13 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
      /if \(deRapida\) porEscolha\(g, escolhaDe\(r\)\); else porEscolha\(r, escolhaDe\(g\)\);/.test(adm) &&
      /function carregarMovimentos\(\)\{[\s\S]{0,200}espelharCaixa\(false\);/.test(adm),
     'em Movimentos Gerais o tipo de caixa fica ao lado da busca e espelha o "Caixa" da gaveta nos dois sentidos — um filtro só, que é o que vai no pedido');
+  ok(adm.indexOf('id="dcBusca"') < adm.indexOf('id="fvDecl"') && adm.indexOf('id="fvDecl"') < adm.indexOf('id="btnLimparDecl"') &&
+     adm.indexOf('id="lmBusca"') < adm.indexOf('id="fvLancMot"') && adm.indexOf('id="fvLancMot"') < adm.indexOf('id="btnLimparLancMot"') &&
+     /FV\.filtrar\(FV_MOT, DECLS, function\(m\)\{ return m\.tipoCaixaId; \}\)/.test(adm) &&
+     /FV\.ativo\(FV_MOT\)/.test(adm) && /FV\.limpar\(FV_MOT\)/.test(adm),
+    'Movimentos Motoristas e Lançamento Motorista têm o tipo de caixa ao lado da busca, um filtro só para as duas, que peneira os lançamentos antes do par, acende e apaga com o Limpar');
+  ok(/id="verTestePainel"[^\n]*\n[\s\S]{0,400}id="fvPainelRotas"/.test(adm) && /function pintarFvRotas\(\)\{[\s\S]{0,120}FV\.botao\('ativ_tipos'/.test(adm),
+    'Movimentos Rotas tem o tipo de caixa, e é o MESMO filtro do Painel de Ativos — os dois leem o mesmo painel');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,

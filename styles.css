@@ -5157,3 +5157,8 @@ tr.lin-item > td:first-child{padding-left:30px;
 }
 /* O tipo de caixa da barra de Movimentos usa a casca do mês/ano, um pouco mais larga. */
 .caixa-rapida{width:170px}
+/* O tipo de caixa dentro da barra de filtros das telas de motorista: a mesma altura dos
+   campos de data e da busca (36px), na largura do campo. */
+.bt-campo--fv .fv{display:block}
+.bt-campo--fv .fv .fv__b{display:flex;align-items:center;width:100%;max-width:none;min-height:36px;height:36px}
+#fvPainelRotas .fv__b{min-height:34px;height:34px}
