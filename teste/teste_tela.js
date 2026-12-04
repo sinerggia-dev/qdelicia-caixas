@@ -32455,10 +32455,12 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   ok(/fvG\('dia'/.test(adm) && /fvG\('trecho'/.test(adm) && /fvG\('motorista'/.test(adm) &&
      /fvG\('quem'/.test(adm) && /fvG\('caixa'/.test(adm) && /FV\.botao\(fvId/.test(adm),
     'os cinco gráficos de Movimentos Gerais filtram e têm o botão');
-  ok(/<div class="fv-linha" id="fvAtivos"><\/div>\s*<\/div>\s*<div id="tabelaFluxo">/.test(adm) &&
+  ok(adm.indexOf('id="btnHojeFluxo"') < adm.indexOf('<div class="faixa-agrupar">') &&
      adm.indexOf('<div class="faixa-agrupar">') < adm.indexOf('id="barraAgruparFluxo"') &&
+     adm.indexOf('id="barraAgruparFluxo"') < adm.indexOf('id="fvAtivos"') &&
+     adm.indexOf('id="fvAtivos"') < adm.indexOf('<div id="tabelaFluxo">') &&
      /FV\.botao\('ativ_tipos'/.test(adm) && /pedido\.tipos = tiposEsc\.join\('\|'\)/.test(adm),
-    'o Painel de Ativos tem o filtro de TIPO DE CAIXA à direita do "Agrupar por", e ele vai no pedido do painel');
+    'o Painel de Ativos tem o "Agrupar por" e o filtro de TIPO DE CAIXA na linha do Hoje, e o filtro vai no pedido do painel');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,

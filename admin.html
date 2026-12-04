@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=6c88acc3">
+<link rel="stylesheet" href="styles.css?v=e46fb35e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -872,6 +872,24 @@
             <button class="chip-hoje" type="button" id="btnHojeFluxo" data-dias="1"
                     aria-pressed="false">Hoje</button>
           </div>
+          <!-- NA LINHA DO CADEADO E DO HOJE (04/12/2026, a pedido): o "Agrupar por" e o
+               Tipo de caixa sobem para cá, alinhados ao centro, e a tabela ganha uma faixa
+               de altura. -->
+          <div class="faixa-agrupar">
+          <div class="barra-agrupar" id="barraAgruparFluxo">
+            <label for="fxAgrupar">Agrupar por</label>
+            <select id="fxAgrupar">
+              <option value="nenhum">Sem agrupar — uma linha por dia</option>
+              <option value="rota">Rota — origem e destino</option>
+              <option value="destino">Destino</option>
+              <option value="origem">Origem</option>
+              <option value="unidade">Unidade — uma linha por casa</option>
+              <option value="dia">Dia</option>
+            </select>
+            <span class="barra-agrupar__n" id="fxAgruparN"></span>
+          </div>
+          <div class="fv-linha" id="fvAtivos"></div>
+          </div>
         </div>
         <!-- JUNTAR AS LINHAS. A tabela é um extrato: uma linha por DIA e por trajeto,
              que é o que se precisa para conferir um lançamento. A pergunta que faltava
@@ -885,21 +903,6 @@
              pedido: "deveria ficar nesse local", no vão à direita do agrupar). São DOIS
              controles, com um risco entre eles. A faixa é um contêiner, e não o próprio
              `barraAgruparFluxo`: ele some nas visões de gente, e o filtro tem de ficar. -->
-        <div class="faixa-agrupar">
-        <div class="barra-agrupar" id="barraAgruparFluxo">
-          <label for="fxAgrupar">Agrupar por</label>
-          <select id="fxAgrupar">
-            <option value="nenhum">Sem agrupar — uma linha por dia</option>
-            <option value="rota">Rota — origem e destino</option>
-            <option value="destino">Destino</option>
-            <option value="origem">Origem</option>
-            <option value="unidade">Unidade — uma linha por casa</option>
-            <option value="dia">Dia</option>
-          </select>
-          <span class="barra-agrupar__n" id="fxAgruparN"></span>
-        </div>
-        <div class="fv-linha" id="fvAtivos"></div>
-        </div>
         <div id="tabelaFluxo"><div class="vazio">Carregando…</div></div>
       </div>
     </div>
