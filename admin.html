@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=e46fb35e">
+<link rel="stylesheet" href="styles.css?v=fd991cbe">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -1095,6 +1095,11 @@
           <button class="busca-mov__x" type="button" id="mvBuscaX" hidden
                   aria-label="Limpar a busca">✕</button>
         </div>
+        <!-- TIPO DE CAIXA À VISTA (04/12/2026, a pedido), ao lado da busca. Não é um
+             filtro a mais: é o MESMO "Caixa" da gaveta (`mvCaixa`), espelhado nos dois
+             sentidos por `espelharCaixa()` — dois campos para o mesmo recorte, cada um
+             com a sua escolha, mostrariam um filtro que não está valendo. -->
+        <div class="mes-rapido caixa-rapida"><select id="caixaRapidaMov" multiple data-multi aria-label="Filtrar por tipo de caixa"></select></div>
       </div>
       <!-- A TARJA DE TRÊS, só no celular, e ACIMA das abas de propósito: por estar
            fora delas, os três números continuam na tela com a Lista aberta. Dentro de
@@ -3177,6 +3182,11 @@
     /* Em ordem de nome, como a coluna CAIXA da tabela: procurar "CX G" numa lista em
        ordem de cadastro custa uma varredura toda vez. */
     document.getElementById('mvCaixa').innerHTML = '<option value="">Todas</option>' +
+      Q.ordenarPorNome(DADOS.tipos||[]).map(function(t){
+        return '<option value="'+t.ID+'">'+Q.esc(t.Nome)+'</option>';
+      }).join('');
+    var cxR = document.getElementById('caixaRapidaMov');
+    if (cxR) cxR.innerHTML = '<option value="">Tipo de caixa</option>' +
       Q.ordenarPorNome(DADOS.tipos||[]).map(function(t){
         return '<option value="'+t.ID+'">'+Q.esc(t.Nome)+'</option>';
       }).join('');
@@ -10491,7 +10501,22 @@
     ligarMultis();
   }
   ligarMesRapido();
+  /* O ESPELHO DO TIPO DE CAIXA: a escolha mora em `mvCaixa` (é ele que vai no pedido,
+     no CSV e no apagar); o botão da barra só mostra e escreve nele. */
+  function espelharCaixa(deRapida){
+    var g = document.getElementById('mvCaixa'), r = document.getElementById('caixaRapidaMov');
+    if (!g || !r) return;
+    if (deRapida) porEscolha(g, escolhaDe(r)); else porEscolha(r, escolhaDe(g));
+    ligarMultis();
+  }
+  (function(){
+    var r = document.getElementById('caixaRapidaMov');
+    if (r) r.addEventListener('change', function(){ espelharCaixa(true); carregarMovimentos(); });
+  })();
   function carregarMovimentos(){
+    /* Toda leitura começa pondo o botão da barra igual à gaveta: Limpar, mudança na
+       gaveta e escolha guardada passam todas por aqui. */
+    espelharCaixa(false);
     var box = document.getElementById('tabelaMov');
     box.innerHTML = '<div class="vazio">Carregando…</div>';
     var f = filtroExclusao();   // o mesmo recorte que a lista, o CSV e o apagar usam

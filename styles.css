@@ -5155,3 +5155,5 @@ tr.lin-item > td:first-child{padding-left:30px;
   .barra-trava > .faixa-agrupar .barra-agrupar{flex-wrap:nowrap}
   .barra-trava > .faixa-agrupar .barra-agrupar select{flex:0 0 auto;width:auto}
 }
+/* O tipo de caixa da barra de Movimentos usa a casca do mês/ano, um pouco mais larga. */
+.caixa-rapida{width:170px}

@@ -32461,6 +32461,10 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
      adm.indexOf('id="fvAtivos"') < adm.indexOf('<div id="tabelaFluxo">') &&
      /FV\.botao\('ativ_tipos'/.test(adm) && /pedido\.tipos = tiposEsc\.join\('\|'\)/.test(adm),
     'o Painel de Ativos tem o "Agrupar por" e o filtro de TIPO DE CAIXA na linha do Hoje, e o filtro vai no pedido do painel');
+  ok(adm.indexOf('id="buscaMov"') < adm.indexOf('id="caixaRapidaMov"') &&
+     /if \(deRapida\) porEscolha\(g, escolhaDe\(r\)\); else porEscolha\(r, escolhaDe\(g\)\);/.test(adm) &&
+     /function carregarMovimentos\(\)\{[\s\S]{0,200}espelharCaixa\(false\);/.test(adm),
+    'em Movimentos Gerais o tipo de caixa fica ao lado da busca e espelha o "Caixa" da gaveta nos dois sentidos — um filtro só, que é o que vai no pedido');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,
