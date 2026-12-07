@@ -10330,7 +10330,7 @@ console.log('\n== o seletor de Ajuste obedece a lista de locais ==');
   /* E só em Ajuste e Perda: a peneira entra nesses dois campos e em mais nenhum.
      Sem a guarda do tipo, o aviso apareceria em Saída e Transferência, onde o seletor
      NÃO foi peneirado — a mesma mentira, na direção contrária. */
-  ok(/\(tipo === 'AJUSTE' \|\| tipo === 'PERDA'\) && escondidos > 0/.test(aviso),
+  ok(/\(tipo === 'AJUSTE' \|\| tipo === 'PERDA' \|\| tipo === 'COMPRA'\) && escondidos > 0/.test(aviso),
     'e só nos dois tipos em que a peneira entra — em Saída o seletor não é peneirado, ' +
     'e anunciar um recorte ali é a mesma mentira ao contrário', aviso);
   ok(/nomes\.join/.test(aviso),
@@ -10338,7 +10338,8 @@ console.log('\n== o seletor de Ajuste obedece a lista de locais ==');
     'pessoa sem saber se falta cadastro ou falta permissão');
   ok(/Cadastros/.test(aviso),
     'e diz onde se resolve — aviso que descreve o problema e cala é metade do recado');
-  ok(/avisarAjusteRestrito\(t, todos\)/.test(adm),
+  ok(/avisarAjusteRestrito\(t, t==='COMPRA' \? internos : todos\)/.test(adm) &&
+     /t==='COMPRA'\)\{ document\.getElementById\('lcDestino'\)\.innerHTML=opcoes\(soOsQueAjusto\(internos\)\)/.test(adm),
     'e ele é reescrito a cada troca de tipo, junto com o seletor que ele explica — e ' +
     'recebe a MESMA lista que o seletor oferece, senão compararia com outra coisa');
 

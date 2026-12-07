@@ -1969,6 +1969,14 @@ function nomesDaLinha(m, motoristas, fornecedores, locais) {
   };
 }
 
+/* OS MOTIVOS DE AJUSTE que existem. Lista fechada: texto livre aqui viraria um motivo
+   por grafia, e o relatório de compras perderia as linhas escritas diferente. */
+var MOTIVOS_AJUSTE = ['COMPRA'];
+function motivoDoAjuste(v) {
+  var m = String(v || '').trim().toUpperCase();
+  return MOTIVOS_AJUSTE.indexOf(m) >= 0 ? m : '';
+}
+
 function montarMovimento(p, ctx) {
   var tipo = String(p.tipo || '').toUpperCase();
   if (TIPOS_MOV.indexOf(tipo) < 0) return { ok: false, erro: 'Tipo de movimento inválido: ' + tipo };
@@ -1976,9 +1984,14 @@ function montarMovimento(p, ctx) {
   var itens = p.itens;
   if (typeof itens === 'string') { try { itens = JSON.parse(itens); } catch (e) { itens = null; } }
   if (!itens || !itens.length) itens = [{ tipoCaixaId: p.tipoCaixaId, qtd: p.qtd }];
+  /* COMPRA DE CAIXAS é um AJUSTE com motivo: no razão credita o destino como qualquer
+     ajuste — saldo, aging e extrato não precisam de conta nova —, e o motivo separa a
+     caixa comprada da correção de saldo. Só vale em AJUSTE; em outro tipo, é ignorado. */
+  var motivo = tipo === 'AJUSTE' ? motivoDoAjuste(p.motivo) : '';
   // Ajuste aceita negativo (corrigir saldo inicial errado); os outros, só positivo.
+  // Compra também só positivo: não se compra caixa a menos.
   itens = itens.filter(function (i) {
-    return tipo === 'AJUSTE' ? Number(i.qtd) !== 0 : Number(i.qtd) > 0;
+    return tipo === 'AJUSTE' && !motivo ? Number(i.qtd) !== 0 : Number(i.qtd) > 0;
   });
   if (!itens.length) return { ok: false, erro: 'Informe a quantidade de caixas.' };
 
@@ -2071,6 +2084,7 @@ function montarMovimento(p, ctx) {
          coluna Motorista da mesma linha, as duas plausiveis. Ignorando o pedido, o pior
          caso vira uma coluna VAZIA, que se ve'. */
       Fornecedor: String((ctx && ctx.fornecedor) || '').trim() || null,
+      Motivo: motivo || null,
       Rota: String(p.rota || '').trim() || null,
       AssinaturaURL: ctx.assinaturaUrl || null,
       FotoURL: ctx.fotoUrl || null,
@@ -3039,12 +3053,12 @@ function cicloDaCarga(movimentos, fornecedores, locais) {
    e capaz de devolver, nos dois sentidos.
 
    A ordem e a do ciclo da caixa, e nao alfabetica: saiu, voltou em parte, voltou. */
-var SITUACOES = ['Enviada', 'Transferida', 'Parcial', 'Devolvida', 'Perda', 'Ajuste'];
+var SITUACOES = ['Enviada', 'Transferida', 'Parcial', 'Devolvida', 'Perda', 'Ajuste', 'Compra'];
 
 function rotuloCiclo(m, e) {
   if (m.Tipo === 'DEVOLUCAO') return 'Devolvida';
   if (m.Tipo === 'PERDA') return 'Perda';
-  if (m.Tipo === 'AJUSTE') return 'Ajuste';
+  if (m.Tipo === 'AJUSTE') return m.Motivo === 'COMPRA' ? 'Compra' : 'Ajuste';
   if (e && e.cheio) return 'Devolvida';
   if (e && e.parcial) return 'Parcial';
   return m.Tipo === 'TRANSFERENCIA' ? 'Transferida' : 'Enviada';
@@ -4058,7 +4072,7 @@ function descricao(m, mLocais, localId) {
       return String(m.DestinoID) === localId
         ? 'Transferência recebida de ' + nomeOutro : 'Transferência enviada para ' + nomeOutro;
     case 'PERDA': return 'Baixa de caixas (perda)' + (m.Obs ? ' — ' + m.Obs : '');
-    case 'AJUSTE': return 'Ajuste de saldo' + (m.Obs ? ' — ' + m.Obs : '');
+    case 'AJUSTE': return (m.Motivo === 'COMPRA' ? 'Compra de caixas' : 'Ajuste de saldo') + (m.Obs ? ' — ' + m.Obs : '');
     default: return m.Tipo;
   }
 }
@@ -4339,5 +4353,5 @@ module.exports = {
   ehVolante: ehVolante,
   OPERACOES: OPERACOES, operacaoDoTipo: operacaoDoTipo, podeOperacao: podeOperacao,
   ABAS: ABAS, podeAba: podeAba,
-  SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo
+  SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste
 };

@@ -5701,6 +5701,32 @@ console.log('\n== a correcao recebe um mapa de nomes para cada campo ==');
  * oferece algo que nao existe, ou esconde algo que existe. A varredura abaixo cobre TODA
  * combinacao de tipo e ciclo, que e um espaco pequeno o bastante para ser exaustivo.
  * ------------------------------------------------------------------------- */
+console.log('\n== compra de caixas: um AJUSTE com motivo ==');
+{
+  const F = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const S = require(path.join(__dirname, '..', 'api', '_supabase.js'));
+  const ctx = () => ({ movimentos: [], agora: new Date(2026, 11, 7, 10) });
+  const base = { tipo: 'AJUSTE', destinoId: 'L001', usuarioId: 'U001', perfil: 'ESCRITORIO' };
+  const c = F.montarMovimento(Object.assign({ motivo: 'compra', itens: [{ tipoCaixaId: 'T001', qtd: 200 }, { tipoCaixaId: 'T002', qtd: -5 }] }, base), ctx());
+  const linhas = c.linhas || c.movimentos || [];
+  ok(c.ok !== false && linhas.length === 1 && linhas[0].Motivo === 'COMPRA' && linhas[0].Tipo === 'AJUSTE' && linhas[0].DestinoID === 'L001',
+    'a compra grava como AJUSTE no destino, com motivo COMPRA — e a linha negativa cai: não se compra caixa a menos', c);
+  const a = F.montarMovimento(Object.assign({ itens: [{ tipoCaixaId: 'T001', qtd: -5 }] }, base), ctx());
+  const la = a.linhas || a.movimentos || [];
+  ok(la.length === 1 && la[0].Motivo === null,
+    'e o ajuste comum continua aceitando negativo, sem motivo', a);
+  const x = F.montarMovimento({ tipo: 'SAIDA', origemId: 'L001', destinoId: 'L016', motivo: 'COMPRA', itens: [{ tipoCaixaId: 'T001', qtd: 3 }] }, ctx());
+  ok(((x.linhas || x.movimentos || [])[0] || {}).Motivo === null && F.motivoDoAjuste('qualquer') === '',
+    'motivo fora de AJUSTE, ou fora da lista, é ignorado');
+  ok(F.rotuloCiclo({ Tipo: 'AJUSTE', Motivo: 'COMPRA' }) === 'Compra' && F.rotuloCiclo({ Tipo: 'AJUSTE' }) === 'Ajuste',
+    'na lista de Movimentos ela aparece como "Compra", e o ajuste continua "Ajuste"');
+  if (S.MOV) {
+    ok(!('motivo' in S.MOV.para({ Tipo: 'SAIDA', Motivo: null })) && S.MOV.para({ Motivo: 'COMPRA' }).motivo === 'COMPRA' &&
+       S.MOV.de({ motivo: 'COMPRA', tipo: 'ajuste' }).Motivo === 'COMPRA',
+      'o tradutor só manda `motivo` quando há — sem a coluna migrada, a saída do galpão continua gravando');
+  }
+}
+
 console.log('\n== a lista de status e a mesma dos dois lados ==');
 {
   /* O `F` la de cima esta preso ao bloco dele; aqui a regra vem do modulo. */
@@ -5710,6 +5736,8 @@ console.log('\n== a lista de status e a mesma dos dois lados ==');
                   { cheio: true, parcial: true }];
   const produzidos = {};
   TIPOS.forEach((t) => CICLOS.forEach((c) => { produzidos[F.rotuloCiclo({ Tipo: t }, c)] = 1; }));
+  /* A compra é um AJUSTE com motivo — o único rótulo que depende de outra coluna. */
+  produzidos[F.rotuloCiclo({ Tipo: 'AJUSTE', Motivo: 'COMPRA' })] = 1;
 
   const sobrando = Object.keys(produzidos).filter((r) => F.SITUACOES.indexOf(r) < 0);
   ok(sobrando.length === 0,

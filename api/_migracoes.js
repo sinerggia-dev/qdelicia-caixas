@@ -1137,5 +1137,13 @@ module.exports = [
       "update public.usuarios set destinos = destinos || '[\"L021\"]'::jsonb where destinos @> '[\"L013\"]'::jsonb and not (destinos @> '[\"L021\"]'::jsonb);",
       "update public.usuarios set retornos = retornos || '[\"L021\"]'::jsonb where retornos @> '[\"L013\"]'::jsonb and not (retornos @> '[\"L021\"]'::jsonb);"
     ].join('\n')
+  },
+  /* COMPRA DE CAIXAS (07/12/2026, a pedido). No razão a compra é um AJUSTE — credita o
+     destino, com a mesma conta de sempre —, e esta coluna diz POR QUE ele existe. Assim
+     "quanto compramos" vira uma pergunta ao banco, e não uma busca no texto da observação. */
+  {
+    id: '2026-12-07-movimentos-motivo',
+    nota: 'movimentos.motivo: separa a compra de caixas (AJUSTE com motivo COMPRA) do ajuste comum',
+    sql: 'alter table public.movimentos add column if not exists motivo text;'
   }
 ];

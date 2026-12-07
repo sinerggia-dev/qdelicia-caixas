@@ -177,6 +177,16 @@ Nas telas de motorista (**Movimentos Motoristas** e **Lançamento Motorista**) o
 **antes** de virarem par, entra no `algumFiltroPares` e sai no Limpar (`FV.limpar`). Em **Movimentos
 Rotas** o botão é o mesmo `ativ_tipos` do Painel de Ativos — as duas páginas leem o mesmo `painel`.
 
+## Compra de caixas (07/12/2026, a pedido)
+
+Em **Ajuste Estoque**, o Tipo de lançamento ganhou **Compra de caixas**. No razão ela é um
+**AJUSTE** — credita o destino, e saldo, aging, extrato e painel não precisaram de conta nova —,
+com a coluna `movimentos.motivo = 'COMPRA'` (migração `2026-12-07-movimentos-motivo`) dizendo por
+que ele existe. Lista fechada em `L.MOTIVOS_AJUSTE`; fora de AJUSTE o motivo é ignorado. Só aceita
+número positivo, e o destino oferece só galpão e filial. Aparece como **"Compra"** no Status de
+Movimentos e "Compra de caixas" no extrato. O tradutor só manda `motivo` quando há: sem a coluna
+migrada, só a compra falha — a saída do galpão continua gravando.
+
 ## Backup (03/12/2026, a pedido)
 
 O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos

@@ -486,6 +486,8 @@ var MOV = {
       /* COPIA do cadastro no instante do lancamento, como o motorista e a placa:
          renomear um fornecedor nao reescreve o que um romaneio de agosto diz. */
       Fornecedor: r.fornecedor || '',
+      /* POR QUE o ajuste existe: '' = ajuste comum; 'COMPRA' = caixa comprada. */
+      Motivo: r.motivo || '',
       Rota: r.rota || '', Teste: r.teste === true,
       Declaracao: r.declaracao === true,
       /* Date, e não o texto cru: `iso()` só sabe formatar Date, e devolve string vazia
@@ -528,6 +530,10 @@ var MOV = {
        quando o cadastro muda. Repintar um carro não reescreve o que já saiu. */
     pos('Veiculo', 'veiculo', nulo);
     pos('Fornecedor', 'fornecedor', nulo);
+    /* SÓ VAI QUANDO HÁ MOTIVO. Mandando `motivo: null` em toda linha, um banco em que a
+       migração da coluna ainda não rodou recusaria TODO lançamento — inclusive a saída do
+       galpão, que nada tem com compra. Assim só a compra depende da coluna nova. */
+    if (o.Motivo) r.motivo = String(o.Motivo);
     pos('Teste', 'teste', bool);
     pos('Declaracao', 'declaracao', bool);
     pos('Rota', 'rota', nulo);

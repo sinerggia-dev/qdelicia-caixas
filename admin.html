@@ -943,6 +943,10 @@
                Aqui ficam só as duas que são decisão de escritório. -->
           <select id="lcTipo">
             <option value="AJUSTE">Ajuste / saldo inicial</option>
+            <!-- COMPRA DE CAIXAS (07/12/2026, a pedido): vai ao servidor como AJUSTE com
+                 `motivo: 'COMPRA'` — credita o destino, só número positivo, e o motivo
+                 separa a caixa comprada da correção de saldo nos relatórios. -->
+            <option value="COMPRA">Compra de caixas — entra no estoque</option>
             <option value="PERDA">Baixa de perda — some do saldo do cliente</option>
           </select>
         </div>
@@ -9763,7 +9767,9 @@
        governa, e por isso a peneira entra so nestes dois campos. */
     else if (t==='PERDA'){ document.getElementById('lcOrigem').innerHTML=opcoes(soOsQueAjusto(todos)); wd.style.display='none'; }
     else if (t==='AJUSTE'){ document.getElementById('lcDestino').innerHTML=opcoes(soOsQueAjusto(todos)); wo.style.display='none'; }
-    avisarAjusteRestrito(t, todos);
+    /* A caixa comprada entra no galpão ou numa filial — não num cliente nem numa rota. */
+    else if (t==='COMPRA'){ document.getElementById('lcDestino').innerHTML=opcoes(soOsQueAjusto(internos)); wo.style.display='none'; }
+    avisarAjusteRestrito(t, t==='COMPRA' ? internos : todos);
   }
 
   /* A peneira ANUNCIA que peneirou — MAS SO SE PENEIROU.
@@ -9787,7 +9793,7 @@
     var lista = oferecidos || [];
     var liberados = soOsQueAjusto(lista);
     var escondidos = lista.length - liberados.length;
-    var vale = (tipo === 'AJUSTE' || tipo === 'PERDA') && escondidos > 0;
+    var vale = (tipo === 'AJUSTE' || tipo === 'PERDA' || tipo === 'COMPRA') && escondidos > 0;
     el.hidden = !vale;
     if (!vale) return;
     var nomes = liberados.map(function(l){ return l.Nome; });
@@ -9800,12 +9806,15 @@
   document.getElementById('btnLancar').addEventListener('click', function(){
     var s = Q.sessao();
     var tipo = document.getElementById('lcTipo').value;
+    /* A COMPRA VIAJA COMO AJUSTE com motivo: é o mesmo lançamento no razão. */
+    var motivo = tipo === 'COMPRA' ? 'COMPRA' : '';
+    if (motivo) tipo = 'AJUSTE';
     var itens = [];
     (DADOS.tipos||[]).forEach(function(t){
       var el = document.getElementById('lc_'+t.ID);
       var v = Number(el && el.value);
       // Só o Ajuste aceita número negativo (para corrigir saldo inicial lançado a mais).
-      if (el && el.value !== '' && !isNaN(v) && (tipo === 'AJUSTE' ? v !== 0 : v > 0)) {
+      if (el && el.value !== '' && !isNaN(v) && (tipo === 'AJUSTE' && !motivo ? v !== 0 : v > 0)) {
         itens.push({tipoCaixaId:t.ID, qtd:v});
       }
     });
@@ -9814,7 +9823,7 @@
     if (tipo==='PERDA' && Q.precisaConfirmarCaixa(this, 'Dar baixa de '+total+' caixa(s) como PERDA? Isso reduz o saldo do cliente e entra no prejuízo do mês.', 'Dar baixa')) return;
     var btn=this; btn.disabled=true; btn.textContent='Gravando…';
     Q.enviar({
-      acao:'movimento', tipo:tipo,
+      acao:'movimento', tipo:tipo, motivo:motivo,
       origemId: document.getElementById('lcOrigem').value,
       destinoId: document.getElementById('lcDestino').value,
       itens: itens, dataRef: document.getElementById('lcData').value,
