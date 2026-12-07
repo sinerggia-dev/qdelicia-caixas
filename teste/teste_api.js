@@ -5727,6 +5727,39 @@ console.log('\n== compra de caixas: um AJUSTE com motivo ==');
   }
 }
 
+console.log('\n== lançamento incomum: alerta pelo histórico ==');
+{
+  const F = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const mk = (id, t, o, d, mo, dia, ck, extra) => Object.assign({ ID: id, ClientKey: ck + '-0', Tipo: t, OrigemID: o,
+    DestinoID: d, Motorista: mo, DataRef: new Date(2026, 11, dia), Qtd: 10, UsuarioID: 'U1' }, extra || {});
+  const locais = [{ ID: 'L001', Nome: 'Matriz São Vicente', Tipo: 'FILIAL' }, { ID: 'L019', Nome: 'Filial Ceasa', Tipo: 'FILIAL' },
+                  { ID: 'L017', Nome: 'Filial Maceió', Tipo: 'FILIAL' }];
+  const movs = []; let k = 0;
+  for (let i = 0; i < 6; i++) {
+    movs.push(mk('M' + (k++), 'TRANSFERENCIA', 'L001', 'L017', 'Flávio Lima', 1 + i, 'A' + i));
+    movs.push(mk('M' + (k++), 'DEVOLUCAO', 'L017', 'L001', 'Flávio Lima', 1 + i, 'B' + i));
+  }
+  movs.push(mk('M' + (k++), 'DEVOLUCAO', 'L019', 'L017', 'Flávio Lima', 6, 'X'));
+  movs.push(mk('M' + (k++), 'DEVOLUCAO', 'L019', 'L017', 'Flávio Lima', 6, 'X2', { Cancelado: true }));
+  const agora = new Date(2026, 11, 7);
+  const h = F.contarHistorico(movs, agora);
+  const av = F.avisosIncomuns(h, { tipo: 'DEVOLUCAO', origemId: 'L019', destinoId: 'L017', motorista: 'Flavio Lima', lote: 'k:X' }, locais);
+  ok(av.length === 2 && av[0].tipo === 'caminho' && av[1].tipo === 'motorista' && /Filial Ceasa/.test(av[1].texto),
+    'a devolução Ceasa → Maceió do Flávio acusa as duas coisas: caminho que nunca aconteceu e motorista que nunca passou pela Ceasa — sem contar ela mesma nem a cancelada', av);
+  ok(F.avisosIncomuns(h, { tipo: 'TRANSFERENCIA', origemId: 'L001', destinoId: 'L017', motorista: 'Flávio Lima' }, locais).length === 0,
+    'o caminho de todo dia não acusa nada, e a Matriz não conta como ponta do motorista');
+  ok(F.avisosIncomuns(h, { tipo: 'DEVOLUCAO', origemId: 'L019', destinoId: 'L017', motorista: 'Novato', lote: 'k:X' }, locais).length === 1,
+    'motorista novo (menos de 5 cargas) não acusa — só o caminho');
+  ok(F.avisosIncomuns(h, { tipo: 'AJUSTE', origemId: '', destinoId: 'L017' }, locais).length === 0,
+    'ajuste, perda e compra ficam de fora');
+  const lista = F.cargasIncomuns(movs, movs, locais, [{ ID: 'U1', Nome: 'Nestor' }], agora, 30);
+  ok(lista.length === 1 && lista[0].usuario === 'Nestor' && lista[0].data === '2026-12-06' && lista[0].qtd === 10,
+    'a revisão do escritório lista a carga, uma vez por lote, com quem lançou', lista);
+  const idx = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
+  ok(/case 'avaliarLancamento':[\s\S]{0,300}trocarRotaPelaFilial/.test(idx) && /case 'incomuns':[\s\S]{0,200}baseDeMovimentos\(d, p\.quem\)/.test(idx),
+    'a avaliação troca a rota gêmea pela filial antes de medir, e a revisão passa pelo mesmo recorte de Movimentos');
+}
+
 console.log('\n== a lista de status e a mesma dos dois lados ==');
 {
   /* O `F` la de cima esta preso ao bloco dele; aqui a regra vem do modulo. */

@@ -2084,7 +2084,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=4ef0418e"></script>
+<script src="app.js?v=45235a98"></script>
 <script>
 (function(){
   'use strict';
@@ -18157,11 +18157,15 @@
     PEDINDO = Promise.all([
       Q.get(Q.lendo({ acao: 'movimentos', resumo:1, limit: 1 })),
       Q.get(Q.lendo({ acao: 'painel' })),
-      Q.get({ acao: 'dados' })
+      Q.get({ acao: 'dados' }),
+      /* OS LANÇAMENTOS INCOMUNS (07/12/2026) são um extra: se a rota falhar, o painel
+         abre sem eles, em vez de não abrir. */
+      Q.get(Q.lendo({ acao: 'incomuns' })).then(null, function(){ return { ok: true, cargas: [] }; })
     ]).then(function(r){
       PEDINDO = null;
-      for (var i = 0; i < r.length; i++) if (!r[i] || r[i].ok === false) throw new Error((r[i] && r[i].erro) || 'falha ao ler');
+      for (var i = 0; i < 3; i++) if (!r[i] || r[i].ok === false) throw new Error((r[i] && r[i].erro) || 'falha ao ler');
       BASE = preparar(r[0], r[1].painel || r[1], r[2]);
+      BASE.incomuns = (r[3] && r[3].ok && r[3].cargas) || [];
       desenhar(p);
     }).catch(function(e){
       PEDINDO = null;
@@ -18741,6 +18745,17 @@
         acao: r.forn ? 'Cobrar a devolução do fornecedor' : 'Cobrar a devolução com o motorista da rota' });
       else if (d16 > 0) AL.push({ n: 'atencao', onde: nome, num: f(d16), tit: 'caixas entre 16 e 30 dias',
         txt: f(r.saldo) + ' caixas fora; ' + f(d16) + ' delas há mais de 15 dias.', acao: 'Acompanhar a devolução antes de passar de 30 dias' });
+    });
+    /* LANÇAMENTO INCOMUM: caminho ou motorista + local que não aconteceu nos últimos 60
+       dias (ver `L.avisosIncomuns`). Atenção, e não urgente: muitas vezes é cobertura de
+       rota de verdade — mas é aqui que aparece a origem escolhida errada. */
+    (BASE.incomuns || []).forEach(function(c){
+      var tipoTxt = { SAIDA: 'saída', DEVOLUCAO: 'devolução', TRANSFERENCIA: 'transferência' }[c.tipo] || c.tipo;
+      AL.push({ n: 'atencao', onde: c.registro, num: f(c.qtd), tit: 'caixas num lançamento incomum',
+        txt: br(c.data) + ' · ' + tipoTxt + ' ' + c.origem + ' → ' + c.destino +
+             (c.motorista ? ' · motorista ' + c.motorista : '') + (c.usuario ? ' · lançado por ' + c.usuario : '') + '. ' +
+             c.avisos.map(function(a){ return a.texto; }).join(' '),
+        acao: 'Conferir com ' + (c.usuario || 'quem lançou') + ' e, se a origem ou o destino estiver errado, corrigir em Movimentos' });
     });
     var jaAlertada = {};
     U.forEach(function(v){

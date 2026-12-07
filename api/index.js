@@ -282,6 +282,22 @@ async function rotaGet(p) {
        metade de cada par faltaria e a tabela inteira diria "So declaracao".
        FALHA FECHADA: quem nao tem a aba nao recebe nada. A contagem cega nao pode
        depender de a tela lembrar de nao perguntar. */
+    /* LANÇAMENTO INCOMUM (07/12/2026, a pedido) — ver `L.avisosIncomuns`.
+       `avaliarLancamento` é a pergunta do app de campo ANTES de gravar: a régua é o
+       histórico da operação inteira (o caminho é raro ou não é, de quem quer que seja),
+       e a resposta só diz nomes de locais e do motorista que a própria tela mandou.
+       A rota gêmea vira filial ANTES de avaliar, como na gravação: senão "João Pessoa"
+       (rota) pareceria caminho novo toda vez, sendo que vai gravar como a filial.
+       `incomuns` é a revisão do escritório: as cargas dos últimos 30 dias que a pessoa
+       PODE ver (o mesmo recorte de Movimentos), medidas contra a operação inteira. */
+    case 'avaliarLancamento':
+      var cand = { tipo: p.tipo, origemId: p.origemId, destinoId: p.destinoId };
+      L.trocarRotaPelaFilial(cand, (L.acharUsuario(d.usuarios, p.quem) || {}).Perfil || p.perfil, d.locais);
+      cand.motorista = p.motorista;
+      return { ok: true, avisos: L.avisosIncomuns(L.contarHistorico(d.movimentos), cand, d.locais) };
+    case 'incomuns':
+      return { ok: true, cargas: L.cargasIncomuns(baseDeMovimentos(d, p.quem).movimentos,
+                 d.movimentos, d.locais, d.usuarios, null, Number(p.dias) || 30) };
     case 'conciliacao':
       var euConc = L.acharUsuario(d.usuarios, p.quem);
       if (!L.veDeclaracao(euConc)) return { ok: true, movimentos: [] };

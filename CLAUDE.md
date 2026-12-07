@@ -198,6 +198,21 @@ número positivo, e o destino oferece só galpão e filial. Aparece como **"Comp
 Movimentos e "Compra de caixas" no extrato. O tradutor só manda `motivo` quando há: sem a coluna
 migrada, só a compra falha — a saída do galpão continua gravando.
 
+## Lançamento incomum (07/12/2026, a pedido)
+
+**Alerta, nunca tranca.** Motorista cobre rota alheia e filial manda para filial — tem de gravar.
+O alvo é o engano de origem/destino (a devolução "Filial Ceasa → Filial Maceió" do Flávio, que roda
+as duas). A régua é o **histórico**, não o cadastro (`L.avisosIncomuns`, `L.contarHistorico`):
+em cargas (lote) dos últimos 60 dias, sem cancelado/teste/declaração, a carga excluída da própria
+conta — (1) caminho origem→destino com **zero** cargas; (2) motorista conhecido (5+ cargas) que
+**nunca** passou por aquela ponta (a Matriz não conta). Zero, e não "<2": com <2 acusava 26 de 657
+cargas (a volta de quem fez a ida uma vez); com zero, ~11. Dois lugares:
+- **App de campo**: `Q.avisoIncomum()` pergunta `avaliarLancamento` antes da confirmação de Saída e
+  Retorno; o aviso entra na mesma caixa, que vira "Registrar mesmo assim". Sem rede ou >3,5s, segue
+  sem aviso. A rota gêmea vira filial antes de medir, como na gravação.
+- **Painel Decisão**: rota `incomuns` (30 dias, recorte de Movimentos, régua da operação inteira)
+  vira alerta "atenção" com quem lançou. Se a rota falhar, o painel abre sem eles.
+
 ## Backup (03/12/2026, a pedido)
 
 O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos

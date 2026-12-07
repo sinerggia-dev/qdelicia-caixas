@@ -849,6 +849,109 @@ function trocarRotaPelaFilial(p, perfil, locais) {
   return trocas;
 }
 
+/* ==================== LANÇAMENTO INCOMUM (07/12/2026, a pedido) ====================
+ *
+ * ALERTA, NUNCA TRANCA. Motorista cobre rota que não é a dele, e uma filial às vezes
+ * manda caixa para outra — isso acontece e tem de gravar. O que se quer pegar é o ENGANO
+ * de origem ou destino: a devolução "Filial Ceasa → Filial Maceió" do Flávio, que roda as
+ * duas casas e escolheu a errada. Por isso a régua é o HISTÓRICO, e não o cadastro: o que
+ * nunca aconteceu nos últimos 60 dias é o que merece um segundo olhar.
+ *
+ * DUAS PERGUNTAS, contadas em CARGAS (lote), e não em linhas — uma carga de cinco tipos
+ * de caixa é uma viagem só:
+ *   - o CAMINHO (origem → destino) teve zero cargas na janela;
+ *   - o MOTORISTA, conhecido (5+ cargas na janela), nunca passou por aquela ponta. A
+ *     Matriz não conta como ponta: quase toda carga passa por ela.
+ * Medido em 07/12/2026 com zero, e não "menos de 2": com menos de 2, a volta de quem fez
+ * a ida uma vez só acusava (26 de 657 cargas em 30 dias); com zero, ficam as poucas que
+ * de fato pedem conferência.
+ * A CARGA SE EXCLUI DA PRÓPRIA CONTA: avaliada depois de gravada, ela não pode ser a
+ * prova de que o caminho é comum. Cancelado, teste e declaração não contam. */
+var INCOMUM = { janelaDias: 60, motoristaConhecido: 5, tipos: ['SAIDA', 'DEVOLUCAO', 'TRANSFERENCIA'] };
+function chaveMotorista(nome) {
+  return semAcentoSimples(nome).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function ehCentro(l) {
+  return !!l && (String(l.Tipo).toUpperCase() === 'GALPAO' || /^matriz/i.test(String(l.Nome || '')));
+}
+/** Os contadores da janela, montados uma vez e usados para quantas cargas se quiser. */
+function contarHistorico(movs, agora) {
+  var limite = new Date((agora || new Date()).getTime() - INCOMUM.janelaDias * 864e5);
+  var h = { caminho: {}, motorista: {}, motoristaLocal: {} };
+  function por(mapa, k, lote) { (mapa[k] = mapa[k] || {})[lote] = 1; }
+  (movs || []).forEach(function (m) {
+    if (m.Cancelado || m.Teste || m.Declaracao || m.ExcluidoEm) return;
+    if (INCOMUM.tipos.indexOf(String(m.Tipo).toUpperCase()) < 0) return;
+    if (!(m.DataRef instanceof Date) || m.DataRef < limite) return;
+    var lote = loteDo(m);
+    por(h.caminho, m.OrigemID + '>' + m.DestinoID, lote);
+    var mo = chaveMotorista(m.MotoristaNome || m.Motorista);
+    if (!mo) return;
+    por(h.motorista, mo, lote);
+    [m.OrigemID, m.DestinoID].forEach(function (id) { if (id) por(h.motoristaLocal, mo + '@' + id, lote); });
+  });
+  return h;
+}
+function contaSem(mapa, k, lote) {
+  var s = mapa[k]; if (!s) return 0;
+  var n = Object.keys(s).length;
+  return lote && s[lote] ? n - 1 : n;
+}
+/** Os avisos de UMA carga. `c`: { tipo, origemId, destinoId, motorista, lote? }. */
+function avisosIncomuns(h, c, locais) {
+  var tipo = String((c && c.tipo) || '').toUpperCase();
+  if (INCOMUM.tipos.indexOf(tipo) < 0 || !c.origemId || !c.destinoId) return [];
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  function nome(id) { return (porId[String(id)] || {}).Nome || String(id); }
+  var av = [];
+  if (contaSem(h.caminho, c.origemId + '>' + c.destinoId, c.lote) === 0) {
+    av.push({ tipo: 'caminho', texto: 'Nenhuma carga de ' + nome(c.origemId) + ' para ' +
+              nome(c.destinoId) + ' nos últimos ' + INCOMUM.janelaDias + ' dias.' });
+  }
+  var mo = chaveMotorista(c.motorista);
+  if (mo && contaSem(h.motorista, mo, c.lote) >= INCOMUM.motoristaConhecido) {
+    [c.origemId, c.destinoId].forEach(function (id) {
+      if (ehCentro(porId[String(id)])) return;
+      if (contaSem(h.motoristaLocal, mo + '@' + id, c.lote) === 0) {
+        av.push({ tipo: 'motorista', texto: String(c.motorista).trim() + ' não passou por ' +
+                  nome(id) + ' nos últimos ' + INCOMUM.janelaDias + ' dias.' });
+      }
+    });
+  }
+  return av;
+}
+/** As cargas incomuns dos últimos `dias`, para a revisão do escritório. `visiveis` é o
+ *  que a pessoa pode ver; `todos` é a régua (o histórico da operação inteira). */
+function cargasIncomuns(visiveis, todos, locais, usuarios, agora, dias) {
+  agora = agora || new Date();
+  var h = contarHistorico(todos, agora);
+  var desde = new Date(agora.getTime() - (dias || 30) * 864e5);
+  var porLote = {};
+  (visiveis || []).forEach(function (m) {
+    if (m.Cancelado || m.Teste || m.Declaracao || m.ExcluidoEm) return;
+    if (INCOMUM.tipos.indexOf(String(m.Tipo).toUpperCase()) < 0) return;
+    if (!(m.DataRef instanceof Date) || m.DataRef < desde) return;
+    var k = loteDo(m);
+    if (!porLote[k]) porLote[k] = { m: m, qtd: 0 };
+    porLote[k].qtd += Number(m.Qtd) || 0;
+  });
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  var quem = {}; (usuarios || []).forEach(function (u) { quem[String(u.ID)] = u.Nome; });
+  var out = [];
+  Object.keys(porLote).forEach(function (k) {
+    var m = porLote[k].m;
+    var av = avisosIncomuns(h, { tipo: m.Tipo, origemId: m.OrigemID, destinoId: m.DestinoID,
+                                 motorista: m.MotoristaNome || m.Motorista, lote: k }, locais);
+    if (!av.length) return;
+    out.push({ registro: m.Registro || m.ID, data: String(iso(m.DataRef)).slice(0, 10), tipo: m.Tipo,
+               origem: (porId[String(m.OrigemID)] || {}).Nome || m.OrigemID,
+               destino: (porId[String(m.DestinoID)] || {}).Nome || m.DestinoID,
+               motorista: m.Motorista || m.MotoristaNome || '', usuario: quem[String(m.UsuarioID)] || '',
+               qtd: porLote[k].qtd, avisos: av });
+  });
+  return out.sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; });
+}
+
 function semAcentoSimples(s) {
   var v = String(s == null ? '' : s);
   return v.normalize ? v.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : v;
@@ -4353,5 +4456,7 @@ module.exports = {
   ehVolante: ehVolante,
   OPERACOES: OPERACOES, operacaoDoTipo: operacaoDoTipo, podeOperacao: podeOperacao,
   ABAS: ABAS, podeAba: podeAba,
-  SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste
+  SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
+  INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
+  cargasIncomuns: cargasIncomuns
 };

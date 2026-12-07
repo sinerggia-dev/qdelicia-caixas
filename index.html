@@ -757,7 +757,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=4ef0418e"></script>
+<script src="app.js?v=45235a98"></script>
 <script>
 (function(){
   'use strict';
@@ -2129,11 +2129,18 @@
        porque o que ele lança não entra no saldo da casa. */
     var baseSd = baseDoLancamento();
     var dizBase = baseSd && baseSd !== 'reais' ? ' na ' + NOME_BASE[baseSd] : '';
+    var destinoTipo = (DADOS.locais.filter(function(l){return String(l.ID)===destino;})[0]||{}).Tipo;
+    /* O CAMINHO INCOMUM entra na mesma confirmação — ver `Q.avisoIncomum`. */
+    var incSd = Q.avisoIncomum(this, { tipo: destinoTipo === 'FILIAL' ? 'TRANSFERENCIA' : 'SAIDA',
+      origemId: origem, destinoId: destino,
+      motorista: nomeCompletoDoMotorista(document.getElementById('sdMotorista').value) ||
+                 document.getElementById('sdMotorista').value.trim() });
+    if (incSd.esperar) return;
     if (Q.precisaConfirmarCaixa(this, 'Confirmar saída de ' + total + ' caixa(s)' +
-        dizBase + '?', 'Registrar')) return;
+        dizBase + '?' + Q.textoIncomum(incSd.avisos),
+        incSd.avisos.length ? 'Registrar mesmo assim' : 'Registrar')) return;
 
     if (!placaOk('sdVeiculo')) return;
-    var destinoTipo = (DADOS.locais.filter(function(l){return String(l.ID)===destino;})[0]||{}).Tipo;
     var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
     Q.enviar({
       acao:'movimento',
@@ -2582,8 +2589,13 @@
     // Não há mais etapa de conferência: o lançamento já vale no saldo, venha de quem vier.
     var baseDv = baseDoLancamento();
     var dizBaseDv = baseDv && baseDv !== 'reais' ? ' na ' + NOME_BASE[baseDv] : '';
+    var incDv = Q.avisoIncomum(this, { tipo: 'DEVOLUCAO', origemId: origem, destinoId: destino,
+      motorista: nomeCompletoDoMotorista(document.getElementById('dvMotorista').value) ||
+                 document.getElementById('dvMotorista').value });
+    if (incDv.esperar) return;
     if (Q.precisaConfirmarCaixa(this, 'Confirmar entrada de ' + total + ' caixa(s)' +
-        dizBaseDv + '?', 'Registrar')) return;
+        dizBaseDv + '?' + Q.textoIncomum(incDv.avisos),
+        incDv.avisos.length ? 'Registrar mesmo assim' : 'Registrar')) return;
 
     if (!placaOk('dvVeiculo')) return;
     var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';

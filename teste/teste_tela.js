@@ -32479,6 +32479,10 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   ok(/if \(BASE\.restrito\) rotas = rotas\.filter\(function\(r\)\{ return !r\.forn; \}\);/.test(adm) &&
      /b: 'Enviou', c: 'Ficou na filial', taxaLonga: 'Taxa de saída'/.test(adm),
     'na visão da unidade o Fornecedor não aparece (é conta da operação inteira, e a volta direto à Matriz não chega a quem vê só a filial), e a filial diz Recebeu/Enviou');
+  var idxIn = fsReal.readFileSync(path.join(raizE, 'index.html'), 'utf8');
+  ok(/var incSd = Q\.avisoIncomum\(this,[\s\S]{0,400}if \(incSd\.esperar\) return;\s*if \(Q\.precisaConfirmarCaixa\(this,[\s\S]{0,200}Q\.textoIncomum\(incSd\.avisos\)/.test(idxIn) &&
+     /var incDv = Q\.avisoIncomum\(this,[\s\S]{0,400}if \(incDv\.esperar\) return;\s*if \(Q\.precisaConfirmarCaixa\(this,[\s\S]{0,200}Q\.textoIncomum\(incDv\.avisos\)/.test(idxIn),
+    'Saída e Retorno perguntam o lançamento incomum ANTES da confirmação, e o aviso entra na mesma caixa');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,

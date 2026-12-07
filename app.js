@@ -1277,6 +1277,44 @@
   }
 
   /** Caixa sobre o conteúdo, para formulário — ali não existe "a linha". */
+  /* LANÇAMENTO INCOMUM, perguntado ANTES da confirmação (07/12/2026, a pedido).
+   * O servidor diz se o caminho ou o motorista + local nunca aconteceu nos últimos 60
+   * dias (`avaliarLancamento`); a resposta entra na MESMA caixa de confirmação, que passa
+   * a dizer "Registrar mesmo assim". É alerta: confirmar grava como sempre.
+   * Devolve { esperar: true } enquanto pergunta — o chamador sai, e a resposta clica o
+   * botão de novo. A resposta fica presa ao que foi perguntado (tipo, pontas, motorista):
+   * mudou um campo, pergunta de novo.
+   * SEM REDE, OU DEMORANDO MAIS DE 3,5s, SEGUE SEM AVISO. O app é usado no galpão, às
+   * vezes sem sinal, e um alerta não pode segurar o lançamento que a fila guardaria. */
+  function avisoIncomum(botao, c) {
+    var sig = [c.tipo, c.origemId, c.destinoId, c.motorista].join('|');
+    if (botao._incSig === sig) {
+      if (botao._incPronto) return { esperar: false, avisos: botao._incAvisos || [] };
+      return { esperar: true };
+    }
+    botao._incSig = sig; botao._incPronto = false; botao._incAvisos = [];
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      botao._incPronto = true; return { esperar: false, avisos: [] };
+    }
+    var feito = false;
+    function fim(av) {
+      if (feito || botao._incSig !== sig) return;
+      feito = true; botao._incPronto = true; botao._incAvisos = av || [];
+      botao.click();
+    }
+    setTimeout(function () { fim([]); }, 3500);
+    get(lendo({ acao: 'avaliarLancamento', tipo: c.tipo, origemId: c.origemId,
+                destinoId: c.destinoId, motorista: c.motorista || '' }))
+      .then(function (r) { fim(r && r.ok ? r.avisos : []); }, function () { fim([]); });
+    return { esperar: true };
+  }
+  /* A frase que vai junto da confirmação, e o rótulo do botão. */
+  function textoIncomum(avisos) {
+    if (!avisos || !avisos.length) return '';
+    return ' ⚠ LANÇAMENTO INCOMUM: ' + avisos.map(function (a) { return a.texto; }).join(' ') +
+      ' Confira a origem, o destino e o motorista.';
+  }
+
   function precisaConfirmarCaixa(botao, texto, rotuloSim) {
     if (marcado(botao)) return false;
 
@@ -3626,6 +3664,7 @@
     podeCancelar: podeCancelar, podeAcao: podeAcao,
     cache: cache, carregarDados: carregarDados, semApi: semApi,
     precisaConfirmar: precisaConfirmar, precisaConfirmarCaixa: precisaConfirmarCaixa,
+    avisoIncomum: avisoIncomum, textoIncomum: textoIncomum,
     ativo: ativo, ordenarLocais: ordenarLocais, semRotaGemea: semRotaGemea, ordenarPorNome: ordenarPorNome,
     temTeste: temTeste, num: num, dec: dec, dataBR: dataBR, hoje: hoje,
     LIVROS: LIVROS, nomeDoLivro: nomeDoLivro, basesDaSessao: basesDaSessao,
