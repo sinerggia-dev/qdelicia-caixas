@@ -18160,12 +18160,15 @@
       Q.get({ acao: 'dados' }),
       /* OS LANÇAMENTOS INCOMUNS (07/12/2026) são um extra: se a rota falhar, o painel
          abre sem eles, em vez de não abrir. */
-      Q.get(Q.lendo({ acao: 'incomuns' })).then(null, function(){ return { ok: true, cargas: [] }; })
+      Q.get(Q.lendo({ acao: 'incomuns' })).then(null, function(){ return { ok: true, cargas: [] }; }),
+      /* O CICLO COM OS FORNECEDORES da unidade (07/12/2026): extra também. */
+      Q.get(Q.lendo({ acao: 'ciclosFornecedor' })).then(null, function(){ return { ok: true, fornecedores: [] }; })
     ]).then(function(r){
       PEDINDO = null;
       for (var i = 0; i < 3; i++) if (!r[i] || r[i].ok === false) throw new Error((r[i] && r[i].erro) || 'falha ao ler');
       BASE = preparar(r[0], r[1].painel || r[1], r[2]);
       BASE.incomuns = (r[3] && r[3].ok && r[3].cargas) || [];
+      BASE.ciclosForn = (r[4] && r[4].ok && r[4].fornecedores) || [];
       desenhar(p);
     }).catch(function(e){
       PEDINDO = null;
@@ -18462,7 +18465,7 @@
      Uma escolha só, aberta para baixo, com o visual dos filtros de várias escolhas.
      O MÓDULO mostra só um bloco da página, para não rolar até ele (01/12/2026). */
   var MODULOS_V = [{ v: 'tudo', t: 'Tudo' }, { v: 'kpis', t: 'Números' }, { v: 'cards', t: 'Unidades' },
-                   { v: 'tipos', t: 'Caixas por tipo' }, { v: 'mot', t: 'Motoristas' }];
+                   { v: 'tipos', t: 'Caixas por tipo' }, { v: 'forn', t: 'Fornecedores' }, { v: 'mot', t: 'Motoristas' }];
   var MODULOS_D = [{ v: 'tudo', t: 'Tudo' }, { v: 'alertas', t: 'Alertas' }, { v: 'onde', t: 'Onde estão as caixas' },
                    { v: 'unid', t: 'Unidades' }, { v: 'tempo', t: 'Há quanto tempo estão fora' }];
   function listaSuspensa(id, rotulo, ops, valor){
@@ -18538,6 +18541,39 @@
           return '<label class="marca"><input type="checkbox" data-pu-mes value="' + ym + '"' + (EST.meses.indexOf(ym) >= 0 ? ' checked' : '') + '> ' + rotMes(ym) + '</label>';
         }).join('') + '</div></div></div>';
   }
+  /* ============ COM OS FORNECEDORES DA UNIDADE (07/12/2026, a pedido) ============
+   * A filial manda ao fornecedor e ele, muitas vezes, devolve DIRETO à Matriz. O saldo de
+   * cada casa está certo (a caixa não está na filial), mas a filial não via que o que ela
+   * mandou voltou. A conta é do servidor (`ciclosFornecedor`), que lê a operação inteira —
+   * daqui, quem vê só a filial não enxergaria a volta à Matriz. Desde o início, e não no
+   * período: é um saldo com cada fornecedor, e cortado no período ele mentiria. */
+  function blocoFornecedores(){
+    var L = BASE.ciclosForn || [];
+    if (!L.length) return '';
+    var dono = BASE.vis.length === 1 ? BASE.vis[0].curto : 'da unidade';
+    var algumComp = L.some(function(x){ return x.compartilhado; });
+    var linhas = L.map(function(x){
+      return '<tr><td><div class="nome">' + esc(x.fornecedor) + (x.compartilhado ? ' *' : '') + '</div>' +
+          '<div class="sub">último envio ' + br(x.ultimoEnvio) + '</div></td>' +
+        '<td class="pu-num" data-r="Enviou">' + f(x.enviou) + '</td>' +
+        '<td class="pu-num" data-r="Voltou a ' + esc(dono) + '">' + f(x.voltouAqui) + '</td>' +
+        '<td class="pu-num" data-r="Voltou à Matriz">' + f(x.voltouMatriz) + '</td>' +
+        '<td class="pu-num" data-r="Voltou a outros">' + f(x.voltouOutros) + '</td>' +
+        '<td class="pu-num forte pu-kv' + (x.comEle > 0 ? ' t-ambar' : '') + '" data-r="Ainda com ele">' + sinal(x.comEle) + '</td>' +
+        '<td class="pu-num" data-r="Última volta">' + (x.ultimaVolta ? br(x.ultimaVolta) : '—') + '</td></tr>';
+    }).join('');
+    return '<section class="pu-box" data-mod-id="forn" aria-label="Com os fornecedores">' +
+      '<div class="pu-box__cab"><div><h3>Com os fornecedores de ' + esc(dono) + '</h3>' +
+        '<span class="s">desde ' + br(BASE.inicio) + ' · o que ' + esc(dono) + ' mandou e o que voltou — inclusive direto para a Matriz</span></div>' +
+        share('Com os fornecedores') + '</div>' +
+      '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Fornecedor</th><th>Enviou</th>' +
+        '<th>Voltou a ' + esc(dono) + '</th><th>Voltou à Matriz</th><th>Voltou a outros</th><th>Ainda com ele</th><th>Última volta</th>' +
+        '</tr></thead><tbody>' + linhas + '</tbody></table></div>' +
+      (algumComp ? '<p class="pu-nota">* Este fornecedor também recebe caixa de outras casas. A devolução não diz de quem era a caixa, ' +
+        'então "Ainda com ele" é o saldo do fornecedor inteiro, e não só o de ' + esc(dono) + '.</p>' : '') +
+      '</section>';
+  }
+
   function desenharVitrine(){
     var el = alvo('pgVitrine'); if (!el) return;
     var per = periodo(), h = hoje(), d7 = soma(h, -6);
@@ -18678,6 +18714,7 @@
         fvLinha('vit_tipos', opsUn) +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th>' +
           BASE.tipos.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '<th>Total</th><th>Saldo</th></tr></thead><tbody>' + tab + '</tbody></table></div></section>' +
+      blocoFornecedores() +
       blocoMotoristas(per) +
       '<p class="pu-nota">Sem lançamentos cancelados, de teste ou declarações de motorista. O saldo conta a partir de ' + br(BASE.inicio) +
         ', o primeiro lançamento — sem a contagem inicial, por isso a Matriz aparece negativa.</p>';

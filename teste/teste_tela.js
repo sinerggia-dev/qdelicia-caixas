@@ -32487,6 +32487,9 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
      idxIn.indexOf('data-pagina="pgSaida"') < idxIn.indexOf('data-pagina="pgDevolucao"') &&
      /<span class="nav-rotulo">Entrada Matriz<\/span>/.test(idxIn),
     'no app de campo a ordem é Entrada Matriz → Saída → Retorno, e a Entrada diz de onde vem');
+  ok(/acao: 'ciclosFornecedor'/.test(adm) && /blocoFornecedores\(\) \+\s*blocoMotoristas\(per\)/.test(adm) &&
+     /\{ v: 'forn', t: 'Fornecedores' \}/.test(adm),
+    'a Vitrine da unidade mostra o ciclo com cada fornecedor — enviou, voltou à unidade e à Matriz, ainda com ele');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,

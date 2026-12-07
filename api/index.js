@@ -297,6 +297,12 @@ async function rotaGet(p) {
       /* A CARGA REPETIDA vem primeiro: é o aviso que, ignorado, já erra o saldo. */
       return { ok: true, avisos: L.avisosDuplicidade(d.movimentos, cand, d.locais)
                  .concat(L.avisosIncomuns(L.contarHistorico(d.movimentos), cand, d.locais)) };
+    /* O CICLO COM OS FORNECEDORES da unidade de quem pergunta — ver `L.cicloFornecedores`.
+       As unidades saem do CADASTRO, e nunca do pedido. Sem unidade marcada, nada. */
+    case 'ciclosFornecedor':
+      var euCF = L.acharUsuario(d.usuarios, p.quem) || {};
+      var unCF = Array.isArray(euCF.Unidades) ? euCF.Unidades : [];
+      return { ok: true, fornecedores: unCF.length ? L.cicloFornecedores(d.movimentos, d.locais, unCF) : [] };
     case 'incomuns':
       return { ok: true, cargas: L.cargasIncomuns(baseDeMovimentos(d, p.quem).movimentos,
                  d.movimentos, d.locais, d.usuarios, null, Number(p.dias) || 30) };

@@ -967,6 +967,56 @@ function avisosDuplicidade(movs, c, locais, agora) {
   });
 }
 
+/* O CICLO COM CADA FORNECEDOR, visto de uma unidade (07/12/2026, a pedido).
+ * A filial manda caixa ao fornecedor e, muitas vezes, o fornecedor devolve DIRETO à
+ * Matriz. O saldo de cada casa está certo assim (a caixa não está na filial), mas a filial
+ * não via que o que ela mandou voltou. Aqui, por NOME de fornecedor (a coluna da linha),
+ * soma-se: o que a unidade mandou, o que ele devolveu (a ela, à Matriz, a outros) e o que
+ * outras casas também mandaram para ele.
+ * CONTA COMPARTILHADA NÃO SE DIVIDE: se outra casa também abastece o fornecedor, a
+ * devolução não diz de quem era a caixa. Aí vai `compartilhado` e o "ainda com ele" é do
+ * fornecedor inteiro — dito assim na tela, em vez de uma divisão inventada.
+ * Lê a operação INTEIRA de propósito: quem vê só a filial não enxerga a devolução direto
+ * à Matriz, que é exatamente o que este quadro existe para mostrar. Devolve só números
+ * por fornecedor que a unidade abasteceu. */
+function cicloFornecedores(movs, locais, unidades) {
+  var minhas = {}; (unidades || []).forEach(function (u) { minhas[String(u)] = 1; });
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  function ehFornecedor(id) {
+    var l = porId[String(id)];
+    return !!l && (String(l.Tipo).toUpperCase() === 'FORNECEDOR' || /fornecedor/i.test(String(l.Nome || '')));
+  }
+  function nome(id) { return (porId[String(id)] || {}).Nome || String(id); }
+  var F = {};
+  naoCancelados(movs).forEach(function (m) {
+    if (m.Teste || m.Declaracao || m.ExcluidoEm) return;
+    var f = String(m.Fornecedor || '').trim();
+    if (!f) return;
+    var q = efetiva(m);
+    if (!q) return;
+    var x = F[f] = F[f] || { fornecedor: f, enviou: 0, outrasEnviaram: 0, voltouAqui: 0, voltouMatriz: 0,
+                             voltouOutros: 0, ultimoEnvio: '', ultimaVolta: '' };
+    var dia = m.DataRef instanceof Date ? String(iso(m.DataRef)).slice(0, 10) : '';
+    if (ehFornecedor(m.DestinoID) && !ehFornecedor(m.OrigemID)) {
+      if (minhas[String(m.OrigemID)]) { x.enviou += q; if (dia > x.ultimoEnvio) x.ultimoEnvio = dia; }
+      else x.outrasEnviaram += q;
+    } else if (ehFornecedor(m.OrigemID) && !ehFornecedor(m.DestinoID)) {
+      if (minhas[String(m.DestinoID)]) x.voltouAqui += q;
+      else if (/^matriz/i.test(nome(m.DestinoID)) || String((porId[String(m.DestinoID)] || {}).Tipo).toUpperCase() === 'GALPAO') x.voltouMatriz += q;
+      else x.voltouOutros += q;
+      if (dia > x.ultimaVolta) x.ultimaVolta = dia;
+    }
+  });
+  return Object.keys(F).map(function (k) { return F[k]; })
+    .filter(function (x) { return x.enviou > 0; })
+    .map(function (x) {
+      x.compartilhado = x.outrasEnviaram > 0;
+      x.comEle = x.enviou + x.outrasEnviaram - x.voltouAqui - x.voltouMatriz - x.voltouOutros;
+      return x;
+    })
+    .sort(function (a, b) { return b.enviou - a.enviou; });
+}
+
 /** As cargas incomuns dos últimos `dias`, para a revisão do escritório. `visiveis` é o
  *  que a pessoa pode ver; `todos` é a régua (o histórico da operação inteira). */
 function cargasIncomuns(visiveis, todos, locais, usuarios, agora, dias) {
@@ -4505,6 +4555,6 @@ module.exports = {
   ABAS: ABAS, podeAba: podeAba,
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
-  avisosDuplicidade: avisosDuplicidade,
+  avisosDuplicidade: avisosDuplicidade, cicloFornecedores: cicloFornecedores,
   cargasIncomuns: cargasIncomuns
 };

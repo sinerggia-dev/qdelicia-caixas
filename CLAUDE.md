@@ -225,6 +225,17 @@ A aba se chama **Entrada Matriz** para quem tem só filial marcada e **Entrada F
 (`nomearEntrada`, no `index.html`). Para a filial lançar, o cadastro dela precisa da Matriz em
 **Destinos** — é cadastro, não código.
 
+## O ciclo com cada fornecedor, visto da filial (07/12/2026, a pedido)
+
+O fornecedor muitas vezes devolve **direto à Matriz** o que a filial mandou. O saldo de cada casa
+está certo assim e **não se abate nada** (pedido inicial era a Entrada da Matriz abater a saída da
+filial: daria à filial caixa que não está lá). O que faltava era ver: a Vitrine da unidade ganhou
+**"Com os fornecedores de <unidade>"** (módulo Fornecedores), por NOME de fornecedor (coluna
+`fornecedor` da linha), desde o início: enviou, voltou à unidade, à Matriz, a outros, ainda com
+ele. Rota `ciclosFornecedor` → `L.cicloFornecedores`, unidades do cadastro, operação inteira
+(quem vê só a filial não enxerga a volta à Matriz). Fornecedor abastecido por outra casa sai com
+`*` e o saldo é dele inteiro — a devolução não diz de quem era a caixa, e não se inventa divisão.
+
 ## Backup (03/12/2026, a pedido)
 
 O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos

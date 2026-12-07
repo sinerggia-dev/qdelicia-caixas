@@ -5772,6 +5772,26 @@ console.log('\n== lançamento incomum: alerta pelo histórico ==');
     'a avaliação troca a rota gêmea pela filial antes de medir, e a revisão passa pelo mesmo recorte de Movimentos');
 }
 
+console.log('\n== o ciclo com os fornecedores da unidade ==');
+{
+  const F = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const locais = [{ ID: 'L001', Nome: 'Matriz São Vicente', Tipo: 'FILIAL' }, { ID: 'L017', Nome: 'Filial Maceió', Tipo: 'FILIAL' },
+                  { ID: 'L018', Nome: 'Fornecedor', Tipo: 'ROTA' }];
+  const mk = (o, d, q, f, extra) => Object.assign({ Tipo: 'SAIDA', OrigemID: o, DestinoID: d, Qtd: q, QtdConferida: null, Fornecedor: f,
+    DataRef: new Date(2026, 11, 1) }, extra || {});
+  const c = F.cicloFornecedores([mk('L017', 'L018', 100, 'X'), mk('L018', 'L001', 60, 'X'), mk('L018', 'L017', 5, 'X'),
+    mk('L017', 'L018', 999, 'X', { Cancelado: true }), mk('L001', 'L018', 50, 'Y'), mk('L017', 'L018', 10, 'Y'),
+    mk('L001', 'L018', 70, 'Z')], locais, ['L017']);
+  ok(c.length === 2 && c[0].fornecedor === 'X' && c[0].enviou === 100 && c[0].voltouMatriz === 60 && c[0].voltouAqui === 5 &&
+     c[0].comEle === 35 && !c[0].compartilhado,
+    'o que Maceió mandou ao fornecedor X e voltou DIRETO à Matriz aparece como volta — sem cancelado, e sem mexer no saldo de ninguém', c);
+  ok(c[1].fornecedor === 'Y' && c[1].compartilhado && c[1].comEle === 60 && !c.some((x) => x.fornecedor === 'Z'),
+    'fornecedor que também recebe de outra casa sai marcado como compartilhado; e o que a unidade nunca abasteceu não aparece', c);
+  const idx2 = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
+  ok(/case 'ciclosFornecedor':[\s\S]{0,300}euCF\.Unidades[\s\S]{0,200}L\.cicloFornecedores\(d\.movimentos/.test(idx2),
+    'as unidades saem do cadastro de quem pergunta, e a conta lê a operação inteira (a volta à Matriz não toca a filial)');
+}
+
 console.log('\n== a lista de status e a mesma dos dois lados ==');
 {
   /* O `F` la de cima esta preso ao bloco dele; aqui a regra vem do modulo. */
