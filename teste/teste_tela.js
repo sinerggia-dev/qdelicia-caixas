@@ -32473,6 +32473,8 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
     'Movimentos Motoristas e Lançamento Motorista têm o tipo de caixa ao lado da busca, um filtro só para as duas, que peneira os lançamentos antes do par, acende e apaga com o Limpar');
   ok(/id="verTestePainel"[^\n]*\n[\s\S]{0,400}id="fvPainelRotas"/.test(adm) && /function pintarFvRotas\(\)\{[\s\S]{0,120}FV\.botao\('ativ_tipos'/.test(adm),
     'Movimentos Rotas tem o tipo de caixa, e é o MESMO filtro do Painel de Ativos — os dois leem o mesmo painel');
+  ok(/var minhas = Array\.isArray\(sess\.unidades\)[\s\S]{0,400}unid = unid\.filter\(function\(u\)\{ return minhas\.indexOf\(String\(u\.id\)\) >= 0 \|\| tocadas\[u\.id\]; \}\);/.test(adm),
+    'na Vitrine e na Decisão, quem tem unidades marcadas só vê os cartões delas e das casas com que elas trocaram caixa');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,

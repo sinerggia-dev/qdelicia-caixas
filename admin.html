@@ -18204,6 +18204,22 @@
       return { id: g.id, nome: g.nome, curto: semPrefixo(g.nome), matriz: mat && g.id === mat.id,
                saldo: g.saldo, porTipoSaldo: g.porTipo || {}, cor: cor };
     });
+    /* QUEM TEM UNIDADES MARCADAS só vê os cartões delas e os das casas com que elas
+       trocaram caixa (07/12/2026, a pedido). O servidor já recorta os LANÇAMENTOS pela
+       lista; a lista de cartões, porém, vinha do cadastro de locais inteiro, e a pessoa
+       via "João Pessoa — sem movimento", "Natal — sem movimento", e o título falava
+       das "4 filiais". A Matriz continua quando ela é a outra ponta: é ali que se vê o
+       que ela mandou. */
+    var sess = (Q.sessao && Q.sessao()) || {};
+    var minhas = Array.isArray(sess.unidades) ? sess.unidades.map(String) : [];
+    if (minhas.length) {
+      var tocadas = {};
+      ((rm && rm.resumo) || (rm && rm.movimentos) || []).forEach(function(m){
+        if (m.cancelado || m.teste || m.declaracao) return;
+        tocadas[String(m.origemId || '')] = 1; tocadas[String(m.destinoId || '')] = 1;
+      });
+      unid = unid.filter(function(u){ return minhas.indexOf(String(u.id)) >= 0 || tocadas[u.id]; });
+    }
     var ehUnid = {}; unid.forEach(function(u){ ehUnid[u.id] = u; });
 
     function grupo(id){
