@@ -157,6 +157,10 @@ modelos aprovados no artefato de design. Moram num `<script>` próprio no fim do
   outras casas não se desenham: montadas a partir do recorte, a Matriz saía com saldo −16.102 e
   "Voltou" contando o que Maceió mandou ao Fornecedor. **Não marque a Matriz para quem cuida de
   uma filial**: quase tudo passa por ela, e a regra "toca a unidade" abre a operação inteira.
+  Nessa visão o **Fornecedor some** do Decisão (alerta, onde estão, tempo): ele é conta da operação
+  inteira e devolve direto à Matriz, o que quem vê só a filial não enxerga — o saldo dele só
+  cresceria. Filial diz **Recebeu / Enviou / Ficou na filial** e **taxa de saída** (era "Devolveu":
+  mandar ao fornecedor não é devolução).
 - Aba nova nasce negada: a migração `2026-11-30-abas-vitrine-decisao` marcou só os ADMIN. Para
   gerente ver, marcar no cadastro.
 

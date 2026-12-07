@@ -18541,7 +18541,7 @@
       return { u: u, x: x, a7: x7.a, b7: x7.b };
     });
     var sel = UNV.filter(function(v){ return v.u.id === EST.u; })[0];
-    /* UMA UNIDADE SÓ: a página abre nela — recebeu (de onde), devolveu (para onde). */
+    /* UMA UNIDADE SÓ: a página abre nela — recebeu (de onde), enviou (para onde). */
     if (!sel && BASE.restrito && UNV.length === 1) sel = UNV[0];
     var M = UNV.filter(function(v){ return v.u.matriz; })[0];
     var quando = EST.hoje ? 'hoje' : 'no período';
@@ -18556,7 +18556,7 @@
     function ou(l, vazio){ return l.length ? l : [{ k: vazio, v: '' }]; }
     function rot(u){
       return u.matriz ? { a: 'Saiu', b: 'Voltou', c: 'Não voltou', taxaLonga: 'Taxa de retorno', porTipo: 'Não voltou, por tipo' }
-                      : { a: 'Recebeu', b: 'Devolveu', c: 'Ficou na filial', taxaLonga: 'Taxa de devolução', porTipo: 'Ficou na filial, por tipo' };
+                      : { a: 'Recebeu', b: 'Enviou', c: 'Ficou na filial', taxaLonga: 'Taxa de saída', porTipo: 'Ficou na filial, por tipo' };
     }
 
     var kp = [];
@@ -18637,7 +18637,7 @@
     var segs = [['todas', 'Todas'], ['matriz', 'Matriz'], ['filiais', 'Filiais']].map(function(s){
       return '<button type="button" data-pu-seg="' + s[0] + '" aria-pressed="' + (EST.seg === s[0]) + '">' + s[1] + '</button>';
     }).join('');
-    var sub = (sel ? (sel.u.matriz ? 'Matriz · o que saiu e voltou' : 'Filial · o que recebeu e devolveu') :
+    var sub = (sel ? (sel.u.matriz ? 'Matriz · o que saiu e voltou' : 'Filial · o que recebeu e enviou') :
                'Consolidado da Matriz e das ' + (BASE.vis.length - 1) + ' filiais') +
               tipoTxt() +
               (EST.hoje ? ' · hoje, ' + br(h) : ' · ' + br(per[0]) + ' a ' + br(per[1]));
@@ -18692,7 +18692,7 @@
     cab.push('Total (1º)', 'Total (2º)', 'Saldo');
     var rows = [cab];
     (EST._csv || []).forEach(function(v){
-      var x = orientar(v.u, AG[v.u.id], escolhidos), l = [v.u.curto, v.u.matriz ? 'Matriz: saiu / voltou' : 'Filial: recebeu / devolveu'];
+      var x = orientar(v.u, AG[v.u.id], escolhidos), l = [v.u.curto, v.u.matriz ? 'Matriz: saiu / voltou' : 'Filial: recebeu / enviou'];
       var sa = 0, sb = 0;
       x.porTipo.forEach(function(p){ l.push(p.a, p.b); sa += p.a; sb += p.b; });
       l.push(sa, sb, v.u.matriz ? x.bE - sa : sa - sb);
@@ -18728,6 +18728,11 @@
     /* ---- os alertas ---- */
     var AL = [];
     var rotas = BASE.rotas.map(function(r){ return { id: r.id, nome: r.nome, forn: /fornecedor/i.test(r.nome), saldo: Number(r.saldo) || 0, ag: r.aging || {} }; });
+    /* O FORNECEDOR É UMA CONTA SÓ, da operação inteira (07/12/2026, a pedido): recebe da
+       filial e da Matriz, e devolve à Matriz. Quem vê só a sua unidade não enxerga a
+       volta direto para a Matriz — o saldo dele lá só cresceria, e o alerta "cobrar o
+       fornecedor" acusaria caixa que já voltou. Cobrar o fornecedor é de quem vê a Matriz. */
+    if (BASE.restrito) rotas = rotas.filter(function(r){ return !r.forn; });
     rotas.forEach(function(r){
       var nome = r.forn ? r.nome : 'Rota ' + r.nome, d31 = Number(r.ag.d31) || 0, d16 = Number(r.ag.d16_30) || 0;
       if (d31 > 0) AL.push({ n: 'urgente', onde: nome, num: f(d31), tit: 'caixas há mais de 30 dias',
@@ -18745,7 +18750,7 @@
       if (v.u.matriz) AL.push({ n: nivel, onde: v.u.curto, cor: v.u.cor, num: pct(v.t7), tit: 'voltou nos últimos 7 dias',
         txt: 'Saíram ' + f(v.a7) + ' caixas na semana e voltaram ' + f(v.b7) + '.', acao: 'Cobrar o retorno das rotas e filiais' });
       else AL.push({ n: nivel, onde: v.u.curto, cor: v.u.cor, num: pct(v.t7), tit: 'devolvido nos últimos 7 dias',
-        txt: 'Recebeu ' + f(v.a7) + ' caixas na semana e devolveu ' + f(v.b7) + '. Acumulou caixa em ' + v.acum + ' das últimas 6 semanas; ' + f(v.saldo) + ' caixas na filial.',
+        txt: 'Recebeu ' + f(v.a7) + ' caixas na semana e enviou ' + f(v.b7) + '. Acumulou caixa em ' + v.acum + ' das últimas 6 semanas; ' + f(v.saldo) + ' caixas na filial.',
         acao: nivel === 'urgente' ? 'Pedir a devolução do acumulado (' + f(v.saldo) + ' na filial)' : 'Combinar a próxima devolução à Matriz' });
     });
     U.forEach(function(v){
@@ -18754,9 +18759,9 @@
       Object.keys(v.u.porTipoSaldo || {}).forEach(function(k){ var n = Number(v.u.porTipoSaldo[k]); if (!topo || n > topo[1]) topo = [BASE.nomeTipo[k] || k, n]; });
       var dev = v.x.dB, tDev = Object.keys(dev).reduce(function(s, g){ return s + dev[g]; }, 0);
       var frase = !tDev ? '' : !dev.Matriz ? ' Nada volta à Matriz' + (dev.Fornecedor === tDev ? ': tudo sai para o fornecedor.' : '.')
-                : ' Do que devolveu, ' + Math.round(dev.Matriz / tDev * 100) + '% voltou à Matriz.';
+                : ' Do que enviou, ' + Math.round(dev.Matriz / tDev * 100) + '% voltou à Matriz.';
       AL.push({ n: 'atencao', onde: v.u.curto, cor: v.u.cor, num: '6 de 6', tit: 'semanas acumulando',
-        txt: 'Recebeu mais do que devolveu em todas as 6 semanas: ' + f(v.saldo) + ' caixas na filial' + (topo && topo[1] > 0 ? ', a maior parte em ' + topo[0] + ' (' + f(topo[1]) + ')' : '') + '.' + frase,
+        txt: 'Recebeu mais do que enviou em todas as 6 semanas: ' + f(v.saldo) + ' caixas na filial' + (topo && topo[1] > 0 ? ', a maior parte em ' + topo[0] + ' (' + f(topo[1]) + ')' : '') + '.' + frase,
         acao: 'Confirmar com a filial se esse fluxo é o combinado' });
     });
     var neg = rotas.filter(function(r){ return !r.forn && r.saldo < 0; }).sort(function(a, b){ return a.saldo - b.saldo; });
@@ -18857,7 +18862,7 @@
       '<div class="pu-aviso" role="note"><span><b>Saldos contam a partir de ' + br(BASE.inicio) + ', sem a contagem inicial.</b> Eles mostram para onde as caixas foram desde então, não o estoque real. Valores negativos quase sempre são caixas que já estavam no lugar antes do sistema, ou lançamento com origem errada.</span></div>' +
       '<div class="pu-grupo" data-mod-id="alertas" data-pu-g="alertas">' + cabGrupo('Alertas', 'alertas') + fvLinha('dec_alertas', opsAl) +
       '<section class="pu-alertas" aria-label="Alertas">' + alertas + '</section></div>' +
-      '<section class="pu-box" data-mod-id="onde"><div class="pu-box__cab"><h3>Onde estão as caixas que saíram da Matriz</h3><span class="s pu-num">fora da matriz: <b>' + f(fora) + '</b> · desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' + fvLinha('dec_onde', opsOnde) +
+      '<section class="pu-box" data-mod-id="onde"><div class="pu-box__cab"><h3>' + (BASE.restrito ? 'Onde estão as caixas' : 'Onde estão as caixas que saíram da Matriz') + '</h3><span class="s pu-num">' + (BASE.restrito ? '' : 'fora da matriz: <b>' + f(fora) + '</b> · ') + 'desde ' + br(BASE.inicio) + '</span>' + share('Onde estão as caixas') + '</div>' + fvLinha('dec_onde', opsOnde) +
         '<div class="pu-box__corpo"><div class="pu-pilha" role="img" aria-label="' + esc(ONDE.map(function(o){ return o.nome + ' ' + f(o.n); }).join(', ')) + '">' +
           ONDE.map(function(o){ return '<div class="' + o.cls + '" style="width:' + (o.n / somaOnde * 100).toFixed(2) + '%"></div>'; }).join('') + '</div>' +
         '<div class="pu-onde">' + ONDE.map(function(o){
@@ -18868,10 +18873,10 @@
             neg.map(function(r){ return esc(r.nome) + ' ' + sinal(r.saldo); }).join(' · ') + '</span>' : '') +
           (semOrigem ? '<span>' + f(semOrigem) + ' caixas voltaram à Matriz sem origem registrada.</span>' : '') + '</div>' : '') +
         '</div></section>' +
-      '<section class="pu-box" data-mod-id="unid"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de devolução (devolveu ÷ recebeu)</span>' + share('Unidades') + '</div>' + fvLinha('dec_unid', opsU) +
+      '<section class="pu-box" data-mod-id="unid"><div class="pu-box__cab"><h3>Unidades</h3><span class="s">7 dias: ' + br(d7) + ' a ' + br(h) + ' · Matriz: taxa de retorno (voltou ÷ saiu) · Filiais: taxa de saída (enviou ÷ recebeu)</span>' + share('Unidades') + '</div>' + fvLinha('dec_unid', opsU) +
         '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Unidade</th><th>Saldo</th><th>7 dias: entrou / saiu</th><th>Taxa 7 dias</th><th>Taxa desde ' + br(BASE.inicio) + '</th>' +
         '<th class="esq">6 semanas</th><th class="esq">Último movimento</th><th class="esq">Situação</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
-        '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que devolveu mais do que recebeu</span>' +
+        '<div class="pu-leg-sem"><span><i class="f-ambar"></i>barra para cima: semana em que acumulou caixa</span><span><i class="f-verde"></i>barra para baixo: semana em que enviou mais do que recebeu</span>' +
         '<span>semanas de ' + br(semanas[0][0]) + ' a ' + br(semanas[5][1]) + '</span></div></section>' +
       '<section class="pu-box" data-mod-id="tempo"><div class="pu-box__cab"><h3>Há quanto tempo estão fora</h3><span class="s">posição de ' + br(h) + ' · rotas e fornecedor com caixa · as filiais ainda não têm esse cálculo no sistema</span>' + share('Há quanto tempo estão fora') + '</div>' + fvLinha('dec_tempo', opsTempo) +
         '<div class="pu-box__corpo">' + tempo + '</div></section>' +

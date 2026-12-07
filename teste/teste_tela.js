@@ -32476,6 +32476,9 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   ok(/var vis = minhas\.length \? unid\.filter\(/.test(adm) && /var UNV = BASE\.vis\.map/.test(adm) &&
      /var U = BASE\.vis\.map/.test(adm) && /if \(!sel && BASE\.restrito && UNV\.length === 1\) sel = UNV\[0\];/.test(adm),
     'na Vitrine e na Decisão, quem tem unidade marcada vê só a SUA unidade — de onde recebeu e para onde mandou —, e não as outras casas desenhadas a partir do recorte dele');
+  ok(/if \(BASE\.restrito\) rotas = rotas\.filter\(function\(r\)\{ return !r\.forn; \}\);/.test(adm) &&
+     /b: 'Enviou', c: 'Ficou na filial', taxaLonga: 'Taxa de saída'/.test(adm),
+    'na visão da unidade o Fornecedor não aparece (é conta da operação inteira, e a volta direto à Matriz não chega a quem vê só a filial), e a filial diz Recebeu/Enviou');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,
