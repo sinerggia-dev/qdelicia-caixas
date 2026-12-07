@@ -32483,6 +32483,10 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
   ok(/var incSd = Q\.avisoIncomum\(this,[\s\S]{0,400}if \(incSd\.esperar\) return;\s*if \(Q\.precisaConfirmarCaixa\(this,[\s\S]{0,200}Q\.textoIncomum\(incSd\.avisos\)/.test(idxIn) &&
      /var incDv = Q\.avisoIncomum\(this,[\s\S]{0,400}if \(incDv\.esperar\) return;\s*if \(Q\.precisaConfirmarCaixa\(this,[\s\S]{0,200}Q\.textoIncomum\(incDv\.avisos\)/.test(idxIn),
     'Saída e Retorno perguntam o lançamento incomum ANTES da confirmação, e o aviso entra na mesma caixa');
+  ok(idxIn.indexOf('data-pagina="pgEntrada"') < idxIn.indexOf('data-pagina="pgSaida"') &&
+     idxIn.indexOf('data-pagina="pgSaida"') < idxIn.indexOf('data-pagina="pgDevolucao"') &&
+     /<span class="nav-rotulo">Entrada Matriz<\/span>/.test(idxIn),
+    'no app de campo a ordem é Entrada Matriz → Saída → Retorno, e a Entrada diz de onde vem');
   var LgT = require(path.join(__dirname, '..', 'api', '_logica.js'));
   var dT = LgT.recorteTipos({ movimentos: [{ TipoCaixaID: 'T1' }, { TipoCaixaID: 'T2' }, { TipoCaixaID: 'T3' }], locais: [1] }, 'T1|T3');
   ok(dT.movimentos.length === 2 && dT.locais.length === 1 && LgT.recorteTipos({ movimentos: [1] }, '').movimentos.length === 1,

@@ -293,17 +293,11 @@
          `Q.abas()` e as permissoes leem. So a aparencia virou lista vertical. -->
     <nav class="abas" id="abas" aria-label="Páginas do app">
       <div class="nav-grupo" data-grupo="Operação">Operação</div>
-      <button data-grupo="Operação" class="ativa" data-pagina="pgSaida" data-operacao="SAIDA" data-acima="Operação">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20 17H9a4 4 0 0 1-4-4V10"></path>
-          <polyline points="16 21 20 17 16 13"></polyline>
-          <path d="M4 3h11"></path>
-        </svg>
-        <span class="nav-rotulo">Saída</span>
-      </button>
-      <!-- ENTRADA FICA ENTRE SAIDA E RETORNO, e nao por ordem alfabetica: a lista do
-           menu e' a ordem do CICLO, e a carga entra em casa antes de o caminhao voltar.
+      <!-- ENTRADA MATRIZ VEM PRIMEIRO (07/12/2026, a pedido): na filial o ciclo comeca
+           pela carga que chega da Matriz, e so' depois ela sai para o fornecedor e volta.
+           O NOME DIZ DE ONDE VEM: e' a conferencia do que a Matriz mandou. O que volta da
+           fazenda (fornecedor) entra pelo Retorno, e "Entrada Fazenda" aqui mandaria a
+           pessoa conferir no lugar errado.
            E ELA NAO PEDE A OPERACAO `RETORNO`, e esse foi um erro meu que foi ao ar: o
            raciocinio era "Entrada e Retorno gravam a mesma coisa". Nao gravam. O Retorno
            LANCA uma carga; a Entrada REESCREVE a quantidade de uma carga que ja existe —
@@ -321,7 +315,16 @@
           <polyline points="11 8 15 12 11 16"></polyline>
           <path d="M19 4v16"></path>
         </svg>
-        <span class="nav-rotulo">Entrada</span>
+        <span class="nav-rotulo">Entrada Matriz</span>
+      </button>
+      <button data-grupo="Operação" class="ativa" data-pagina="pgSaida" data-operacao="SAIDA" data-acima="Operação">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 17H9a4 4 0 0 1-4-4V10"></path>
+          <polyline points="16 21 20 17 16 13"></polyline>
+          <path d="M4 3h11"></path>
+        </svg>
+        <span class="nav-rotulo">Saída</span>
       </button>
       <button data-grupo="Operação" data-pagina="pgDevolucao" data-operacao="RETORNO" data-acima="Operação">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -581,7 +584,7 @@
        novo creditaria a filial duas vezes, com a mesma carga. -->
   <section id="pgEntrada" class="pagina">
     <div class="card">
-      <h2>Entrada de caixas<span class="sub">O que chegou nesta casa e ainda não foi
+      <h2>Entrada Matriz<span class="sub">O que chegou nesta casa e ainda não foi
         contado. Confira a carga e registre quantas caixas você encontrou.</span></h2>
       <!-- A ORDEM E A DA VIAGEM, a pedido: DE ONDE veio, e so' depois ONDE se confere.
            Era o contrario, e o contrario tambem tinha logica — o obrigatorio primeiro.
