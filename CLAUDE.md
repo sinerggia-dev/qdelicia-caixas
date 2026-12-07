@@ -220,7 +220,7 @@ faz com o que vem da Matriz. Quando a filial não lançou e o motorista chega co
 lança o **Retorno**, como antes. Os dois juntos tiram as caixas da filial duas vezes, então
 `L.avisosDuplicidade` (7 dias, entre duas casas nossas) entra na mesma confirmação do app de campo,
 antes dos avisos de incomum, com o título "PODE SER CARGA REPETIDA": Retorno com saída ainda não
-conferida na Entrada → "confira lá"; Saída com retorno já lançado → "não lance de novo". Alerta.
+conferida na Entrada → "confira lá"; Saída com retorno já lançado (3 dias, só o mais recente) → "não lance de novo". Alerta.
 A aba se chama **Entrada Matriz** para quem tem só filial marcada e **Entrada Filiais** para o resto
 (`nomearEntrada`, no `index.html`). Para a filial lançar, o cadastro dela precisa da Matriz em
 **Destinos** — é cadastro, não código.

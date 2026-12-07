@@ -933,10 +933,14 @@ function avisosDuplicidade(movs, c, locais, agora) {
   if (['SAIDA', 'DEVOLUCAO', 'TRANSFERENCIA'].indexOf(tipo) < 0 || !c.origemId || !c.destinoId) return [];
   if (!ehCasaNossa(tipoDoLocal(locais, c.origemId)) || !ehCasaNossa(tipoDoLocal(locais, c.destinoId))) return [];
   agora = agora || new Date();
-  var desde = new Date(agora.getTime() - 7 * 864e5);
+  var ehRetorno = tipo === 'DEVOLUCAO';
+  /* A SAÍDA OLHA SÓ 3 DIAS, e só o retorno mais recente: a Matriz lança retorno de filial
+     quase todo dia, e numa janela de 7 a primeira saída listava três cargas de outras
+     viagens — aviso que diz três coisas é aviso que ninguém lê. A carga atrasada que
+     importa é a de ontem ou anteontem. */
+  var desde = new Date(agora.getTime() - (ehRetorno ? 7 : 3) * 864e5);
   var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
   function nome(id) { return (porId[String(id)] || {}).Nome || String(id); }
-  var ehRetorno = tipo === 'DEVOLUCAO';
   var cargas = {};
   naoCancelados(movs).forEach(function (m) {
     if (m.Teste || m.Declaracao || m.ExcluidoEm) return;
@@ -948,7 +952,11 @@ function avisosDuplicidade(movs, c, locais, agora) {
     if (!cargas[k]) cargas[k] = { reg: m.Registro || m.ID, dia: m.DataRef, qtd: 0 };
     cargas[k].qtd += Number(m.Qtd) || 0;
   });
-  return Object.keys(cargas).map(function (k) {
+  var chaves = Object.keys(cargas);
+  if (!ehRetorno && chaves.length > 1) {
+    chaves = [chaves.sort(function (a, b) { return cargas[b].dia - cargas[a].dia; })[0]];
+  }
+  return chaves.map(function (k) {
     var x = cargas[k], dia = iso(x.dia).slice(8, 10) + '/' + iso(x.dia).slice(5, 7);
     return { tipo: 'duplicada', registro: x.reg, texto: ehRetorno
       ? 'A carga ' + x.reg + ' (' + x.qtd + ' caixas, ' + dia + ') de ' + nome(c.origemId) + ' para ' +
