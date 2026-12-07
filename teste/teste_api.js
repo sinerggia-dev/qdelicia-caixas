@@ -5755,6 +5755,18 @@ console.log('\n== lançamento incomum: alerta pelo histórico ==');
   const lista = F.cargasIncomuns(movs, movs, locais, [{ ID: 'U1', Nome: 'Nestor' }], agora, 30);
   ok(lista.length === 1 && lista[0].usuario === 'Nestor' && lista[0].data === '2026-12-06' && lista[0].qtd === 10,
     'a revisão do escritório lista a carga, uma vez por lote, com quem lançou', lista);
+  const dupMovs = [
+    mk('D1', 'TRANSFERENCIA', 'L017', 'L001', 'Flávio Lima', 5, 'S1', { Registro: 'R9001' }),
+    mk('D2', 'TRANSFERENCIA', 'L017', 'L001', 'Flávio Lima', 4, 'S2', { Registro: 'R9002', ChegadaConferidaEm: new Date(2026, 11, 5) }),
+    mk('D3', 'DEVOLUCAO', 'L001', 'L017', 'Flávio Lima', 5, 'S3', { Registro: 'R9003' })];
+  const dR = F.avisosDuplicidade(dupMovs, { tipo: 'DEVOLUCAO', origemId: 'L017', destinoId: 'L001' }, locais, agora);
+  ok(dR.length === 1 && dR[0].registro === 'R9001' && /esperando conferência na Entrada/.test(dR[0].texto),
+    'retorno na Matriz com saída da filial ainda não conferida avisa a carga repetida — a já conferida não', dR);
+  const dupMovs2 = [mk('E1', 'DEVOLUCAO', 'L017', 'L001', 'Renam', 6, 'T1', { Registro: 'R9100' })];
+  const dS = F.avisosDuplicidade(dupMovs2, { tipo: 'TRANSFERENCIA', origemId: 'L017', destinoId: 'L001' }, locais, agora);
+  ok(dS.length === 1 && /Já existe retorno/.test(dS[0].texto) &&
+     F.avisosDuplicidade(dupMovs2, { tipo: 'DEVOLUCAO', origemId: 'L9', destinoId: 'L017' }, locais, agora).length === 0,
+    'e a saída da filial com retorno já lançado pela Matriz também avisa; com o fornecedor (rota) não se aplica', dS);
   const idx = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   ok(/case 'avaliarLancamento':[\s\S]{0,300}trocarRotaPelaFilial/.test(idx) && /case 'incomuns':[\s\S]{0,200}baseDeMovimentos\(d, p\.quem\)/.test(idx),
     'a avaliação troca a rota gêmea pela filial antes de medir, e a revisão passa pelo mesmo recorte de Movimentos');

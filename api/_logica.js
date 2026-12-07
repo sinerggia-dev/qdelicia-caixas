@@ -920,6 +920,45 @@ function avisosIncomuns(h, c, locais) {
   }
   return av;
 }
+/* A MESMA CARGA LANÇADA DUAS VEZES (07/12/2026, a pedido).
+ * Filial → Matriz passou a ter dois caminhos: a filial lança a SAÍDA e a Matriz confere
+ * na Entrada; e, quando a filial não lançou e o motorista chega com a caixa, a Matriz
+ * lança o RETORNO como sempre. Os dois juntos tiram as caixas da filial DUAS vezes.
+ * Daqui sai o aviso dos dois lados, entre duas casas nossas, olhando 7 dias:
+ *   - Retorno na Matriz com saída da filial ainda NÃO conferida → "confira na Entrada";
+ *   - Saída na filial com retorno já lançado pela Matriz → "a Matriz já lançou".
+ * Alerta, como o resto: a segunda carga pode ser outra viagem de verdade. */
+function avisosDuplicidade(movs, c, locais, agora) {
+  var tipo = String((c && c.tipo) || '').toUpperCase();
+  if (['SAIDA', 'DEVOLUCAO', 'TRANSFERENCIA'].indexOf(tipo) < 0 || !c.origemId || !c.destinoId) return [];
+  if (!ehCasaNossa(tipoDoLocal(locais, c.origemId)) || !ehCasaNossa(tipoDoLocal(locais, c.destinoId))) return [];
+  agora = agora || new Date();
+  var desde = new Date(agora.getTime() - 7 * 864e5);
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  function nome(id) { return (porId[String(id)] || {}).Nome || String(id); }
+  var ehRetorno = tipo === 'DEVOLUCAO';
+  var cargas = {};
+  naoCancelados(movs).forEach(function (m) {
+    if (m.Teste || m.Declaracao || m.ExcluidoEm) return;
+    if (String(m.OrigemID) !== String(c.origemId) || String(m.DestinoID) !== String(c.destinoId)) return;
+    if (!(m.DataRef instanceof Date) || m.DataRef < desde) return;
+    var t = String(m.Tipo).toUpperCase();
+    if (ehRetorno ? (t === 'DEVOLUCAO' || m.ChegadaConferidaEm) : t !== 'DEVOLUCAO') return;
+    var k = m.Registro || loteDo(m);
+    if (!cargas[k]) cargas[k] = { reg: m.Registro || m.ID, dia: m.DataRef, qtd: 0 };
+    cargas[k].qtd += Number(m.Qtd) || 0;
+  });
+  return Object.keys(cargas).map(function (k) {
+    var x = cargas[k], dia = iso(x.dia).slice(8, 10) + '/' + iso(x.dia).slice(5, 7);
+    return { tipo: 'duplicada', registro: x.reg, texto: ehRetorno
+      ? 'A carga ' + x.reg + ' (' + x.qtd + ' caixas, ' + dia + ') de ' + nome(c.origemId) + ' para ' +
+        nome(c.destinoId) + ' está esperando conferência na Entrada. Se for esta carga, confira lá: ' +
+        'lançando o retorno aqui, as caixas saem duas vezes de ' + nome(c.origemId) + '.'
+      : 'Já existe retorno de ' + nome(c.origemId) + ' para ' + nome(c.destinoId) + ' lançado em ' + dia +
+        ' (' + x.reg + ', ' + x.qtd + ' caixas). Se for a mesma carga, não lance de novo.' };
+  });
+}
+
 /** As cargas incomuns dos últimos `dias`, para a revisão do escritório. `visiveis` é o
  *  que a pessoa pode ver; `todos` é a régua (o histórico da operação inteira). */
 function cargasIncomuns(visiveis, todos, locais, usuarios, agora, dias) {
@@ -4458,5 +4497,6 @@ module.exports = {
   ABAS: ABAS, podeAba: podeAba,
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
+  avisosDuplicidade: avisosDuplicidade,
   cargasIncomuns: cargasIncomuns
 };

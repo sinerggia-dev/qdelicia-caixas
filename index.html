@@ -584,7 +584,7 @@
        novo creditaria a filial duas vezes, com a mesma carga. -->
   <section id="pgEntrada" class="pagina">
     <div class="card">
-      <h2>Entrada Matriz<span class="sub">O que chegou nesta casa e ainda não foi
+      <h2><span id="tituloEntrada">Entrada Matriz</span><span class="sub">O que chegou nesta casa e ainda não foi
         contado. Confira a carga e registre quantas caixas você encontrou.</span></h2>
       <!-- A ORDEM E A DA VIAGEM, a pedido: DE ONDE veio, e so' depois ONDE se confere.
            Era o contrario, e o contrario tambem tinha logica — o obrigatorio primeiro.
@@ -760,7 +760,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=45235a98"></script>
+<script src="app.js?v=34262188"></script>
 <script>
 (function(){
   'use strict';
@@ -819,6 +819,27 @@
     return basesDaSessao()[0] || '';
   }
 
+  /* O NOME DA ENTRADA DEPENDE DE QUEM CONFERE (07/12/2026, a pedido). Na filial ela é o
+     que veio da Matriz — "Entrada Matriz". Na Matriz a mesma aba mostra o que veio das
+     filiais, e "Entrada Matriz" ali mandaria procurar no lugar errado. Filial = quem tem
+     unidade marcada no cadastro e nenhuma delas é a Matriz; sem cadastro de locais ainda,
+     vale só a marca. */
+  function nomearEntrada(s){
+    var un = (s && s.unidades) || [];
+    var matriz = function(id){
+      var l = ((DADOS && DADOS.locais) || []).filter(function(x){ return String(x.ID) === String(id); })[0];
+      return !!l && (/^GALPAO$/i.test(l.Tipo) || /^matriz/i.test(l.Nome || ''));
+    };
+    var nome = un.length && !un.some(matriz) ? 'Entrada Matriz' : 'Entrada Filiais';
+    var r = document.querySelector('#abas button[data-pagina="pgEntrada"] .nav-rotulo');
+    if (r) r.textContent = nome;
+    var h = document.getElementById('tituloEntrada');
+    if (h) h.textContent = nome;
+    var at = document.querySelector('#abas button.ativa[data-pagina="pgEntrada"]');
+    var tp = document.getElementById('tituloPagina');
+    if (at && tp) tp.textContent = nome;
+  }
+
   function aplicarSessao(s){
     Q.quemEsta(s.nome, s.perfil, s.foto);
 
@@ -833,6 +854,7 @@
     document.getElementById('chipPainel').hidden = !Q.podePainel(s);
 
     ajustarAbas(s);
+    if (typeof nomearEntrada === 'function') nomearEntrada(s);
 
     /* A aba Lancamentos some para quem nao ve lancamento. Some, e nao fica vazia: uma
        aba que abre sem nada dentro parece quebrada, e a pessoa volta nela toda vez
@@ -891,7 +913,7 @@
       document.getElementById('devSub').textContent =
         'Você conta as caixas que voltam na rota. O saldo baixa assim que você registra.';
     }
-    Q.carregarDados().then(function(d){ DADOS = d; montarFormularios(); }).catch(function(e){ Q.toast(e.message,'erro'); });
+    Q.carregarDados().then(function(d){ DADOS = d; montarFormularios(); nomearEntrada(Q.sessao()); }).catch(function(e){ Q.toast(e.message,'erro'); });
     carregarPainel();
     renovarSessao();
   }

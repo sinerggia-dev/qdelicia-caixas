@@ -1311,8 +1311,10 @@
   /* A frase que vai junto da confirmação, e o rótulo do botão. */
   function textoIncomum(avisos) {
     if (!avisos || !avisos.length) return '';
-    return ' ⚠ LANÇAMENTO INCOMUM: ' + avisos.map(function (a) { return a.texto; }).join(' ') +
-      ' Confira a origem, o destino e o motorista.';
+    var dup = avisos.some(function (a) { return a.tipo === 'duplicada'; });
+    return (dup ? ' ⚠ PODE SER CARGA REPETIDA: ' : ' ⚠ LANÇAMENTO INCOMUM: ') +
+      avisos.map(function (a) { return a.texto; }).join(' ') +
+      (dup ? '' : ' Confira a origem, o destino e o motorista.');
   }
 
   function precisaConfirmarCaixa(botao, texto, rotuloSim) {

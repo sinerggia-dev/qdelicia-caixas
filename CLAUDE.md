@@ -213,6 +213,18 @@ cargas (a volta de quem fez a ida uma vez); com zero, ~11. Dois lugares:
 - **Painel Decisão**: rota `incomuns` (30 dias, recorte de Movimentos, régua da operação inteira)
   vira alerta "atenção" com quem lançou. Se a rota falhar, o painel abre sem eles.
 
+## Filial → Matriz: espelho da ida, com o retorno de reserva (07/12/2026, a pedido)
+
+Decidido: a **filial lança a Saída para a Matriz** e a **Matriz confere na Entrada**, como a filial
+faz com o que vem da Matriz. Quando a filial não lançou e o motorista chega com a caixa, a Matriz
+lança o **Retorno**, como antes. Os dois juntos tiram as caixas da filial duas vezes, então
+`L.avisosDuplicidade` (7 dias, entre duas casas nossas) entra na mesma confirmação do app de campo,
+antes dos avisos de incomum, com o título "PODE SER CARGA REPETIDA": Retorno com saída ainda não
+conferida na Entrada → "confira lá"; Saída com retorno já lançado → "não lance de novo". Alerta.
+A aba se chama **Entrada Matriz** para quem tem só filial marcada e **Entrada Filiais** para o resto
+(`nomearEntrada`, no `index.html`). Para a filial lançar, o cadastro dela precisa da Matriz em
+**Destinos** — é cadastro, não código.
+
 ## Backup (03/12/2026, a pedido)
 
 O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos
