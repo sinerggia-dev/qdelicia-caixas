@@ -18420,8 +18420,13 @@
                          : ['Matriz', 'Fornecedor', 'Rotas', 'Filiais', 'Clientes', 'Sem origem', 'Outros'];
     var nomesF = deOnde ? { Matriz: 'à Matriz', Fornecedor: 'ao Fornecedor', Rotas: 'a rotas', Filiais: 'a filiais', Clientes: 'a clientes' }
                         : { Matriz: 'da Matriz', Fornecedor: 'do Fornecedor', Rotas: 'de rotas', Filiais: 'de filiais', Clientes: 'de clientes' };
+    /* AS DUAS PONTAS DO CICLO DA FILIAL FICAM SEMPRE À VISTA (07/12/2026, a pedido):
+       Matriz e Fornecedor, em Recebeu e em Enviou, mesmo em zero. Escondida quando zera,
+       a linha "do Fornecedor" parecia não existir — e o zero é justamente a notícia:
+       retorno do fornecedor que ninguém lançou. */
+    var fixas = u.matriz ? ['Filiais', 'Fornecedor', 'Rotas'] : ['Matriz', 'Fornecedor'];
     return ordem.filter(function(g){
-      return (u.matriz && ['Filiais', 'Fornecedor', 'Rotas'].indexOf(g) >= 0) || mapa[g] > 0;
+      return fixas.indexOf(g) >= 0 || mapa[g] > 0;
     }).map(function(g){ return { k: u.matriz ? g : (nomesF[g] || g), v: f(mapa[g] || 0) }; });
   }
 
