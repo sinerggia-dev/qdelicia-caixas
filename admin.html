@@ -18204,22 +18204,17 @@
       return { id: g.id, nome: g.nome, curto: semPrefixo(g.nome), matriz: mat && g.id === mat.id,
                saldo: g.saldo, porTipoSaldo: g.porTipo || {}, cor: cor };
     });
-    /* QUEM TEM UNIDADES MARCADAS só vê os cartões delas e os das casas com que elas
-       trocaram caixa (07/12/2026, a pedido). O servidor já recorta os LANÇAMENTOS pela
-       lista; a lista de cartões, porém, vinha do cadastro de locais inteiro, e a pessoa
-       via "João Pessoa — sem movimento", "Natal — sem movimento", e o título falava
-       das "4 filiais". A Matriz continua quando ela é a outra ponta: é ali que se vê o
-       que ela mandou. */
+    /* A VISÃO DA UNIDADE (07/12/2026, a pedido). Quem tem unidade marcada no cadastro
+       cuida DELA: quer saber o que a Matriz ou outra casa mandou para ela, e o que ela
+       mandou para unidades, rotas e fornecedor. O servidor já recorta os lançamentos;
+       aqui a tela deixa de desenhar as OUTRAS casas. Desenhadas a partir desse recorte,
+       elas mentiam: a Matriz aparecia com "Voltou 12.673" (era o que saiu de Maceió,
+       quase 7.400 dele para o Fornecedor) e saldo −16.102, e Ceasa negativa.
+       `unid` continua inteira, para `grupo()` saber que Ceasa é filial e a Matriz é a
+       Matriz; quem se desenha é `vis`. */
     var sess = (Q.sessao && Q.sessao()) || {};
     var minhas = Array.isArray(sess.unidades) ? sess.unidades.map(String) : [];
-    if (minhas.length) {
-      var tocadas = {};
-      ((rm && rm.resumo) || (rm && rm.movimentos) || []).forEach(function(m){
-        if (m.cancelado || m.teste || m.declaracao) return;
-        tocadas[String(m.origemId || '')] = 1; tocadas[String(m.destinoId || '')] = 1;
-      });
-      unid = unid.filter(function(u){ return minhas.indexOf(String(u.id)) >= 0 || tocadas[u.id]; });
-    }
+    var vis = minhas.length ? unid.filter(function(u){ return minhas.indexOf(String(u.id)) >= 0; }) : unid;
     var ehUnid = {}; unid.forEach(function(u){ ehUnid[u.id] = u; });
 
     function grupo(id){
@@ -18254,7 +18249,7 @@
     var listaTipos = tipos.map(function(t){ return t.nome; }).filter(function(n){ return tiposVistos[n]; });
     Object.keys(tiposVistos).forEach(function(n){ if (listaTipos.indexOf(n) < 0) listaTipos.push(n); });
 
-    return { t: Date.now(), movs: movs, unid: unid, grupo: grupo, tipos: listaTipos, nomeTipo: nomeTipo,
+    return { t: Date.now(), movs: movs, unid: unid, vis: vis, restrito: vis !== unid, grupo: grupo, tipos: listaTipos, nomeTipo: nomeTipo,
              rotas: (painel && painel.rotas) || [], locaisPainel: (painel && painel.locais) || [],
              inicio: inicio || hoje(), matriz: mat ? mat.id : '',
              cadMot: ((dados && dados.motoristas) || []).reduce(function(o, x){
@@ -18541,11 +18536,13 @@
     var AG = somar(BASE.movs, function(m){ return dentro(m, per); });
     var AG7 = somar(BASE.movs, function(m){ return m.dia >= d7 && m.dia <= h; });
     var nLanc = BASE.movs.filter(function(m){ return dentro(m, per); }).length;
-    var UNV = BASE.unid.map(function(u){
+    var UNV = BASE.vis.map(function(u){
       var x = orientar(u, AG[u.id], escolhidos), x7 = orientar(u, AG7[u.id], escolhidos);
       return { u: u, x: x, a7: x7.a, b7: x7.b };
     });
     var sel = UNV.filter(function(v){ return v.u.id === EST.u; })[0];
+    /* UMA UNIDADE SÓ: a página abre nela — recebeu (de onde), devolveu (para onde). */
+    if (!sel && BASE.restrito && UNV.length === 1) sel = UNV[0];
     var M = UNV.filter(function(v){ return v.u.matriz; })[0];
     var quando = EST.hoje ? 'hoje' : 'no período';
     PER_TXT = (EST.hoje ? 'Hoje, ' + br(h)
@@ -18590,8 +18587,8 @@
     /* A UNIDADE E O MÓDULO SÃO LISTAS SUSPENSAS (01/12/2026, a pedido): a fileira de
        pílulas virava uma barra que rolava de lado, e no celular metade das unidades
        ficava fora da tela. */
-    var chips = listaSuspensa('u', 'Unidade', [{ v: 'todas', t: 'Todas as unidades', cor: 0 }]
-        .concat(BASE.unid.map(function(u){ return { v: u.id, t: u.curto + (u.matriz ? ' (Matriz)' : ''), cor: u.cor }; })), EST.u) +
+    var chips = listaSuspensa('u', 'Unidade', (BASE.restrito && BASE.vis.length === 1 ? [] : [{ v: 'todas', t: 'Todas as unidades', cor: 0 }])
+        .concat(BASE.vis.map(function(u){ return { v: u.id, t: u.curto + (u.matriz ? ' (Matriz)' : ''), cor: u.cor }; })), EST.u) +
       listaSuspensa('modV', 'Módulo', MODULOS_V, EST.modV) + tipoDd();
 
     var opsKp = kp.map(function(k){ return { v: k.r, t: k.r }; });
@@ -18641,7 +18638,7 @@
       return '<button type="button" data-pu-seg="' + s[0] + '" aria-pressed="' + (EST.seg === s[0]) + '">' + s[1] + '</button>';
     }).join('');
     var sub = (sel ? (sel.u.matriz ? 'Matriz · o que saiu e voltou' : 'Filial · o que recebeu e devolveu') :
-               'Consolidado da Matriz e das ' + (BASE.unid.length - 1) + ' filiais') +
+               'Consolidado da Matriz e das ' + (BASE.vis.length - 1) + ' filiais') +
               tipoTxt() +
               (EST.hoje ? ' · hoje, ' + br(h) : ' · ' + br(per[0]) + ' a ' + br(per[1]));
 
@@ -18661,7 +18658,7 @@
       fvLinha('vit_cards', opsUn) +
       '<section class="pu-cards" aria-label="Unidades">' + (cards || '<div class="pu-vazio">Nenhuma unidade marcada no filtro deste quadro.</div>') + '</section></div>' +
       '<section class="pu-box" data-mod-id="tipos" aria-label="Unidades por tipo de caixa"><div class="pu-box__cab"><div><h3>Unidades — caixas por tipo</h3>' +
-        '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.unid.length + ' unidades · ' + f(nLanc) + ' lançamentos</span></div>' +
+        '<span class="s pu-num">' + esc(PER_TXT) + ' · ' + BASE.vis.length + (BASE.vis.length === 1 ? ' unidade · ' : ' unidades · ') + f(nLanc) + ' lançamentos</span></div>' +
         '<div class="pu-ctl"><label class="pu-busca"><input type="search" data-pu-busca placeholder="Buscar unidade…" aria-label="Buscar unidade" value="' + esc(EST.busca) + '"></label>' +
         '<div class="pu-seg" role="group" aria-label="Mostrar">' + segs + '</div>' +
         '<button type="button" class="btn sec" data-pu-csv>Exportar CSV</button>' +
@@ -18720,7 +18717,7 @@
     for (var i = 5; i >= 0; i--){ var fim = soma(fimUlt, -7 * i); semanas.push([soma(fim, -6), fim]); }
     var AGS = semanas.map(function(w){ return somar(BASE.movs, function(m){ return m.dia >= w[0] && m.dia <= w[1]; }); });
 
-    var U = BASE.unid.map(function(u){
+    var U = BASE.vis.map(function(u){
       var x = orientar(u, AG[u.id]), x7 = orientar(u, AG7[u.id]);
       var net = AGS.map(function(A){ var y = orientar(u, A[u.id]); return y.a - y.b; });
       var saldo = (u.saldo !== null && u.saldo !== undefined) ? Number(u.saldo) : (u.matriz ? x.bE - x.a : x.a - x.b);

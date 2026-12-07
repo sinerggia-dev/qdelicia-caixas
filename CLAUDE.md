@@ -150,11 +150,13 @@ modelos aprovados no artefato de design. Moram num `<script>` próprio no fim do
   L017 — as do modelo); unidade nova pega a próxima livre.
 - Alertas: rota com caixa >30 dias (urgente) ou 16–30 (atenção); taxa 7 dias <60% urgente,
   60–80% atenção; filial acumulando 6 de 6 semanas; rotas com saldo negativo; tipos negativos.
-- **Unidades marcadas no cadastro** (07/12/2026): o servidor já recorta os lançamentos; a lista de
-  cartões passou a seguir também — só as unidades da pessoa e as casas com que elas trocaram caixa
-  (a Matriz como outra ponta). Antes vinham todas as FILIAL, "sem movimento". **Marcar a Matriz
-  para quem cuida de uma filial abre quase a operação inteira**: a regra é "toca a unidade", e
-  quase tudo passa pela Matriz. Para o gerente de Maceió, marca-se só a Filial Maceió.
+- **Unidades marcadas no cadastro = visão da unidade** (07/12/2026, a pedido). O servidor já recorta
+  os lançamentos ("toca a unidade"); a tela desenha só `BASE.vis` (as unidades da pessoa), e com
+  uma só a página abre nela: Recebeu (da Matriz, de filiais…), Devolveu (à Matriz, ao Fornecedor,
+  a rotas…), Ficou. `BASE.unid` continua inteira para `grupo()` classificar a outra ponta. As
+  outras casas não se desenham: montadas a partir do recorte, a Matriz saía com saldo −16.102 e
+  "Voltou" contando o que Maceió mandou ao Fornecedor. **Não marque a Matriz para quem cuida de
+  uma filial**: quase tudo passa por ela, e a regra "toca a unidade" abre a operação inteira.
 - Aba nova nasce negada: a migração `2026-11-30-abas-vitrine-decisao` marcou só os ADMIN. Para
   gerente ver, marcar no cadastro.
 
