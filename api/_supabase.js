@@ -441,7 +441,8 @@ var VEICULO = {
   de: function (r) {
     return {
       ID: r.id, Placa: r.placa || '', Modelo: r.modelo || '', Tipo: r.tipo || '',
-      MotoristaID: r.motorista_id || '', Obs: r.obs || '', Ativo: r.ativo !== false
+      MotoristaID: r.motorista_id || '', Obs: r.obs || '', Ativo: r.ativo !== false,
+      Unidades: lista(r.unidades)
     };
   },
   para: function (o) {
@@ -451,6 +452,7 @@ var VEICULO = {
     if (o.Modelo !== undefined) r.modelo = String(o.Modelo || '').trim();
     if (o.Tipo !== undefined) r.tipo = String(o.Tipo || '').trim();
     if (o.MotoristaID !== undefined) r.motorista_id = nulo(o.MotoristaID);
+    if (o.Unidades !== undefined) r.unidades = lista(o.Unidades);
     if (o.Obs !== undefined) r.obs = o.Obs || '';
     if (o.Ativo !== undefined) r.ativo = bool(o.Ativo);
     return r;

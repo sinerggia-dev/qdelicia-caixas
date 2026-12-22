@@ -268,9 +268,10 @@ leva ao cliente e traz de volta com motoristas dela; a filial manda à fazenda (
 Ajuste de saldo em cliente continua pedindo a marca em *Ajustes*. Motoristas de cada unidade se
 separam pelo cadastro do usuário (lista *Motoristas*), não por código.
 
-**Unidade do motorista** (22/12/2026): `motoristas.unidades` (galpão/filial, pode ser mais de uma).
-No cadastro do usuário a lista de motoristas vem agrupada por unidade, com um botão por unidade;
-em Motoristas, *Definir unidades* classifica todos de uma vez. Só ajuda a marcar: quem libera
+**Unidade do motorista e do veículo** (22/12/2026): `motoristas.unidades` e `veiculos.unidades` (galpão/filial, pode ser mais de uma).
+No cadastro do usuário as duas listas vêm agrupadas por unidade, com um botão por unidade;
+em Motoristas e em Veículos, *Definir unidades* classifica todos de uma vez (veículo sem unidade
+vem com a do motorista habitual sugerida). Só ajuda a marcar: quem libera
 continua sendo a lista do usuário, e o app de campo não lê a unidade. Não confundir com a unidade
 deduzida dos lançamentos no rank (`unidadeDosMotoristas`).
 

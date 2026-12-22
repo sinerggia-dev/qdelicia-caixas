@@ -4350,7 +4350,7 @@ console.log('\n== o carro do fornecedor, no cadastro ==');
       }
     };
     var api = new Function('document', 'Q', 'DADOS', 'MOTORISTAS', 'modal', 'salvar',
-      'avisoItemNovo', 'ligarMarcaTudo', 'fecharModal',
+      'avisoItemNovo', 'ligarMarcaTudo', 'fecharModal', 'caixaLocais', 'unidadesDaCasa', 'lerMarcados',
       fonteT + String.fromCharCode(10) + PECAS.map(corpoC).join(String.fromCharCode(10)) +
       String.fromCharCode(10) +
       ' return { forn: formFornecedor, vei: formVeiculo };')(
@@ -4367,7 +4367,9 @@ console.log('\n== o carro do fornecedor, no cadastro ==');
       { fornecedores: [], locais: [] }, [],
       function (h) { htmlModal = h; },
       function (acao, reg) { salvo = { acao: acao, reg: reg }; },
-      function () { return ''; }, function () {}, function () {});
+      function () { return ''; }, function () {}, function () {},
+      function () { return ''; }, function () { return []; },
+      function (id) { return (valores && valores[id]) || []; });
     api[qual](registro);
     /* O BOTAO SALVAR E' ACIONADO DE VERDADE: e' o ouvinte dele que monta o registro. */
     (campos.fSalvar ? campos.fSalvar.ouvintes : []).forEach(function (fn) {
@@ -4415,6 +4417,10 @@ console.log('\n== o carro do fornecedor, no cadastro ==');
     'e sem placa nenhuma ele entra igual \u2014 vazio quer dizer "digite a cada lan\u00e7amento", ' +
     'que \u00e9 o que a tela fazia para todos at\u00e9 agora',
     semCarro.salvo && semCarro.salvo.reg);
+
+  var comUnidade = abrirForm('vei', {}, { fPlacaV: 'RTA7J51', fUnidadesVei: ['L002'] });
+  ok(comUnidade.salvo && String(comUnidade.salvo.reg.Unidades) === 'L002',
+    'a unidade marcada no ve\u00edculo viaja no registro', comUnidade.salvo && comUnidade.salvo.reg);
 
   /* ---- E OS DOIS CADASTROS OFERECEM OS MESMOS TIPOS ----
    *
