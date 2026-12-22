@@ -214,7 +214,9 @@ var LOCAL = {
       /* Marcado, sair para este local — ou receber dele — exige dizer QUAL
          fornecedor. Quem decide e o cadastro, e nao o nome do local escrito no
          codigo: renomear a rota nao pode fazer o campo sumir da tela. */
-      PedeFornecedor: r.pede_fornecedor === true
+      PedeFornecedor: r.pede_fornecedor === true,
+      /* Cadastro de clientes. `Nome` é o nome fantasia. */
+      Codigo: r.codigo || '', RazaoSocial: r.razao_social || '', Cidade: r.cidade || ''
     };
   },
   para: function (o) {
@@ -232,6 +234,9 @@ var LOCAL = {
     if (o.MotoristaId !== undefined) r.motorista_id = nulo(o.MotoristaId);
     if (o.RotaId !== undefined) r.rota_id = nulo(o.RotaId);
     if (o.PedeFornecedor !== undefined) r.pede_fornecedor = bool(o.PedeFornecedor);
+    if (o.Codigo !== undefined) r.codigo = o.Codigo || '';
+    if (o.RazaoSocial !== undefined) r.razao_social = o.RazaoSocial || '';
+    if (o.Cidade !== undefined) r.cidade = o.Cidade || '';
     return r;
   }
 };

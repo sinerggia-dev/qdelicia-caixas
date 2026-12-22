@@ -176,3 +176,8 @@ alter table public.config      enable row level security;
 insert into storage.buckets (id, name, public)
 values ('canhotos', 'canhotos', true)
 on conflict (id) do nothing;
+
+-- cadastro de clientes: Nome guarda o nome fantasia
+alter table public.locais add column if not exists codigo text;
+alter table public.locais add column if not exists razao_social text;
+alter table public.locais add column if not exists cidade text;

@@ -8317,6 +8317,18 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   });
 })();
 
+/* ---- CADASTRO DE CLIENTES ---- */
+  const cl = await POST({ acao: 'salvarLocal', registro: { Tipo: 'CLIENTE', Codigo: '5',
+    RazaoSocial: 'SUPERMERCADO DA FAMILIA LTDA', Nome: 'ARCOMIX MASSAGANA', Cidade: 'JABOATÃO' } });
+  ok(cl.ok, 'cliente com código, razão social e cidade grava', cl);
+  const gravado = tabelas.locais.filter(function (l) { return l.id === cl.id; })[0];
+  ok(gravado && gravado.codigo === '5' && gravado.cidade === 'JABOATÃO' &&
+     gravado.razao_social === 'SUPERMERCADO DA FAMILIA LTDA', 'os três campos chegam ao banco', gravado);
+  const rep = await POST({ acao: 'salvarLocal', registro: { Tipo: 'CLIENTE', Codigo: '5', Nome: 'OUTRO' } });
+  ok(rep.ok === false, 'código repetido é recusado', rep);
+  ok((await POST({ acao: 'salvarLocal', registro: { ID: cl.id, Codigo: '5', Cidade: 'RECIFE' } })).ok,
+    'editar o próprio cliente não esbarra no código dele');
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }

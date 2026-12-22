@@ -1145,5 +1145,14 @@ module.exports = [
     id: '2026-12-07-movimentos-motivo',
     nota: 'movimentos.motivo: separa a compra de caixas (AJUSTE com motivo COMPRA) do ajuste comum',
     sql: 'alter table public.movimentos add column if not exists motivo text;'
+  },
+  {
+    id: '2026-12-22-locais-dados-do-cliente',
+    nota: 'locais.codigo, razao_social e cidade: os campos do cadastro de clientes',
+    sql: [
+      'alter table public.locais add column if not exists codigo text;',
+      'alter table public.locais add column if not exists razao_social text;',
+      'alter table public.locais add column if not exists cidade text;'
+    ].join('\n')
   }
 ];

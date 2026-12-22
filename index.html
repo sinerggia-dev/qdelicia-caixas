@@ -1486,6 +1486,18 @@
     return l ? l.Nome : '';
   }
 
+  /* ================= CLIENTES: MATRIZ E FILIAIS LANÇAM PARA TODOS =================
+     Sem marcar cliente por cliente em cada usuário. Vale quando a outra ponta é uma
+     casa nossa (galpão ou filial) da lista Saída da pessoa. */
+  function ehTipoDoLocal(id, tipos){
+    var l = (DADOS.locais||[]).filter(function(x){ return String(x.ID)===String(id); })[0];
+    return !!l && tipos.indexOf(String(l.Tipo).toUpperCase())>=0;
+  }
+  function clientesDaCasa(){
+    var temCasa = permitidos(locaisPor(['GALPAO','FILIAL']), 'saidas').length > 0;
+    return temCasa ? locaisPor(['CLIENTE']) : [];
+  }
+
   function saiDeGalpao(){
     var id = document.getElementById('sdOrigem').value;
     var l = (DADOS.locais||[]).filter(function(x){ return String(x.ID)===String(id); })[0];
@@ -1546,6 +1558,10 @@
        em Destino, tirar a origem esvaziava o campo e o lancamento ficava impossivel, sem
        nada na tela dizendo por que. Oferecer origem igual a destino e um erro que o
        servidor recusa; deixar o campo vazio e um beco sem saida. */
+    /* Devolução de cliente só chega em casa nossa, nunca em rota. */
+    if (ehTipoDoLocal(origem, ['CLIENTE'])) {
+      todos = todos.filter(function(l){ return ehTipoDoLocal(l.ID, ['GALPAO','FILIAL']); });
+    }
     var podem = todos.filter(function(l){ return String(l.ID) !== String(origem); });
     if (!podem.length) podem = todos;
     alvo.innerHTML = opcoes(podem);
@@ -1665,6 +1681,11 @@
     var origem = document.getElementById('sdOrigem').value;
     var podeReceber = permitidos(locaisPor(['ROTA','GALPAO','FILIAL','CLIENTE','FORNECEDOR']), 'destinos')
       .filter(function(l){ return String(l.ID) !== String(origem); });
+    if (ehTipoDoLocal(origem, ['GALPAO','FILIAL'])) {
+      var jaTem = {};
+      podeReceber.forEach(function(l){ jaTem[String(l.ID)] = true; });
+      podeReceber = podeReceber.concat(clientesDaCasa().filter(function(l){ return !jaTem[String(l.ID)]; }));
+    }
     var alvo = document.getElementById(doGalpao ? 'sdRota' : 'sdDestino');
     alvo.innerHTML = opcoes(podeReceber);
     if (podeReceber.length === 1) alvo.value = podeReceber[0].ID;
@@ -1947,6 +1968,10 @@
        despacha e' o mesmo para onde a devolucao chega — a mesma frase lida nos dois
        formularios, e nao uma inversao. */
     var minhasOrigensDv = permitidos(locaisPor(TIPOS_RETORNO), 'retornos');
+    var jaNaOrigem = {};
+    minhasOrigensDv.forEach(function(l){ jaNaOrigem[String(l.ID)] = true; });
+    minhasOrigensDv = minhasOrigensDv.concat(
+      clientesDaCasa().filter(function(l){ return !jaNaOrigem[String(l.ID)]; }));
     document.getElementById('sdOrigem').innerHTML = opcoes(minhasSaidas);
     document.getElementById('dvOrigem').innerHTML = opcoes(minhasOrigensDv);
     // Um local só não é escolha: já vem posto, e a pessoa economiza um toque por lançamento.

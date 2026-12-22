@@ -1833,6 +1833,14 @@ async function salvarRegistro(aba, p) {
   var d = await db.carregarTudo();
   var colecao = d[COLECAO[aba]];
 
+  /* Código de cliente não se repete: dois cadastros com o mesmo código partiriam o saldo. */
+  if (aba === 'Locais' && dados.Codigo) {
+    var repetido = colecao.filter(function (x) {
+      return String(x.Codigo || '') === String(dados.Codigo) && String(x.ID) !== String(dados.ID || '');
+    })[0];
+    if (repetido) return { ok: false, erro: 'O código ' + dados.Codigo + ' já é de ' + repetido.Nome + '.' };
+  }
+
   if (dados.ID) {
     var atual = colecao.filter(function (x) { return String(x.ID) === String(dados.ID); })[0];
     if (!atual) return { ok: false, erro: 'Registro não encontrado: ' + dados.ID };

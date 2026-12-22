@@ -251,6 +251,15 @@ no SQL Editor, com `LEIA-ANTES.txt`. **Devolve o que falta; não sobrescreve** o
 Testado num Postgres 16 local montado com bootstrap + schema + todas as migrações: ida e volta
 idêntica por md5 de cada tabela, e rodar duas vezes não duplica.
 
+## Clientes (22/12/2026, a pedido)
+
+Cliente é um local `CLIENTE` (saldo, extrato e painel de sempre), com quadro próprio em Cadastros
+e os campos `codigo`, `razao_social` e `cidade` (`Nome` = nome fantasia). O quadro importa linhas
+coladas do Excel. **Exceção ao "marcar é conceder"**: quem tem galpão ou filial em *Saída* lança
+para todo cliente ativo (`clientesDaCasa`, no `index.html`), e o **Retorno** aceita cliente como
+origem, chegando só em galpão ou filial. Só na tela; o servidor não cobra. Ajuste de saldo em
+cliente continua pedindo a marca em *Ajustes*.
+
 ## Não existe valor em dinheiro
 
 Removido em setembro/2026 a pedido do usuário. Não há preço de caixa, KPI de valor exposto, coluna

@@ -1269,15 +1269,15 @@ console.log('\n== o CSV de cada cadastro ==');
     'e o arquivo leva o cadastro e a data no nome — sete arquivos na pasta de ' +
     'downloads chamados "export.csv" não se distinguem', r1.arquivo);
 
-  /* ---- OS SETE CADASTROS TEM BOTAO ---- */
+  /* ---- OS OITO CADASTROS TEM BOTAO ---- */
   var botoes = (admC.match(/data-csv-cad="(tabela[A-Za-z]+)"/g) || [])
     .map(function (x) { return /"(tabela[A-Za-z]+)"/.exec(x)[1]; });
-  ['tabelaUsuarios', 'tabelaLocais', 'tabelaTipos', 'tabelaFornecedores',
+  ['tabelaUsuarios', 'tabelaLocais', 'tabelaClientes', 'tabelaTipos', 'tabelaFornecedores',
    'tabelaMotoristas', 'tabelaVeiculos', 'tabelaLocaisPadrao'].forEach(function (id) {
     ok(botoes.indexOf(id) >= 0, 'o cadastro de ' + id + ' tem botão de CSV', botoes);
   });
-  ok(botoes.length === 7,
-    'e são SETE, um por cadastro — a conta é escrita de propósito: cadastro novo sem ' +
+  ok(botoes.length === 8,
+    'e são OITO, um por cadastro — a conta é escrita de propósito: cadastro novo sem ' +
     'exportação passaria despercebido', botoes.length);
 
   /* ---- E O BOTAO E' LIGADO ---- */
@@ -31785,8 +31785,8 @@ console.log('\n== a senha das operacoes protegidas ==');
       'senha sem saber qual das duas', corpoConf.slice(-200));
 
     var seisCadastros = (admS.match(/pedirSenhaDe\('excluirCadastro'/g) || []).length;
-    ok(seisCadastros === 6,
-      'e os SEIS cadastros com bot\u00e3o de excluir passam todos por ele \u2014 um s\u00f3 de fora e ' +
+    ok(seisCadastros === 7,
+      'e os SETE cadastros com bot\u00e3o de excluir passam todos por ele \u2014 um s\u00f3 de fora e ' +
       'aquele bot\u00e3o responde "Senha incorreta." sem ter onde digitar, e \u00e9 o \u00fanico ' +
       'cadastro que ningu\u00e9m mais consegue apagar', seisCadastros);
 
@@ -31810,8 +31810,8 @@ console.log('\n== a senha das operacoes protegidas ==');
       }
       corpos.push(admS.slice(mp.index, j));
     }
-    ok(corpos.length === 7,
-      'os SETE pedidos de senha em janela foram lidos \u2014 excluir lan\u00e7amento e os seis ' +
+    ok(corpos.length === 8,
+      'os OITO pedidos de senha em janela foram lidos \u2014 excluir lan\u00e7amento e os sete ' +
       'cadastros: lendo menos, a prova abaixo cala sobre o resto. Apagar o filtro ficou ' +
       'de fora porque l\u00e1 a senha \u00e9 um campo do pr\u00f3prio formul\u00e1rio, medido adiante',
       corpos.length);

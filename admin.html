@@ -2022,13 +2022,22 @@
       <div id="tabelaUsuarios"></div>
     </div>
     <div class="card" data-cad="locais">
-      <h2>Locais e rotas<span class="sub">Galpão, filial, cliente e rota — todos guardam caixa e têm saldo próprio.</span></h2>
+      <h2>Locais e rotas<span class="sub">Galpão, filial e rota — os clientes têm quadro próprio, abaixo.</span></h2>
       <div class="linha-btn" style="margin-top:2px">
         <button class="btn" id="btnNovoLocal" style="flex:0;min-width:170px">+ Nova rota</button>
-        <button class="btn sec" id="btnNovoPonto" style="flex:0;min-width:170px">+ Galpão, filial ou cliente</button>
+        <button class="btn sec" id="btnNovoPonto" style="flex:0;min-width:170px">+ Galpão ou filial</button>
         <button class="btn neutro" type="button" data-csv-cad="tabelaLocais" data-csv-nome="locais-e-rotas" style="flex:0;min-width:120px">⬇ CSV</button>
       </div>
       <div id="tabelaLocais"></div>
+    </div>
+    <div class="card" data-cad="clientes">
+      <h2>Clientes<span class="sub">Cada cliente tem saldo próprio de caixas. Matriz e filiais lançam para todos.</span></h2>
+      <div class="linha-btn" style="margin-top:2px">
+        <button class="btn" id="btnNovoCliente" style="flex:0;min-width:170px">+ Novo cliente</button>
+        <button class="btn sec" id="btnImportarClientes" style="flex:0;min-width:170px">Importar da planilha</button>
+        <button class="btn neutro" type="button" data-csv-cad="tabelaClientes" data-csv-nome="clientes" style="flex:0;min-width:120px">⬇ CSV</button>
+      </div>
+      <div id="tabelaClientes"></div>
     </div>
     <div class="card" data-cad="tipos">
       <h2>Tipos de caixa<span class="sub">Os tipos que aparecem nas telas de lançamento e conferência.</span></h2>
@@ -14130,7 +14139,9 @@
        que a montagem mudasse. */
     pintarAvisoSenhaOp();
     desenharSenhasPorOperacao();
-    var locais = Q.ordenarLocais(DADOS.locais||[]);
+    desenharClientes();
+    var locais = Q.ordenarLocais(DADOS.locais||[]).filter(function(l){
+      return String(l.Tipo).toUpperCase()!=='CLIENTE'; });
     document.getElementById('tabelaLocais').innerHTML =
       '<div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
       locais.map(function(l){
@@ -14143,11 +14154,11 @@
               (ativo?'desativar':'ativar')+'</button> '+
             '<button class="mini perigo" data-excluir-local="'+l.ID+'">excluir</button></td></tr>';
       }).join('')+'</tbody></table></div>';
-    document.querySelectorAll('[data-editar-local]').forEach(function(b){
+    document.querySelectorAll('#tabelaLocais [data-editar-local]').forEach(function(b){
       b.addEventListener('click', function(){ formLocal(locais.filter(function(l){return String(l.ID)===b.dataset.editarLocal;})[0]); });
     });
 
-    document.querySelectorAll('[data-ativar-local]').forEach(function(b){
+    document.querySelectorAll('#tabelaLocais [data-ativar-local]').forEach(function(b){
       b.addEventListener('click', function(){
         var l = locais.filter(function(x){ return String(x.ID)===b.dataset.ativarLocal; })[0];
         if (!l) return;
@@ -14166,7 +14177,7 @@
     /* Excluir é o caminho para quem foi cadastrado errado e nunca rodou. Quem já tem
        movimento — ou rota que já atende cliente — o servidor inativa em vez de apagar,
        e devolve o aviso explicando. */
-    document.querySelectorAll('[data-excluir-local]').forEach(function(b){
+    document.querySelectorAll('#tabelaLocais [data-excluir-local]').forEach(function(b){
       b.addEventListener('click', function(){
         var l = locais.filter(function(x){ return String(x.ID)===b.dataset.excluirLocal; })[0];
         if (!l) return;
@@ -16554,6 +16565,127 @@
       'ninguém</b> até ser marcado no cadastro de cada pessoa, em <b>Cadastros → '+
       onde+'</b>. É assim para tudo que é permissão: marcar é conceder.</div>';
   }
+
+  /* ================= CLIENTES =================
+     São locais do tipo CLIENTE: saldo, extrato e painel já valem para eles. */
+  function listaClientes(){
+    return (DADOS.locais||[]).filter(function(l){ return String(l.Tipo).toUpperCase()==='CLIENTE'; })
+      .sort(function(a,b){ return (Number(a.Codigo)||0)-(Number(b.Codigo)||0) ||
+        String(a.Nome).localeCompare(String(b.Nome),'pt-BR'); });
+  }
+  function desenharClientes(){
+    var box = document.getElementById('tabelaClientes');
+    if (!box) return;
+    var lista = listaClientes();
+    if (!lista.length){ box.innerHTML = '<div class="vazio">Nenhum cliente cadastrado.</div>'; return; }
+    box.innerHTML = '<div class="tabela-wrap"><table><thead><tr><th class="num">Cód.</th><th>Nome fantasia</th>'+
+      '<th>Nome completo</th><th>Cidade</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
+      lista.map(function(l){
+        var ativo = Q.ativo(l.Ativo);
+        return '<tr'+(ativo?'':' style="opacity:.55"')+'><td class="num">'+Q.esc(l.Codigo||'—')+'</td>'+
+          '<td><b>'+Q.esc(l.Nome)+'</b></td><td>'+Q.esc(l.RazaoSocial||'—')+'</td><td>'+Q.esc(l.Cidade||'—')+'</td>'+
+          '<td>'+(ativo?'<span class="tag verde">sim</span>':'<span class="tag vermelha">não</span>')+'</td>'+
+          '<td class="col-acoes"><button class="mini acao" data-editar-cli="'+Q.esc(l.ID)+'">editar</button> '+
+          '<button class="mini perigo" data-excluir-cli="'+Q.esc(l.ID)+'">excluir</button></td></tr>';
+      }).join('')+'</tbody></table></div>';
+    function achar(id){ return lista.filter(function(l){ return String(l.ID)===String(id); })[0]; }
+    box.querySelectorAll('[data-editar-cli]').forEach(function(b){
+      b.addEventListener('click', function(){ formCliente(achar(b.dataset.editarCli)); });
+    });
+    box.querySelectorAll('[data-excluir-cli]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var l = achar(b.dataset.excluirCli);
+        if (!l || Q.precisaConfirmar(b, 'Excluir '+l.Nome+'?')) return;
+        b.disabled = true;
+        pedirSenhaDe('excluirCadastro', function(s){
+          return Q.post({acao:'excluir', aba:'Locais', id:l.ID, senha:s, usuarioId:Q.sessao().id});
+        }).then(function(r){
+          b.disabled = false;
+          if (!r) return;
+          if (r.ok===false) return Q.toast(r.erro||'Não consegui excluir.','erro');
+          Q.toast(r.aviso || 'Excluído.', r.inativado ? 'erro' : 'ok');
+          recarregarCadastros();
+        }).catch(function(e){ b.disabled=false; Q.toast(e.message,'erro'); });
+      });
+    });
+  }
+  function formCliente(l){
+    l = l || {};
+    modal('<h2>'+(l.ID?'Editar':'Novo')+' cliente</h2>'+
+      '<label>Código</label><input type="number" id="fCod" value="'+Q.esc(l.Codigo||'')+'">'+
+      '<label>Nome completo</label><input type="text" id="fRazao" value="'+Q.esc(l.RazaoSocial||'')+'">'+
+      '<label>Nome fantasia</label><input type="text" id="fNome" value="'+Q.esc(l.Nome||'')+'">'+
+      '<label>Cidade</label><input type="text" id="fCidade" value="'+Q.esc(l.Cidade||'')+'">'+
+      '<label>Ativo</label><select id="fAtivo"><option value="SIM"'+(!l.ID||Q.ativo(l.Ativo)?' selected':'')+'>sim</option>'+
+        '<option value="NAO"'+(!l.ID||Q.ativo(l.Ativo)?'':' selected')+'>não</option></select>'+
+      '<div class="linha-btn"><button class="btn" id="fSalvar">Salvar</button></div>');
+    document.getElementById('fSalvar').addEventListener('click', function(){
+      var reg = { ID:l.ID||'', Tipo:'CLIENTE',
+        Codigo:document.getElementById('fCod').value.trim(),
+        RazaoSocial:document.getElementById('fRazao').value.trim(),
+        Nome:document.getElementById('fNome').value.trim(),
+        Cidade:document.getElementById('fCidade').value.trim(),
+        Ativo:document.getElementById('fAtivo').value };
+      if (!reg.Codigo) return Q.toast('Informe o código.','erro');
+      if (!reg.Nome) return Q.toast('Informe o nome fantasia.','erro');
+      salvar('salvarLocal', reg, this);
+    });
+  }
+  /* Linhas copiadas do Excel: COD, NOME COMPLETO, NOME FANTASIA, CIDADE, separadas por TAB.
+     Título e cabeçalho caem sozinhos, porque a primeira coluna não é número. */
+  function lerPlanilhaClientes(texto, jaCadastrados){
+    var usados = {}, nomes = {};
+    jaCadastrados.forEach(function(l){
+      if (l.Codigo) usados[String(l.Codigo)] = true;
+      nomes[String(l.Nome).trim().toUpperCase()] = true;
+    });
+    var novos = [], fora = [];
+    String(texto||'').split(/\r?\n/).forEach(function(linha){
+      var c = linha.split('\t').map(function(x){ return x.trim(); });
+      while (c.length && c[0]==='') c.shift();
+      if (!c.length || !/^\d+$/.test(c[0])) return;
+      var nome = c[2] || '';
+      if (!nome) return fora.push(c[0]+': sem nome fantasia');
+      if (usados[c[0]] || nomes[nome.toUpperCase()]) return fora.push(c[0]+' '+nome+': já cadastrado ou repetido');
+      usados[c[0]] = true; nomes[nome.toUpperCase()] = true;
+      novos.push({ ID:'', Tipo:'CLIENTE', Codigo:c[0], RazaoSocial:c[1]||'', Nome:nome, Cidade:c[3]||'', Ativo:'SIM' });
+    });
+    return { novos:novos, fora:fora };
+  }
+  function formImportarClientes(){
+    modal('<h2>Importar clientes</h2>'+
+      '<p class="sub">No Excel, selecione as colunas COD, NOME COMPLETO, NOME FANTASIA e CIDADE, copie e cole aqui.</p>'+
+      '<textarea id="fColar" rows="10"></textarea><p class="sub" id="fResumo"></p>'+
+      '<div class="linha-btn"><button class="btn" id="fImportar" disabled>Importar</button></div>');
+    var campo = document.getElementById('fColar'), botao = document.getElementById('fImportar');
+    var resumo = document.getElementById('fResumo'), lido = { novos:[], fora:[] };
+    campo.addEventListener('input', function(){
+      lido = lerPlanilhaClientes(campo.value, listaClientes());
+      resumo.textContent = lido.novos.length+' para importar'+
+        (lido.fora.length ? ' · ficam de fora: '+lido.fora.join('; ') : '');
+      botao.disabled = !lido.novos.length;
+    });
+    botao.addEventListener('click', function(){
+      var fila = lido.novos.slice(), total = fila.length, feitos = 0;
+      botao.disabled = true; campo.disabled = true;
+      /* Um de cada vez: o id de cada cliente sai do anterior já gravado. */
+      (function proximo(){
+        if (!fila.length){
+          Q.toast(feitos+' clientes importados.','ok'); fecharModal(); recarregarCadastros(); return;
+        }
+        resumo.textContent = 'Gravando '+(feitos+1)+' de '+total+'…';
+        Q.post({acao:'salvarLocal', registro:fila.shift()}).then(function(r){
+          if (!r || r.ok===false) throw new Error((r&&r.erro)||'Não consegui salvar.');
+          feitos++; proximo();
+        }).catch(function(e){
+          resumo.textContent = 'Parou depois de '+feitos+' de '+total+': '+e.message;
+          recarregarCadastros();
+        });
+      })();
+    });
+  }
+  document.getElementById('btnNovoCliente').addEventListener('click', function(){ formCliente(null); });
+  document.getElementById('btnImportarClientes').addEventListener('click', formImportarClientes);
 
   function formLocal(l){
     l = l || {};
