@@ -1841,6 +1841,18 @@ async function salvarRegistro(aba, p) {
     if (repetido) return { ok: false, erro: 'O código ' + dados.Codigo + ' já é de ' + repetido.Nome + '.' };
   }
 
+  /* Placa repetida é erro de quem preenche, não recusa do banco: sem isto o índice único
+     estourava, a tela dizia "NÃO GRAVADO" e o administrador recebia alarme. */
+  if (aba === 'Veiculos' && dados.Placa) {
+    var placa = db.placaLimpa(dados.Placa);
+    var dono = colecao.filter(function (x) {
+      return db.placaLimpa(x.Placa) === placa && String(x.ID) !== String(dados.ID || '');
+    })[0];
+    if (dono) return { ok: false, erro: 'A placa ' + placa + ' já está cadastrada' +
+      (dono.Modelo ? ' (' + dono.Modelo + ')' : '') +
+      (dono.Ativo === false ? ', desativada: reative em vez de criar outra.' : '.') };
+  }
+
   if (dados.ID) {
     var atual = colecao.filter(function (x) { return String(x.ID) === String(dados.ID); })[0];
     if (!atual) return { ok: false, erro: 'Registro não encontrado: ' + dados.ID };

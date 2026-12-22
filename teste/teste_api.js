@@ -1537,6 +1537,13 @@ async function main() {
   ok(comMov.inativado === true, 'cliente com movimento é inativado, não excluído', comMov);
 
   console.log('\n== rotas ==');
+  const v1 = await POST({ acao: 'salvarVeiculo', registro: { Placa: 'PLC1A23', Modelo: 'HR' } });
+  const v2 = await POST({ acao: 'salvarVeiculo', registro: { Placa: 'plc-1a23' } });
+  ok(v1.ok && v2.ok === false && !v2.naoGravado && /PLC1A23 já está cadastrada \(HR\)/.test(v2.erro),
+    'placa repetida é recusada com a frase certa, sem virar alarme de gravação');
+  ok((await POST({ acao: 'salvarVeiculo', registro: { ID: v1.id, Placa: 'PLC1A23', Modelo: 'Truck' } })).ok,
+    'e editar o próprio veículo com a mesma placa continua valendo');
+
   const rota = await POST({ acao: 'salvarLocal', registro: { Tipo: 'ROTA', Nome: 'Rota Centro', MotoristaId: 'U003' } });
   ok(rota.ok && rota.criado, 'rota cadastrada', rota);
   const R = rota.id;
