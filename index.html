@@ -1462,6 +1462,15 @@
     var todos = meusMotoristas();
     if (!rotaId) return soAtribuidos ? [] : todos.map(Q.comoChamar);
     var alvo = String(rotaId);
+    /* Cliente marcado no motorista não conta como rota: quem só tem clientes continua
+       servindo qualquer rota. */
+    var ehClienteId = {};
+    ((typeof DADOS !== 'undefined' && DADOS && DADOS.locais) || []).forEach(function(l){
+      if (String(l.Tipo).toUpperCase()==='CLIENTE') ehClienteId[String(l.ID)] = true;
+    });
+    function temRotaMarcada(m){
+      return (m.Rotas||[]).some(function(id){ return !ehClienteId[String(id)]; });
+    }
     var atribuidos = todos.filter(function(m){
       var r = m.Rotas || [];
       if (!(r.length && r.map(String).indexOf(alvo) >= 0)) return false;
@@ -1475,7 +1484,7 @@
     // Volante roda qualquer rota; quem não tem rota marcada também entra, que é a regra antiga.
     var curinga = todos.filter(function(m){
       return atribuidos.indexOf(m) < 0 &&
-             (String(m.Tipo||'').toUpperCase() === 'VOLANTE' || !(m.Rotas && m.Rotas.length));
+             (String(m.Tipo||'').toUpperCase() === 'VOLANTE' || !temRotaMarcada(m));
     });
     if (!atribuidos.length && !curinga.length) return todos.map(Q.comoChamar);
     return atribuidos.concat(curinga).map(Q.comoChamar);
@@ -1831,6 +1840,16 @@
     var elRota = document.getElementById(idRota || 'sdRota');
     var escolhido = sel.value;
     var rota = elRota ? elRota.value : '';
+    /* Se uma das pontas é um cliente (na saída, o destino; no retorno, a origem), é ele
+       que ordena os motoristas, no lugar da rota. */
+    function ehDeCliente(id){
+      return ((typeof DADOS !== 'undefined' && DADOS && DADOS.locais) || []).some(function(l){
+        return String(l.ID)===String(id) && String(l.Tipo).toUpperCase()==='CLIENTE';
+      });
+    }
+    var cliente = (pontas || []).filter(ehDeCliente)[0];
+    if (cliente) rota = cliente;
+    var ehCliente = !!cliente;
     /* PELA ROTA DE FORNECEDOR, A LISTA E' OUTRO CADASTRO.
        A peneira fica aqui e nao dentro de `motoristasDaRota` porque depende das PONTAS
        do lancamento, e aquela funcao so' conhece a rota. */
@@ -1890,6 +1909,12 @@
     var outros = meusMotoristas().filter(function(m){
       return Q.atendeNoSentido(m, rota, sentido);
     }).map(Q.comoChamar).filter(function(m){ return daRota.indexOf(m) < 0; });
+    /* No cliente, em cima só quem está vinculado a ele; sem ninguém, a lista sai simples. */
+    if (ehCliente){
+      var todosNomes = daRota.concat(outros);
+      daRota = atribuidos.length ? atribuidos : todosNomes;
+      outros = todosNomes.filter(function(m){ return daRota.indexOf(m) < 0; });
+    }
 
     function itens(lista){
       return lista.map(function(m){
@@ -1905,7 +1930,7 @@
     sel.title = '';
     sel.innerHTML = '<option value="">Selecione…</option>' +
       (outros.length
-        ? grupo('Motorista da rota', daRota) + grupo('Outros motoristas', outros)
+        ? grupo(ehCliente ? 'Motorista do cliente' : 'Motorista da rota', daRota) + grupo('Outros motoristas', outros)
         : itens(daRota));
 
     if (rota !== rotaAnterior){

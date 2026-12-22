@@ -13454,12 +13454,18 @@
   /* Sem rota marcada o motorista serve qualquer uma — dizer "todas" é mais honesto do
      que um traço, que na coluna ao lado quer dizer "não preenchido". */
   function nomesDasRotas(ids){
-    if (!ids || !ids.length) return '<span class="tag cinza">todas</span>';
-    var nomes = {};
-    (DADOS.locais||[]).forEach(function(l){ nomes[String(l.ID)] = l.Nome; });
-    return ids.map(function(id){
-      return '<span class="tag azul">'+Q.esc(nomes[String(id)] || id)+'</span>';
-    }).join(' ');
+    var nomes = {}, cliente = {};
+    (DADOS.locais||[]).forEach(function(l){
+      nomes[String(l.ID)] = l.Nome;
+      cliente[String(l.ID)] = String(l.Tipo).toUpperCase()==='CLIENTE';
+    });
+    var rotas = (ids||[]).filter(function(id){ return !cliente[String(id)]; });
+    /* Clientes viram contagem: dezenas de etiquetas esticariam a linha. */
+    var n = (ids||[]).length - rotas.length;
+    return (rotas.length ? rotas.map(function(id){
+        return '<span class="tag azul">'+Q.esc(nomes[String(id)] || id)+'</span>';
+      }).join(' ') : '<span class="tag cinza">todas</span>') +
+      (n ? ' <span class="tag cinza">+ '+n+' cliente'+(n>1?'s':'')+'</span>' : '');
   }
 
   function desenharMotoristas(){
@@ -14063,9 +14069,11 @@
                       }).join('')+'</select>';
                   })+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px" id="fRotasNota">'+
-        'Nada marcado = <b>nenhuma rota</b>: ele não aparece para escolha. Quem é '+
-        '<b>Volante</b> aparece em todas, '+
+        'Sem rota marcada, ele serve <b>qualquer uma</b>. Quem é '+
+        '<b>Volante</b> também, '+
         'mesmo com rotas marcadas.</p>'+
+      caixaLocais('fClientes', 'Clientes que atende: ele aparece primeiro na lista quando o lançamento for para ou de um deles',
+                  locaisEscolhiveis(['CLIENTE'], m.Rotas), m.Rotas, 'Nenhum cliente cadastrado ainda.')+
       '<label>Ativo</label><select id="fAtivo"><option value="SIM"'+(Q.ativo(m.Ativo)?' selected':'')+'>sim</option>'+
         '<option value="NAO"'+(Q.ativo(m.Ativo)?'':' selected')+'>não</option></select>'+
       '<label>Observação</label><textarea id="fObs">'+Q.esc(m.Obs||'')+'</textarea>'+
@@ -14081,10 +14089,10 @@
       var nota = document.getElementById('fRotasNota');
       if (nota) {
         nota.innerHTML = ehForn
-          ? 'Nada marcado = <b>nenhuma rota</b>: ele não aparece para escolha. Em cada '+
+          ? 'Sem rota marcada, ele serve <b>qualquer uma</b>. Em cada '+
             'rota marcada, escolha se ele faz a <b>saída</b>, a <b>entrada</b> ou as duas.'
-          : 'Nada marcado = <b>nenhuma rota</b>: ele não aparece para escolha. Quem é '+
-            '<b>Volante</b> aparece em todas, mesmo com rotas marcadas.';
+          : 'Sem rota marcada, ele serve <b>qualquer uma</b>. Quem é '+
+            '<b>Volante</b> também, mesmo com rotas marcadas.';
       }
     }
     document.getElementById('fTipoMot').addEventListener('change', pintarSentidos);
@@ -14099,7 +14107,8 @@
         Empresa:document.getElementById('fEmpresa').value.trim(),
         Tipo:document.getElementById('fTipoMot').value,
         Ativo:document.getElementById('fAtivo').value, Obs:document.getElementById('fObs').value,
-        Rotas:lerMarcados('fRotas'),
+        /* Rotas e clientes moram na mesma lista: os ids não se repetem. */
+        Rotas:lerMarcados('fRotas').concat(lerMarcados('fClientes')),
         /* O SENTIDO SO' DAS ROTAS MARCADAS. Gravando o de todas, o cadastro carregaria
            escolhas sobre rotas que ele nao atende — e no dia em que uma delas fosse
            marcada, viria com um sentido que ninguem lembra de ter escolhido.
