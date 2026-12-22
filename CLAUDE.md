@@ -260,10 +260,13 @@ A importação e o botão *Ajustar maiúsculas* gravam só as iniciais em maiús
 O motorista pode ser vinculado a clientes (quadro *Clientes que atende*): os ids vão na mesma
 lista `motoristas.rotas`. Só muda a ordem e o preenchimento no app (`montarMotoristas`); cliente
 não conta como rota (`temRotaMarcada`).
-**Exceção ao "marcar é conceder"**: quem tem galpão ou filial em *Saída* lança
-para todo cliente ativo (`clientesDaCasa`, no `index.html`), e o **Retorno** aceita cliente como
-origem, chegando só em galpão ou filial. Só na tela; o servidor não cobra. Ajuste de saldo em
-cliente continua pedindo a marca em *Ajustes*.
+**Só as filiais atendem cliente** (22/12/2026). O fluxo: a Matriz manda para a filial; a filial
+leva ao cliente e traz de volta com motoristas dela; a filial manda à fazenda (`FORNECEDOR`).
+**Exceção ao "marcar é conceder"**: quem tem uma filial (não a Matriz, reconhecida pelo nome) em
+*Saída* recebe todo cliente ativo (`clientesDaCasa`). Saindo de outra origem, cliente não aparece
+(`atendeCliente`), e o **Retorno** de cliente chega só em filial. Só na tela; o servidor não cobra.
+Ajuste de saldo em cliente continua pedindo a marca em *Ajustes*. Motoristas de cada unidade se
+separam pelo cadastro do usuário (lista *Motoristas*), não por código.
 
 ## Não existe valor em dinheiro
 

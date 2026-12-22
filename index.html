@@ -1495,16 +1495,22 @@
     return l ? l.Nome : '';
   }
 
-  /* ================= CLIENTES: MATRIZ E FILIAIS LANÇAM PARA TODOS =================
-     Sem marcar cliente por cliente em cada usuário. Vale quando a outra ponta é uma
-     casa nossa (galpão ou filial) da lista Saída da pessoa. */
+  /* ================= CLIENTES: SÓ AS FILIAIS ATENDEM =================
+     A Matriz abastece filiais e rotas; quem leva a cliente e traz de volta é a filial.
+     Sem marcar cliente por cliente: basta ter uma filial na lista Saída. */
   function ehTipoDoLocal(id, tipos){
     var l = (DADOS.locais||[]).filter(function(x){ return String(x.ID)===String(id); })[0];
     return !!l && tipos.indexOf(String(l.Tipo).toUpperCase())>=0;
   }
+  function atendeCliente(id){
+    return (DADOS.locais||[]).some(function(l){
+      return String(l.ID)===String(id) && String(l.Tipo).toUpperCase()==='FILIAL' &&
+             !/^matriz/i.test(l.Nome || '');
+    });
+  }
   function clientesDaCasa(){
-    var temCasa = permitidos(locaisPor(['GALPAO','FILIAL']), 'saidas').length > 0;
-    return temCasa ? locaisPor(['CLIENTE']) : [];
+    var temFilial = permitidos(locaisPor(['FILIAL']), 'saidas').some(function(l){ return atendeCliente(l.ID); });
+    return temFilial ? locaisPor(['CLIENTE']) : [];
   }
 
   function saiDeGalpao(){
@@ -1567,9 +1573,9 @@
        em Destino, tirar a origem esvaziava o campo e o lancamento ficava impossivel, sem
        nada na tela dizendo por que. Oferecer origem igual a destino e um erro que o
        servidor recusa; deixar o campo vazio e um beco sem saida. */
-    /* Devolução de cliente só chega em casa nossa, nunca em rota. */
+    /* Devolução de cliente só chega em filial, nunca na Matriz nem em rota. */
     if (ehTipoDoLocal(origem, ['CLIENTE'])) {
-      todos = todos.filter(function(l){ return ehTipoDoLocal(l.ID, ['GALPAO','FILIAL']); });
+      todos = todos.filter(function(l){ return atendeCliente(l.ID); });
     }
     var podem = todos.filter(function(l){ return String(l.ID) !== String(origem); });
     if (!podem.length) podem = todos;
@@ -1690,7 +1696,10 @@
     var origem = document.getElementById('sdOrigem').value;
     var podeReceber = permitidos(locaisPor(['ROTA','GALPAO','FILIAL','CLIENTE','FORNECEDOR']), 'destinos')
       .filter(function(l){ return String(l.ID) !== String(origem); });
-    if (ehTipoDoLocal(origem, ['GALPAO','FILIAL'])) {
+    /* Saindo da Matriz ou de uma rota dela, cliente não aparece nem se estiver marcado. */
+    if (!atendeCliente(origem)) {
+      podeReceber = podeReceber.filter(function(l){ return !ehTipoDoLocal(l.ID, ['CLIENTE']); });
+    } else {
       var jaTem = {};
       podeReceber.forEach(function(l){ jaTem[String(l.ID)] = true; });
       podeReceber = podeReceber.concat(clientesDaCasa().filter(function(l){ return !jaTem[String(l.ID)]; }));
