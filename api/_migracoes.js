@@ -1154,5 +1154,10 @@ module.exports = [
       'alter table public.locais add column if not exists razao_social text;',
       'alter table public.locais add column if not exists cidade text;'
     ].join('\n')
+  },
+  {
+    id: '2026-12-22-motoristas-unidades',
+    nota: 'motoristas.unidades: em que casa o motorista trabalha, para escolher por unidade',
+    sql: "alter table public.motoristas add column if not exists unidades jsonb not null default '[]'::jsonb;"
   }
 ];

@@ -1397,6 +1397,8 @@ nav.abas button.ativa,nav.abas button.ativa:hover{
 .marcalista .marca{display:flex;align-items:center;gap:8px;margin:0;padding:6px 10px;
   font-weight:400;font-size:14px;border-radius:6px;cursor:pointer}
 .marcalista .marca:hover{background:var(--surface-2)}
+.marcalista .marca__grupo{padding:8px 10px 3px;font-size:12px;font-weight:700;color:var(--txt2);
+  border-bottom:1px solid var(--linha)}
 .marcalista .marca input{width:auto;margin:0;flex:0 0 auto}
 /* A EXPLICACAO DA MARCA, embaixo do nome e nao ao lado: lado a lado, nome e explicacao
    disputavam a largura e os dois quebravam em duas linhas cada. So' as listas que tem

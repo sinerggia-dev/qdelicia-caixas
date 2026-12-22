@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=7556a9e9">
+<link rel="stylesheet" href="styles.css?v=073d36e3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -2060,6 +2060,7 @@
       <h2>Motoristas<span class="sub">Quem leva a carga. Aparece para escolha na saída do galpão.</span></h2>
       <div class="linha-btn" style="margin-top:2px">
         <button class="btn" id="btnNovoMotorista" style="flex:0;min-width:170px">+ Novo motorista</button>
+        <button class="btn neutro" id="btnUnidadesMot" type="button" style="flex:0;min-width:170px">Definir unidades</button>
         <button class="btn neutro" type="button" data-csv-cad="tabelaMotoristas" data-csv-nome="motoristas" style="flex:0;min-width:120px">⬇ CSV</button>
       </div>
       <div id="tabelaMotoristas"></div>
@@ -13474,7 +13475,7 @@
     if (!lista.length){ box.innerHTML = '<div class="vazio">Nenhum motorista cadastrado.</div>'; return; }
     box.innerHTML =
       '<div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Apelido</th><th>Telefone</th><th>CPF</th>'+
-      '<th>CNH</th><th>Empresa</th><th>Tipo</th><th>Placa</th><th>Rotas</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
+      '<th>CNH</th><th>Empresa</th><th>Tipo</th><th>Placa</th><th>Unidade</th><th>Rotas</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
       lista.map(function(m){
         var on = Q.ativo(m.Ativo), venc = vencida(m);
         // A coluna Validade saiu, mas CNH vencida é impedimento real de rodar: a etiqueta
@@ -13489,6 +13490,9 @@
               ? '<span class="tag '+(String(m.Tipo).toUpperCase()==='VOLANTE'?'amarela':'azul')+'">'+Q.esc(m.Tipo)+'</span>'
               : '—')+'</td>'+
           '<td>'+(m.Placa?'<span class="tag cinza">'+Q.esc(m.Placa)+'</span>':'—')+'</td>'+
+          '<td>'+(nomesDasUnidades(m.Unidades)
+              ? '<span class="tag azul">'+Q.esc(nomesDasUnidades(m.Unidades))+'</span>'
+              : '<span class="fraco">—</span>')+'</td>'+
           '<td>'+nomesDasRotas(m.Rotas)+'</td>'+
           '<td>'+(on?'<span class="tag verde">sim</span>':'<span class="tag vermelha">não</span>')+'</td>'+
           '<td class="col-acoes"><button class="mini acao" data-editar-mot="'+m.ID+'">editar</button> '+
@@ -13541,6 +13545,7 @@
     });
   }
   document.getElementById('btnNovoMotorista').addEventListener('click', function(){ formMotorista(null); });
+  document.getElementById('btnUnidadesMot').addEventListener('click', formUnidadesMotoristas);
 
   /* Local padrão é o posto de trabalho, não um nó que guarda caixa: por isso cadastro
      próprio, e não mais uma entrada em Locais e rotas. */
@@ -14044,6 +14049,8 @@
         '<div><label>Validade</label><input type="date" id="fVal" value="'+Q.esc(String(m.CNHValidade||'').slice(0,10))+'"></div>'+
         '<div><label>Placa habitual</label><input type="text" id="fPlaca" maxlength="8" autocapitalize="characters" value="'+Q.esc(m.Placa||'')+'" placeholder="ABC1D23"></div>'+
       '</div>'+
+      caixaLocais('fUnidadesMot', 'Unidade onde trabalha', unidadesDaCasa(), m.Unidades,
+                  'Nenhuma unidade cadastrada ainda.')+
       '<h3 style="margin-top:20px">Rotas que atende</h3>'+
       /* O ROTULO DIZ OS DOIS SENTIDOS porque e' isso que o sistema sempre fez: a rota
          marcada ja' valia para a saida E para o retorno. Ele prometia so' a saida, e
@@ -14107,6 +14114,7 @@
         Empresa:document.getElementById('fEmpresa').value.trim(),
         Tipo:document.getElementById('fTipoMot').value,
         Ativo:document.getElementById('fAtivo').value, Obs:document.getElementById('fObs').value,
+        Unidades:lerMarcados('fUnidadesMot'),
         /* Rotas e clientes moram na mesma lista: os ids não se repetem. */
         Rotas:lerMarcados('fRotas').concat(lerMarcados('fClientes')),
         /* O SENTIDO SO' DAS ROTAS MARCADAS. Gravando o de todas, o cadastro carregaria
@@ -16082,6 +16090,7 @@
     // Todo formulário passa por aqui, então o "marcar todos" se liga sozinho em qualquer
     // lista de marcar — a de usuário e a de rotas do motorista.
     ligarMarcaTudo();
+    ligarBotoesDeUnidade();
     /* E o olho de ver a senha, pela mesma razão: os campos de senha do painel são dois
        — a senha nova que o admin define para alguém e a do escritório na correção — e
        os dois são digitados às cegas hoje. Ligado AQUI, nenhum formulário novo precisa
@@ -17426,12 +17435,114 @@
   /* Inativo continua aparecendo se já estiver marcado: some da lista sem tirar a marca
      do cadastro, e o administrador não entenderia por que a pessoa ainda vê aquele tipo. */
   /* Mesma regra dos tipos: inativo continua na lista se já estiver marcado. */
+  /* ================= A UNIDADE DO MOTORISTA, NO CADASTRO (22/12/2026, a pedido) =====
+     Quem cadastra um conferente não sabe de cor quem é da Matriz e quem é da filial. A
+     lista vem agrupada por unidade, com um botão que marca cada grupo. */
+  function unidadesDaCasa(){
+    return Q.ordenarLocais(((DADOS && DADOS.locais) || []).filter(function(l){
+      var tp = String(l.Tipo || '').toUpperCase();
+      return (tp === 'GALPAO' || tp === 'FILIAL') && Q.ativo(l.Ativo);
+    }));
+  }
+  function nomesDasUnidades(ids){
+    var marcado = {};
+    (ids||[]).forEach(function(id){ marcado[String(id)] = true; });
+    return unidadesDaCasa().filter(function(u){ return marcado[String(u.ID)]; })
+      .map(function(u){ return u.Nome; }).join(' + ');
+  }
+
   function motoristasEscolhiveis(jaMarcados){
     var marcado = {};
     (jaMarcados||[]).forEach(function(id){ marcado[String(id)] = true; });
+    var ordem = unidadesDaCasa().map(function(u){ return u.Nome; });
+    function posicao(g){
+      if (g === 'Sem unidade definida') return ordem.length + 1;
+      var i = ordem.indexOf(g);
+      return i < 0 ? ordem.length : i;   // quem serve mais de uma fica depois das unidades
+    }
     return Q.ordenarPorNome(MOTORISTAS.filter(function(m){
       return Q.ativo(m.Ativo) || marcado[String(m.ID)];
-    }));
+    })).map(function(m){
+      return { ID:m.ID, Nome:m.Nome, Ativo:m.Ativo, Tipo:m.Tipo, Unidades:m.Unidades || [],
+               Grupo: nomesDasUnidades(m.Unidades) || 'Sem unidade definida' };
+    }).sort(function(a,b){ return posicao(a.Grupo) - posicao(b.Grupo); });
+  }
+
+  /* Um botão por unidade: marca os dela; se já estão todos marcados, desmarca. */
+  function botoesDeUnidade(){
+    var tem = {};
+    MOTORISTAS.forEach(function(m){
+      if (Q.ativo(m.Ativo)) (m.Unidades||[]).forEach(function(id){ tem[String(id)] = true; });
+    });
+    var us = unidadesDaCasa().filter(function(u){ return tem[String(u.ID)]; });
+    if (!us.length) return '<p style="font-size:12.5px;color:var(--ambar-forte);margin:0 0 6px">'+
+      'Para marcar por unidade, defina antes a unidade de cada motorista em '+
+      'Cadastros → Motoristas → <b>Definir unidades</b>.</p>';
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px">'+
+      us.map(function(u){
+        return '<button type="button" class="mini acao" data-unidade-mot="'+Q.esc(u.ID)+'">'+
+          'marcar motoristas: '+Q.esc(u.Nome)+'</button>';
+      }).join('')+'</div>';
+  }
+  function ligarBotoesDeUnidade(){
+    document.querySelectorAll('[data-unidade-mot]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var alvo = b.getAttribute('data-unidade-mot');
+        var caixas = Array.prototype.filter.call(
+          document.querySelectorAll('#fMotoristas input[data-un]:not(:disabled)'),
+          function(c){ return c.getAttribute('data-un').split(',').indexOf(alvo) >= 0; });
+        var faltaAlgum = caixas.some(function(c){ return !c.checked; });
+        caixas.forEach(function(c){ c.checked = faltaAlgum; });
+      });
+    });
+  }
+
+  /* Classificar a equipe toda numa tela só, em vez de abrir um cadastro por vez. */
+  function formUnidadesMotoristas(){
+    var us = unidadesDaCasa();
+    var ativos = Q.ordenarPorNome(MOTORISTAS.filter(function(m){ return Q.ativo(m.Ativo); }));
+    modal('<h2>Unidade de cada motorista</h2>'+
+      '<p style="font-size:12.5px;color:var(--txt2)">Marque onde cada um trabalha. Pode marcar mais de uma.</p>'+
+      '<div id="listaUnMot">'+
+      ativos.map(function(m){
+        var tem = (m.Unidades||[]).map(String);
+        return '<div data-mot="'+Q.esc(m.ID)+'" style="padding:8px 0;border-bottom:1px solid var(--linha)">'+
+          '<b style="font-size:14px">'+Q.esc(m.Nome)+'</b>'+
+          '<div style="display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px">'+
+          us.map(function(u){
+            return '<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400;font-size:13.5px">'+
+              '<input type="checkbox" value="'+Q.esc(u.ID)+'" style="width:auto;margin:0"'+
+              (tem.indexOf(String(u.ID))>=0?' checked':'')+'>'+Q.esc(u.Nome)+'</label>';
+          }).join('')+'</div></div>';
+      }).join('')+'</div>'+
+      '<div class="linha-btn"><button class="btn" id="fSalvarUn">Salvar</button></div>');
+    document.getElementById('fSalvarUn').addEventListener('click', function(){
+      var botao = this, mudou = [];
+      document.querySelectorAll('#listaUnMot [data-mot]').forEach(function(tr){
+        var id = tr.getAttribute('data-mot');
+        var novo = Array.prototype.map.call(tr.querySelectorAll('input:checked'),
+                                            function(c){ return c.value; });
+        var m = MOTORISTAS.filter(function(x){ return String(x.ID)===id; })[0];
+        var antes = ((m && m.Unidades) || []).map(String).sort().join(',');
+        if (novo.slice().sort().join(',') !== antes) mudou.push({ ID:id, Unidades:novo });
+      });
+      if (!mudou.length) return fecharModal();
+      botao.disabled = true;
+      /* Um de cada vez: cada gravação relê o banco inteiro, e vinte juntas se atropelam. */
+      mudou.reduce(function(antes, reg){
+        return antes.then(function(){
+          return Q.post({ acao:'salvarMotorista', registro:reg }).then(function(r){
+            if (!r || !r.ok) throw new Error((r && r.erro) || 'Não gravou.');
+          });
+        });
+      }, Promise.resolve()).then(function(){
+        Q.toast('Unidades salvas.','ok'); fecharModal(); carregarEquipe();
+      }).catch(function(e){
+        botao.disabled = false;
+        Q.toast(e.message || 'Não gravou tudo. Confira e salve de novo.','erro');
+        carregarEquipe();
+      });
+    });
   }
 
   /* A CAIXA DE MARCAR LÊ `Nome`, e o veículo não tem um: ele tem PLACA. Em vez de
@@ -17488,10 +17599,13 @@
         '<button type="button" class="mini acao" data-marcatudo="'+id+'">marcar todos</button></div>'+
       '<div class="aviso-trava" id="'+id+'Aviso" hidden></div>'+
       '<div class="marcalista" id="'+id+'">'+
-        itens.map(function(l){
+        itens.map(function(l, i){
           var motivo = trava ? trava(l) : '';
-          return '<label class="marca'+(motivo?' travada':'')+'">'+
+          var titulo = l.Grupo && (!i || itens[i-1].Grupo !== l.Grupo)
+            ? '<div class="marca__grupo">'+Q.esc(l.Grupo)+'</div>' : '';
+          return titulo+'<label class="marca'+(motivo?' travada':'')+'">'+
             '<input type="checkbox" value="'+Q.esc(l.ID)+'"'+
+            (l.Grupo?' data-un="'+Q.esc((l.Unidades||[]).join(','))+'"':'')+
             (sel[String(l.ID)]?' checked':'')+(motivo?' data-trava="1"':'')+'>'+Q.esc(l.Nome)+
             (motivo?' <span class="tag cinza">'+Q.esc(motivo)+'</span>':'')+
             (l.Tipo?' <span class="tag cinza">'+Q.esc(String(l.Tipo).toLowerCase())+'</span>':'')+
@@ -17897,6 +18011,7 @@
       caixaLocais('fTiposCaixa', 'Tipo de caixa — o que ela pode informar',
                   tiposEscolhiveis(u.TiposCaixa), u.TiposCaixa,
                   'Nenhum tipo de caixa cadastrado ainda.')+
+      botoesDeUnidade()+
       caixaLocais('fMotoristas', 'Motorista — quem ela pode escolher na saída',
                   motoristasEscolhiveis(u.Motoristas), u.Motoristas,
                   'Nenhum motorista cadastrado ainda.')+
@@ -18040,7 +18155,7 @@
           else if (!ch.dataset.trava) ch.disabled = false;
         });
       });
-      document.querySelectorAll('[data-marcatudo]').forEach(function(b){
+      document.querySelectorAll('[data-marcatudo],[data-unidade-mot]').forEach(function(b){
         b.disabled = !ativo;
       });
       /* O ADMIN PODE TUDO, marcado ou nao — e o quadro tem de dizer isso, senao uma

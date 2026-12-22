@@ -373,6 +373,7 @@ var MOTORISTA = {
       Placa: r.placa || '', Obs: r.obs || '', Empresa: r.empresa || '', Tipo: r.tipo || '',
       Ativo: r.ativo !== false,
       Rotas: lista(r.rotas),
+      Unidades: lista(r.unidades),
       /* UM OBJETO {rotaId: sentido}, e nao uma lista paralela: vazio quer dizer AMBAS,
          que e' o que o sistema fazia antes desta coluna existir. */
       RotasSentido: (r.rotas_sentido && typeof r.rotas_sentido === 'object')
@@ -395,6 +396,7 @@ var MOTORISTA = {
     if (o.Tipo !== undefined) r.tipo = String(o.Tipo || '').trim();
     if (o.Ativo !== undefined) r.ativo = bool(o.Ativo);
     if (o.Rotas !== undefined) r.rotas = lista(o.Rotas);
+    if (o.Unidades !== undefined) r.unidades = lista(o.Unidades);
     if (o.RotasSentido !== undefined) {
       r.rotas_sentido = (o.RotasSentido && typeof o.RotasSentido === 'object')
         ? o.RotasSentido : {};
