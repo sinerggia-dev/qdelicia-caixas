@@ -16631,30 +16631,100 @@
       salvar('salvarLocal', reg, this);
     });
   }
-  /* Linhas copiadas do Excel: COD, NOME COMPLETO, NOME FANTASIA, CIDADE, separadas por TAB.
-     Título e cabeçalho caem sozinhos, porque a primeira coluna não é número. */
+  /* Linhas da planilha separadas por TAB. As colunas são achadas pelo CABEÇALHO, e não pela
+     posição: a planilha tem SEQ antes do COD, e por posição o SEQ virava o código. Sem
+     cabeçalho vale a ordem COD, NOME COMPLETO, NOME FANTASIA, CIDADE (com ou sem SEQ). */
+  function colunasDoCabecalho(c){
+    var t = c.map(function(x){ return x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toUpperCase(); });
+    var k = { cod:t.findIndex(function(x){ return /^COD(IGO)?\.?$/.test(x); }),
+      razao:t.findIndex(function(x){ return x==='NOME COMPLETO' || x==='RAZAO SOCIAL'; }),
+      nome:t.indexOf('NOME FANTASIA'), cidade:t.indexOf('CIDADE') };
+    return k.cod>=0 && k.nome>=0 ? k : null;
+  }
   function lerPlanilhaClientes(texto, jaCadastrados){
     var usados = {}, nomes = {};
     jaCadastrados.forEach(function(l){
       if (l.Codigo) usados[String(l.Codigo)] = true;
       nomes[String(l.Nome).trim().toUpperCase()] = true;
     });
-    var novos = [], fora = [];
+    var novos = [], fora = [], col = null;
     String(texto||'').split(/\r?\n/).forEach(function(linha){
       var c = linha.split('\t').map(function(x){ return x.trim(); });
-      while (c.length && c[0]==='') c.shift();
-      if (!c.length || !/^\d+$/.test(c[0])) return;
-      var nome = c[2] || '';
-      if (!nome) return fora.push(c[0]+': sem nome fantasia');
-      if (usados[c[0]] || nomes[nome.toUpperCase()]) return fora.push(c[0]+' '+nome+': já cadastrado ou repetido');
-      usados[c[0]] = true; nomes[nome.toUpperCase()] = true;
-      novos.push({ ID:'', Tipo:'CLIENTE', Codigo:c[0], RazaoSocial:c[1]||'', Nome:nome, Cidade:c[3]||'', Ativo:'SIM' });
+      var cab = colunasDoCabecalho(c);
+      if (cab){ col = cab; return; }
+      var k = col;
+      if (!k){
+        while (c.length && c[0]==='') c.shift();
+        var i = c.length > 4 && /^\d+$/.test(c[0]) && /^\d+$/.test(c[1]) ? 1 : 0;
+        k = { cod:i, razao:i+1, nome:i+2, cidade:i+3 };
+      }
+      var cod = c[k.cod] || '';
+      if (!/^\d+$/.test(cod)) return;
+      var nome = c[k.nome] || '';
+      if (!nome) return fora.push(cod+': sem nome fantasia');
+      if (usados[cod] || nomes[nome.toUpperCase()]) return fora.push(cod+' '+nome+': já cadastrado ou repetido');
+      usados[cod] = true; nomes[nome.toUpperCase()] = true;
+      novos.push({ ID:'', Tipo:'CLIENTE', Codigo:cod, RazaoSocial:c[k.razao]||'', Nome:nome, Cidade:c[k.cidade]||'', Ativo:'SIM' });
     });
     return { novos:novos, fora:fora };
   }
+  /* Lê a aba CLIENTES de um .xlsx no próprio navegador, sem biblioteca: o arquivo é um zip de
+     XML. Devolve as linhas separadas por TAB. As outras abas não são abertas nem enviadas. */
+  function lerAbaClientes(buffer){
+    var v = new DataView(buffer), bytes = new Uint8Array(buffer), texto = new TextDecoder();
+    var fim = buffer.byteLength - 22;
+    while (fim >= 0 && v.getUint32(fim,true) !== 0x06054b50) fim--;
+    if (fim < 0) return Promise.reject(new Error('Esse arquivo não é um Excel .xlsx.'));
+    var partes = {}, p = v.getUint32(fim+16,true);
+    for (var n = v.getUint16(fim+10,true); n > 0; n--){
+      var tn = v.getUint16(p+28,true);
+      partes[texto.decode(bytes.subarray(p+46, p+46+tn))] =
+        { metodo:v.getUint16(p+10,true), tam:v.getUint32(p+20,true), pos:v.getUint32(p+42,true) };
+      p += 46 + tn + v.getUint16(p+30,true) + v.getUint16(p+32,true);
+    }
+    function xml(nome){
+      var e = partes[nome];
+      if (!e) return Promise.resolve(null);
+      var ini = e.pos + 30 + v.getUint16(e.pos+26,true) + v.getUint16(e.pos+28,true);
+      var dados = new Blob([bytes.subarray(ini, ini+e.tam)]);
+      var fluxo = e.metodo === 0 ? dados.stream() : dados.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Response(fluxo).text().then(function(t){ return new DOMParser().parseFromString(t,'application/xml'); });
+    }
+    function tags(no, nome){ return no ? Array.prototype.slice.call(no.getElementsByTagNameNS('*', nome)) : []; }
+    function escrito(no){
+      return tags(no,'t').filter(function(t){ return t.parentNode.localName !== 'rPh'; })
+        .map(function(t){ return t.textContent; }).join('');
+    }
+    return Promise.all([xml('xl/workbook.xml'), xml('xl/_rels/workbook.xml.rels'), xml('xl/sharedStrings.xml')]).then(function(x){
+      var abas = tags(x[0],'sheet');
+      var aba = abas.filter(function(a){ return /^\s*clientes?\s*$/i.test(a.getAttribute('name')); })[0];
+      if (!aba) throw new Error('Não achei a aba CLIENTES. Abas do arquivo: '+
+        abas.map(function(a){ return a.getAttribute('name'); }).join(', ')+'.');
+      var rid = aba.getAttribute('r:id');
+      var rel = tags(x[1],'Relationship').filter(function(r){ return r.getAttribute('Id') === rid; })[0];
+      var alvo = rel.getAttribute('Target');
+      var comuns = tags(x[2],'si').map(escrito);
+      return xml(alvo.charAt(0)==='/' ? alvo.slice(1) : 'xl/'+alvo).then(function(folha){
+        return tags(folha,'row').map(function(linha){
+          var celulas = [];
+          tags(linha,'c').forEach(function(c){
+            var col = 0, letras = String(c.getAttribute('r')||'').replace(/\d/g,'');
+            for (var i = 0; i < letras.length; i++) col = col*26 + letras.charCodeAt(i) - 64;
+            var tipo = c.getAttribute('t'), val = tags(c,'v')[0];
+            var t = tipo === 'inlineStr' ? escrito(c) : !val ? '' : tipo === 's' ? comuns[+val.textContent] : val.textContent;
+            celulas[col ? col-1 : celulas.length] = String(t).replace(/[\t\r\n]+/g,' ').trim();
+          });
+          for (var j = 0; j < celulas.length; j++) if (!celulas[j]) celulas[j] = '';
+          return celulas.join('\t');
+        }).join('\n');
+      });
+    });
+  }
   function formImportarClientes(){
     modal('<h2>Importar clientes</h2>'+
-      '<p class="sub">No Excel, selecione as colunas COD, NOME COMPLETO, NOME FANTASIA e CIDADE, copie e cole aqui.</p>'+
+      '<p class="sub">Escolha o arquivo do Excel (.xlsx): só a aba CLIENTES é lida. Confira a lista antes de importar.</p>'+
+      '<input type="file" id="fArquivo" accept=".xlsx,.xlsm">'+
+      '<p class="sub">Ou copie as linhas no Excel, com o cabeçalho, e cole aqui.</p>'+
       '<textarea id="fColar" rows="10"></textarea><p class="sub" id="fResumo"></p>'+
       '<div class="linha-btn"><button class="btn" id="fImportar" disabled>Importar</button></div>');
     var campo = document.getElementById('fColar'), botao = document.getElementById('fImportar');
@@ -16664,6 +16734,16 @@
       resumo.textContent = lido.novos.length+' para importar'+
         (lido.fora.length ? ' · ficam de fora: '+lido.fora.join('; ') : '');
       botao.disabled = !lido.novos.length;
+    });
+    document.getElementById('fArquivo').addEventListener('change', function(){
+      var arquivo = this.files[0];
+      if (!arquivo) return;
+      campo.value = ''; lido = { novos:[], fora:[] }; botao.disabled = true;
+      resumo.textContent = 'Lendo o arquivo…';
+      arquivo.arrayBuffer().then(lerAbaClientes).then(function(t){
+        campo.value = t;
+        campo.dispatchEvent(new Event('input'));
+      }).catch(function(e){ resumo.textContent = e.message; });
     });
     botao.addEventListener('click', function(){
       var fila = lido.novos.slice(), total = fila.length, feitos = 0;

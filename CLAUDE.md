@@ -254,8 +254,8 @@ idêntica por md5 de cada tabela, e rodar duas vezes não duplica.
 ## Clientes (22/12/2026, a pedido)
 
 Cliente é um local `CLIENTE` (saldo, extrato e painel de sempre), com quadro próprio em Cadastros
-e os campos `codigo`, `razao_social` e `cidade` (`Nome` = nome fantasia). O quadro importa linhas
-coladas do Excel. **Exceção ao "marcar é conceder"**: quem tem galpão ou filial em *Saída* lança
+e os campos `codigo`, `razao_social` e `cidade` (`Nome` = nome fantasia). O quadro lê a aba CLIENTES de um .xlsx (ou linhas coladas), achando as colunas pelo cabeçalho;
+**Exceção ao "marcar é conceder"**: quem tem galpão ou filial em *Saída* lança
 para todo cliente ativo (`clientesDaCasa`, no `index.html`), e o **Retorno** aceita cliente como
 origem, chegando só em galpão ou filial. Só na tela; o servidor não cobra. Ajuste de saldo em
 cliente continua pedindo a marca em *Ajustes*.
