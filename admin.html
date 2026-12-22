@@ -2026,6 +2026,7 @@
       <div class="linha-btn" style="margin-top:2px">
         <button class="btn" id="btnNovoLocal" style="flex:0;min-width:170px">+ Nova rota</button>
         <button class="btn sec" id="btnNovoPonto" style="flex:0;min-width:170px">+ Galpão ou filial</button>
+        <button class="btn neutro" id="btnUnidadesLocais" type="button" style="flex:0;min-width:170px">Definir unidades</button>
         <button class="btn neutro" type="button" data-csv-cad="tabelaLocais" data-csv-nome="locais-e-rotas" style="flex:0;min-width:120px">⬇ CSV</button>
       </div>
       <div id="tabelaLocais"></div>
@@ -16099,6 +16100,7 @@
     // lista de marcar — a de usuário e a de rotas do motorista.
     ligarMarcaTudo();
     ligarBotoesDeUnidade();
+    ligarBotoesDeVinculo();
     /* E o olho de ver a senha, pela mesma razão: os campos de senha do painel são dois
        — a senha nova que o admin define para alguém e a do escritório na correção — e
        os dois são digitados às cegas hoje. Ligado AQUI, nenhum formulário novo precisa
@@ -16876,6 +16878,10 @@
           '<div><label>Prazo de retorno (dias)</label><input type="number" id="fPrazo" value="'+Q.esc(l.DiasPrazo||'')+'" placeholder="7"></div>'+
         '</div>'+
       '</div>'+
+      '<div id="soUnidade">'+
+        caixaLocais('fUnidadesLocal', 'Unidade a que pertence', unidadesDaCasa(), l.Unidades,
+                    'Nenhuma filial cadastrada ainda.')+
+      '</div>'+
       /* A MARCA DO FORNECEDOR, e nao o nome do local escrito no codigo.
          Perguntar se o local se chama "Fornecedor" prenderia a regra a uma palavra:
          renomeada a rota, ou nascida uma segunda, o campo sumiria do lancamento sem
@@ -16898,6 +16904,8 @@
       var ehRota = document.getElementById('fTipo').value === 'ROTA';
       document.getElementById('soRota').style.display = ehRota ? 'block' : 'none';
       document.getElementById('soPonto').style.display = ehRota ? 'none' : 'block';
+      var t = document.getElementById('fTipo').value;
+      document.getElementById('soUnidade').style.display = (t === 'ROTA' || t === 'FORNECEDOR') ? 'block' : 'none';
     }
     document.getElementById('fTipo').addEventListener('change', ajustarCampos);
     ajustarCampos();
@@ -16913,6 +16921,7 @@
         LimiteCaixas: ehRota ? '' : document.getElementById('fLimite').value,
         DiasPrazo: ehRota ? '' : document.getElementById('fPrazo').value,
         PedeFornecedor: document.getElementById('fPedeForn').value };
+      if (reg.Tipo === 'ROTA' || reg.Tipo === 'FORNECEDOR') reg.Unidades = lerMarcados('fUnidadesLocal');
       if (!reg.Nome) return Q.toast('Informe o nome.','erro');
       salvar('salvarLocal', reg, this);
     });
@@ -17484,6 +17493,106 @@
     }));
   }
 
+  /* A filial e o galpão são a própria unidade; rota e local de fornecedor dizem a sua
+     no cadastro. Cliente não tem: quem atende cliente é a filial, sozinha. */
+  function unidadesDoLocal(l){
+    var tp = String(l.Tipo || '').toUpperCase();
+    return (tp === 'GALPAO' || tp === 'FILIAL') ? [l.ID] : (l.Unidades || []);
+  }
+  function locaisPorUnidade(itens){
+    function copia(l, unidades){
+      return { ID:l.ID, Nome:l.Nome, Tipo:l.Tipo, Ativo:l.Ativo, Unidades:unidades };
+    }
+    function ehCliente(l){ return String(l.Tipo || '').toUpperCase() === 'CLIENTE'; }
+    var casa = agruparPorUnidade(itens.filter(function(l){ return !ehCliente(l); })
+      .map(function(l){ return copia(l, unidadesDoLocal(l)); }));
+    return casa.concat(itens.filter(ehCliente).map(function(l){
+      var c = copia(l, []);
+      c.Grupo = 'Clientes (a filial atende sem marcar)';
+      return c;
+    }));
+  }
+
+  /* O QUE CADA LISTA RECEBE ao vincular alguém a uma unidade. `locais` são os do
+     cadastro; devolve os ids por quadro. Fica de fora do que vem: cliente (automático)
+     e quadro que não depende de unidade (abas, ações, operação, tipo de caixa).
+     A Matriz manda para as filiais e recebe delas; a filial manda de volta à Matriz. */
+  function marcasDaUnidade(alvo, locais){
+    var ativos = locais.filter(function(l){ return Q.ativo(l.Ativo); });
+    function tipo(l){ return String(l.Tipo || '').toUpperCase(); }
+    function casa(l){ return tipo(l) === 'FILIAL' || tipo(l) === 'GALPAO'; }
+    function ehMatriz(l){ return /^matriz/i.test(l.Nome || ''); }
+    function daUnidade(l){ return (l.Unidades || []).map(String).indexOf(String(alvo)) >= 0; }
+    var unidade = ativos.filter(function(l){ return String(l.ID) === String(alvo); })[0] || {};
+    var matriz = ehMatriz(unidade);
+    var outras = ativos.filter(function(l){
+      return casa(l) && String(l.ID) !== String(alvo) && (matriz || ehMatriz(l));
+    });
+    function ids(lista){ return lista.map(function(l){ return String(l.ID); }); }
+    var rotas = ativos.filter(function(l){ return tipo(l) === 'ROTA' && daUnidade(l); });
+    var fornecedores = ativos.filter(function(l){ return tipo(l) === 'FORNECEDOR' && daUnidade(l); });
+    return {
+      /* Vazio quer dizer "todas": a Matriz precisa ver a operação inteira. */
+      fUnidades: matriz ? [] : [String(alvo)],
+      fAjustes:  [String(alvo)],
+      fSaidas:   [String(alvo)],
+      fDestinos: ids(rotas.concat(fornecedores, outras)),
+      fRetornos: ids(rotas.concat(matriz ? outras : []))
+    };
+  }
+
+  /* Um botão por unidade, que TROCA as marcas das listas de local, motorista e veículo
+     pelas dela. Só vale depois de Salvar. */
+  function botoesDeVinculo(){
+    var us = unidadesDaCasa();
+    if (!us.length) return '';
+    return '<h3 style="margin:18px 0 8px;font-size:15px">Vincular a uma unidade</h3>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px">'+
+      us.map(function(u){
+        return '<button type="button" class="mini acao" data-vincular="'+Q.esc(u.ID)+'">'+Q.esc(u.Nome)+'</button>';
+      }).join('')+'</div>'+
+      '<p style="font-size:12.5px;color:var(--txt2);margin:0 0 6px">Troca as marcas de unidades '+
+      'vistas, ajustes, saída, destino, retorno, motoristas e veículos pelas da unidade. '+
+      'Confira e salve.</p>'+
+      '<p style="font-size:12.5px;color:var(--ambar-forte);margin:0 0 12px" id="fVinculoNota" hidden></p>';
+  }
+  function vincularUnidade(alvo){
+    var locais = (DADOS && DADOS.locais) || [];
+    var marcas = marcasDaUnidade(alvo, locais);
+    var nome = nomesDasUnidades([alvo]);
+    Object.keys(marcas).concat(['fMotoristas','fVeiculos']).forEach(function(quadro){
+      document.querySelectorAll('#'+quadro+' input[type=checkbox]:not(:disabled)').forEach(function(c){
+        if (marcas[quadro]) c.checked = marcas[quadro].indexOf(String(c.value)) >= 0;
+        else c.checked = String(c.getAttribute('data-un') || '').split(',').indexOf(String(alvo)) >= 0;
+      });
+    });
+    /* Quem está sem unidade fica de fora, e a tela tem de dizer quantos. */
+    function semUnidade(lista, filtro){
+      return lista.filter(function(x){
+        return Q.ativo(x.Ativo) && filtro(x) && !(x.Unidades || []).length; }).length;
+    }
+    function todos(){ return true; }
+    var falta = [
+      [semUnidade(locais, function(l){
+        var tp = String(l.Tipo || '').toUpperCase(); return tp === 'ROTA' || tp === 'FORNECEDOR'; }),
+       'rota(s) ou fornecedor(es)'],
+      [semUnidade(MOTORISTAS, todos), 'motorista(s)'],
+      [semUnidade(VEICULOS, todos), 'veículo(s)']
+    ].filter(function(f){ return f[0]; }).map(function(f){ return f[0]+' '+f[1]; });
+    var nota = document.getElementById('fVinculoNota');
+    if (nota){
+      nota.hidden = !falta.length;
+      nota.textContent = falta.length
+        ? 'Ficaram de fora por não terem unidade no cadastro: '+falta.join(', ')+'.' : '';
+    }
+    Q.toast('Marcado pela '+nome+'. Confira e salve.','ok');
+  }
+  function ligarBotoesDeVinculo(){
+    document.querySelectorAll('[data-vincular]').forEach(function(b){
+      b.addEventListener('click', function(){ vincularUnidade(b.getAttribute('data-vincular')); });
+    });
+  }
+
   /* Um botão por unidade: marca os dela; se já estão todos marcados, desmarca. */
   function botoesDeUnidade(caixa, cadastro, plural, aba){
     var tem = {};
@@ -17556,7 +17665,7 @@
           });
         });
       }, Promise.resolve()).then(function(){
-        Q.toast('Unidades salvas.','ok'); fecharModal(); carregarEquipe();
+        Q.toast('Unidades salvas.','ok'); fecharModal(); recarregarCadastros(); carregarEquipe();
       }).catch(function(e){
         botao.disabled = false;
         Q.toast(e.message || 'Não gravou tudo. Confira e salve de novo.','erro');
@@ -17567,6 +17676,19 @@
   function formUnidadesMotoristas(){
     formUnidades('Unidade de cada motorista', 'Marque onde cada um trabalha. Pode marcar mais de uma.',
                  MOTORISTAS, function(m){ return m.Nome; }, 'salvarMotorista');
+  }
+  /* Rota gêmea ("João Pessoa" e "Filial João Pessoa") vem sugerida. */
+  function formUnidadesLocais(){
+    formUnidades('Unidade de cada rota e fornecedor',
+      'Marque de que casa é cada um. A rota com o nome de uma filial vem sugerida.',
+      ((DADOS && DADOS.locais) || []).filter(function(l){
+        var tp = String(l.Tipo || '').toUpperCase(); return tp === 'ROTA' || tp === 'FORNECEDOR'; }),
+      function(l){ return l.Nome; }, 'salvarLocal',
+      function(l){
+        var alvo = 'filial ' + String(l.Nome || '').trim().toLowerCase();
+        return unidadesDaCasa().filter(function(u){
+          return String(u.Nome || '').trim().toLowerCase() === alvo; }).map(function(u){ return u.ID; });
+      });
   }
   function formUnidadesVeiculos(){
     formUnidades('Unidade de cada veículo',
@@ -17933,6 +18055,7 @@
 
          Nada marcado quer dizer NINGUEM, a convencao do projeto — marcar e conceder.
          Marcar so ela mesma e o que antes se chamava "ve apenas os lancamentos dela". */
+      botoesDeVinculo()+
       '<h3 style="margin:18px 0 10px;font-size:15px">Lançamentos</h3>'+
       '<label for="fVerLanc">Vê os lançamentos?</label>'+
       '<select id="fVerLanc">'+
@@ -17973,10 +18096,10 @@
        * que não é este: cliente e rota são para onde a caixa VAI, e quem cuida deles é
        * quem cuida da casa que os atende. */
       caixaLocais('fUnidades', 'De que unidades ela vê os lançamentos',
-                  Q.ordenarLocais(((DADOS && DADOS.locais) || []).filter(function(l){
+                  locaisPorUnidade(Q.ordenarLocais(((DADOS && DADOS.locais) || []).filter(function(l){
                     var tp = String(l.Tipo || '').toUpperCase();
                     return tp === 'GALPAO' || tp === 'FILIAL';
-                  })), u.Unidades, 'Nenhuma unidade cadastrada ainda.')+
+                  }))), u.Unidades, 'Nenhuma unidade cadastrada ainda.')+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
         'Nada marcado = <b>todas</b>: ela vê a operação inteira. Marcando a filial dela, '+
         'ela passa a ver só os lançamentos que <b>tocam</b> aquela unidade — o que '+
@@ -17999,8 +18122,9 @@
 
          Antes disto a aba era tudo-ou-nada: quem a tivesse mexia no saldo de qualquer
          galpao, filial, cliente ou rota. */
+      botoesDeUnidade('fAjustes', locaisPorUnidade((DADOS && DADOS.locais) || []), 'ajustes', 'Locais e rotas')+
       caixaLocais('fAjustes', 'Ajustes e perdas — em quais locais ela mexe no saldo',
-                  Q.ordenarLocais((DADOS && DADOS.locais) || []), u.Ajustes,
+                  locaisPorUnidade(Q.ordenarLocais((DADOS && DADOS.locais) || [])), u.Ajustes,
                   'Nenhum local cadastrado ainda.')+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
         'Nada marcado = <b>nenhum</b>: marcar é conceder. É na aba <b>Ajustes</b> que se '+
@@ -18020,15 +18144,17 @@
          QUATRO LISTAS SERIA O EXPLÍCITO TOTAL, e foi descartado: a quarta seria "para
          onde a devolução vai", que para toda operação real é a base — a mesma coisa que
          Saída, preenchida duas vezes, divergindo no primeiro esquecimento. */
+      botoesDeUnidade('fSaidas', locaisPorUnidade((DADOS && DADOS.locais) || []), 'saída', 'Locais e rotas')+
       caixaLocais('fSaidas', 'Saída — de onde as caixas saem, e para onde elas voltam',
-                  locaisEscolhiveis(['GALPAO','FILIAL','ROTA','FORNECEDOR'], u.Saidas), u.Saidas)+
+                  locaisPorUnidade(locaisEscolhiveis(['GALPAO','FILIAL','ROTA','FORNECEDOR'], u.Saidas)), u.Saidas)+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
         'É a <b>base</b> desta pessoa: o galpão de onde ela despacha é o mesmo para onde '+
         'a devolução chega. Marcar só a Matriz já deixa os dois campos preenchidos no '+
         'celular — e marcar a base em <b>Destino</b> dá no mesmo, porque o Retorno '+
         'aceita as duas.</p>'+
+      botoesDeUnidade('fDestinos', locaisPorUnidade((DADOS && DADOS.locais) || []), 'destino', 'Locais e rotas')+
       caixaLocais('fDestinos', 'Destino — para onde as caixas vão',
-                  locaisEscolhiveis(['GALPAO','ROTA','FILIAL','CLIENTE','FORNECEDOR'], u.Destinos), u.Destinos)+
+                  locaisPorUnidade(locaisEscolhiveis(['GALPAO','ROTA','FILIAL','CLIENTE','FORNECEDOR'], u.Destinos)), u.Destinos)+
       /* A FRASE NASCEU DE UMA TELA QUE O ESCRITORIO MANDOU: o motorista tinha a Matriz
          marcada AQUI, e o campo Destino do Retorno abria vazio — ele nao conseguia
          lancar. Com `vazio = nada`, marcar na caixa errada nao confunde: trava.
@@ -18038,8 +18164,9 @@
         'Vale tamb\u00e9m como <b>onde a devolu\u00e7\u00e3o chega</b>: o campo Destino do '+
         'Retorno aceita o que estiver marcado aqui <b>ou</b> em Sa\u00edda. Marcar numa das '+
         'duas basta.</p>'+
+      botoesDeUnidade('fRetornos', locaisPorUnidade((DADOS && DADOS.locais) || []), 'retorno', 'Locais e rotas')+
       caixaLocais('fRetornos', 'Retorno — de onde as caixas voltam',
-                  locaisEscolhiveis(['GALPAO','FILIAL','ROTA'], u.Retornos), u.Retornos)+
+                  locaisPorUnidade(locaisEscolhiveis(['GALPAO','FILIAL','ROTA'], u.Retornos)), u.Retornos)+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
         'Separada de <b>Destino</b> de propósito: dá para despachar para seis lugares e '+
         'receber de volta de um só. Cliente e fornecedor não entram — aquela coleta é '+
@@ -18192,7 +18319,7 @@
           else if (!ch.dataset.trava) ch.disabled = false;
         });
       });
-      document.querySelectorAll('[data-marcatudo],[data-unidade]').forEach(function(b){
+      document.querySelectorAll('[data-marcatudo],[data-unidade],[data-vincular]').forEach(function(b){
         b.disabled = !ativo;
       });
       /* O ADMIN PODE TUDO, marcado ou nao — e o quadro tem de dizer isso, senao uma
@@ -18493,6 +18620,7 @@
      que parecia aceitar um nome novo. */
   document.getElementById('btnNovoLocal').addEventListener('click', function(){ formLocal({ Tipo:'ROTA' }); });
   document.getElementById('btnNovoPonto').addEventListener('click', function(){ formLocal({ Tipo:'GALPAO' }); });
+  document.getElementById('btnUnidadesLocais').addEventListener('click', formUnidadesLocais);
   document.getElementById('btnNovoTipo').addEventListener('click', function(){ formTipo(null); });
   document.getElementById('btnNovoFornecedor')
     .addEventListener('click', function(){ formFornecedor(null); });

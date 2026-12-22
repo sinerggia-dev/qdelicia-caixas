@@ -268,6 +268,14 @@ leva ao cliente e traz de volta com motoristas dela; a filial manda à fazenda (
 Ajuste de saldo em cliente continua pedindo a marca em *Ajustes*. Motoristas de cada unidade se
 separam pelo cadastro do usuário (lista *Motoristas*), não por código.
 
+**Vincular o usuário a uma unidade** (22/12/2026, a pedido): `locais.unidades` diz de que casa é
+cada ROTA e local de FORNECEDOR (*Definir unidades* em Locais e rotas; a rota gêmea vem sugerida).
+No cadastro do usuário, *Vincular a uma unidade* **troca** as marcas de unidades vistas, ajustes,
+saída, destino, retorno, motoristas e veículos (`marcasDaUnidade`): ajustes e saída = a casa;
+filial manda para suas rotas, fornecedores e a Matriz; a Matriz manda e recebe das filiais, e fica
+sem recorte de visão. Cliente não se marca. Só ajuda a marcar; vale depois de Salvar, e item novo
+continua nascendo negado. Não lê o cadastro de Fornecedores (fazendas), só os locais.
+
 **Unidade do motorista e do veículo** (22/12/2026): `motoristas.unidades` e `veiculos.unidades` (galpão/filial, pode ser mais de uma).
 No cadastro do usuário as duas listas vêm agrupadas por unidade, com um botão por unidade;
 em Motoristas e em Veículos, *Definir unidades* classifica todos de uma vez (veículo sem unidade

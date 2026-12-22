@@ -1164,5 +1164,10 @@ module.exports = [
     id: '2026-12-22-veiculos-unidades',
     nota: 'veiculos.unidades: de que casa é o veículo, para escolher por unidade',
     sql: "alter table public.veiculos add column if not exists unidades jsonb not null default '[]'::jsonb;"
+  },
+  {
+    id: '2026-12-22-locais-unidades',
+    nota: 'locais.unidades: de que casa é a rota ou o local de fornecedor',
+    sql: "alter table public.locais add column if not exists unidades jsonb not null default '[]'::jsonb;"
   }
 ];

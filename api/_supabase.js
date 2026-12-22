@@ -216,7 +216,8 @@ var LOCAL = {
          codigo: renomear a rota nao pode fazer o campo sumir da tela. */
       PedeFornecedor: r.pede_fornecedor === true,
       /* Cadastro de clientes. `Nome` é o nome fantasia. */
-      Codigo: r.codigo || '', RazaoSocial: r.razao_social || '', Cidade: r.cidade || ''
+      Codigo: r.codigo || '', RazaoSocial: r.razao_social || '', Cidade: r.cidade || '',
+      Unidades: lista(r.unidades)
     };
   },
   para: function (o) {
@@ -237,6 +238,7 @@ var LOCAL = {
     if (o.Codigo !== undefined) r.codigo = o.Codigo || '';
     if (o.RazaoSocial !== undefined) r.razao_social = o.RazaoSocial || '';
     if (o.Cidade !== undefined) r.cidade = o.Cidade || '';
+    if (o.Unidades !== undefined) r.unidades = lista(o.Unidades);
     return r;
   }
 };

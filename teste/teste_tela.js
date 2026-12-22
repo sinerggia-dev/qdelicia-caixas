@@ -32507,5 +32507,22 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
     'a imagem compartilhada sai sem o botão — mas com a frase do filtro');
 })();
 
+/* Vincular usuário a uma unidade: cada casa recebe o que é dela, e só. */
+(function () {
+  var adm = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  var i = adm.indexOf('function marcasDaUnidade'), f = adm.indexOf('function botoesDeVinculo');
+  var marcas = new Function('Q', adm.slice(i, f) + 'return marcasDaUnidade;')({ ativo: function (a) { return a !== false; } });
+  var L = [['M','FILIAL','Matriz X'], ['C','FILIAL','Filial Ceasa'], ['J','FILIAL','Filial Outra'],
+           ['rc','ROTA','Rota C','C'], ['rm','ROTA','Rota M','M'], ['fc','FORNECEDOR','Fazenda','C'],
+           ['sem','ROTA','Sem unidade'], ['cli','CLIENTE','Mercado']].map(function (x) {
+    return { ID: x[0], Tipo: x[1], Nome: x[2], Unidades: x[3] ? [x[3]] : [] }; });
+  var c = marcas('C', L), m = marcas('M', L);
+  ok(String(c.fUnidades) === 'C' && String(c.fAjustes) === 'C' && String(c.fSaidas) === 'C' &&
+     c.fDestinos.sort().join() === 'M,fc,rc' && String(c.fRetornos) === 'rc',
+    'vincular à filial: ela própria; destino = suas rotas, fornecedores e a Matriz; retorno = suas rotas');
+  ok(m.fUnidades.length === 0 && m.fDestinos.sort().join() === 'C,J,rm' && m.fRetornos.sort().join() === 'C,J,rm',
+    'vincular à Matriz: vê tudo, manda e recebe das filiais e das rotas dela');
+})();
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
 process.exit(falhas ? 1 : 0);
