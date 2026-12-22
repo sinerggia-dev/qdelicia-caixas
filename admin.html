@@ -2035,6 +2035,7 @@
       <div class="linha-btn" style="margin-top:2px">
         <button class="btn" id="btnNovoCliente" style="flex:0;min-width:170px">+ Novo cliente</button>
         <button class="btn sec" id="btnImportarClientes" style="flex:0;min-width:170px">Importar da planilha</button>
+        <button class="btn sec" id="btnMaiusculas" style="flex:0;min-width:170px" hidden>Ajustar maiúsculas</button>
         <button class="btn neutro" type="button" data-csv-cad="tabelaClientes" data-csv-nome="clientes" style="flex:0;min-width:120px">⬇ CSV</button>
       </div>
       <div id="tabelaClientes"></div>
@@ -16577,6 +16578,7 @@
     var box = document.getElementById('tabelaClientes');
     if (!box) return;
     var lista = listaClientes();
+    document.getElementById('btnMaiusculas').hidden = !ajustesDeMaiusculas().length;
     if (!lista.length){ box.innerHTML = '<div class="vazio">Nenhum cliente cadastrado.</div>'; return; }
     box.innerHTML = '<div class="tabela-wrap"><table><thead><tr><th class="num">Cód.</th><th>Nome fantasia</th>'+
       '<th>Nome completo</th><th>Cidade</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
@@ -16641,6 +16643,21 @@
       nome:t.indexOf('NOME FANTASIA'), cidade:t.indexOf('CIDADE') };
     return k.cod>=0 && k.nome>=0 ? k : null;
   }
+  /* A planilha vem toda em maiúsculas. Só mexe em texto SEM nenhuma minúscula: o que alguém
+     escreveu à mão fica como está. Siglas e códigos com número (F26, LJ262) não mudam, e
+     acento que falta na planilha não é inventado. */
+  function iniciaisMaiusculas(texto){
+    var t = String(texto||'');
+    if (t !== t.toUpperCase()) return t;
+    var siglas = { SA:1, CD:1, WMS:1, COD:1, DOC:1 }, ligacao = { DE:1, DA:1, DO:1, DAS:1, DOS:1, E:1 };
+    var n = 0;
+    return t.replace(/[^\s()\/\-]+/g, function(p){
+      var primeira = n++ === 0;
+      if (siglas[p] || /\d/.test(p) || p.length === 1 && !ligacao[p]) return p;
+      if (ligacao[p] && !primeira) return p.toLowerCase();
+      return p.charAt(0) + p.slice(1).toLowerCase();
+    });
+  }
   function lerPlanilhaClientes(texto, jaCadastrados){
     var usados = {}, nomes = {};
     jaCadastrados.forEach(function(l){
@@ -16664,7 +16681,8 @@
       if (!nome) return fora.push(cod+': sem nome fantasia');
       if (usados[cod] || nomes[nome.toUpperCase()]) return fora.push(cod+' '+nome+': já cadastrado ou repetido');
       usados[cod] = true; nomes[nome.toUpperCase()] = true;
-      novos.push({ ID:'', Tipo:'CLIENTE', Codigo:cod, RazaoSocial:c[k.razao]||'', Nome:nome, Cidade:c[k.cidade]||'', Ativo:'SIM' });
+      novos.push({ ID:'', Tipo:'CLIENTE', Codigo:cod, RazaoSocial:iniciaisMaiusculas(c[k.razao]), Nome:iniciaisMaiusculas(nome),
+        Cidade:iniciaisMaiusculas(c[k.cidade]), Ativo:'SIM' });
     });
     return { novos:novos, fora:fora };
   }
@@ -16720,6 +16738,43 @@
       });
     });
   }
+  /* Só os três textos vão no pedido: código, situação e saldo ficam como estão. */
+  function ajustesDeMaiusculas(){
+    return listaClientes().map(function(l){
+      var reg = { ID:l.ID }, mudou = false;
+      ['Nome','RazaoSocial','Cidade'].forEach(function(k){
+        var novo = iniciaisMaiusculas(l[k]);
+        if (novo !== String(l[k]||'')){ reg[k] = novo; mudou = true; }
+      });
+      return mudou ? { antes:l.Nome, reg:reg } : null;
+    }).filter(Boolean);
+  }
+  function formMaiusculas(){
+    var fila = ajustesDeMaiusculas(), total = fila.length, feitos = 0;
+    modal('<h2>Ajustar maiúsculas</h2>'+
+      '<p class="sub">'+total+' cliente(s) passam a ter só as iniciais em maiúscula. Siglas continuam como estão.</p>'+
+      '<div class="tabela-wrap" style="max-height:45vh;overflow:auto"><table><thead><tr><th>Como está</th><th>Como fica</th></tr></thead><tbody>'+
+      fila.map(function(x){ return '<tr><td>'+Q.esc(x.antes)+'</td><td>'+Q.esc(x.reg.Nome||x.antes)+'</td></tr>'; }).join('')+
+      '</tbody></table></div><p class="sub" id="fResumoM"></p>'+
+      '<div class="linha-btn"><button class="btn" id="fAjustar">Ajustar</button></div>');
+    var botao = document.getElementById('fAjustar'), resumo = document.getElementById('fResumoM');
+    botao.addEventListener('click', function(){
+      botao.disabled = true;
+      (function proximo(){
+        if (!fila.length){
+          Q.toast(feitos+' clientes ajustados.','ok'); fecharModal(); recarregarCadastros(); return;
+        }
+        resumo.textContent = 'Gravando '+(feitos+1)+' de '+total+'…';
+        Q.post({acao:'salvarLocal', registro:fila.shift().reg}).then(function(r){
+          if (!r || r.ok===false) throw new Error((r&&r.erro)||'Não consegui salvar.');
+          feitos++; proximo();
+        }).catch(function(e){
+          resumo.textContent = 'Parou depois de '+feitos+' de '+total+': '+e.message;
+          recarregarCadastros();
+        });
+      })();
+    });
+  }
   function formImportarClientes(){
     modal('<h2>Importar clientes</h2>'+
       '<p class="sub">Escolha o arquivo do Excel (.xlsx): só a aba CLIENTES é lida. Confira a lista antes de importar.</p>'+
@@ -16766,6 +16821,7 @@
   }
   document.getElementById('btnNovoCliente').addEventListener('click', function(){ formCliente(null); });
   document.getElementById('btnImportarClientes').addEventListener('click', formImportarClientes);
+  document.getElementById('btnMaiusculas').addEventListener('click', formMaiusculas);
 
   function formLocal(l){
     l = l || {};

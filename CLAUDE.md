@@ -255,6 +255,8 @@ idêntica por md5 de cada tabela, e rodar duas vezes não duplica.
 
 Cliente é um local `CLIENTE` (saldo, extrato e painel de sempre), com quadro próprio em Cadastros
 e os campos `codigo`, `razao_social` e `cidade` (`Nome` = nome fantasia). O quadro lê a aba CLIENTES de um .xlsx (ou linhas coladas), achando as colunas pelo cabeçalho;
+A importação e o botão *Ajustar maiúsculas* gravam só as iniciais em maiúscula
+(`iniciaisMaiusculas`); o formulário manual grava o que a pessoa digitou.
 **Exceção ao "marcar é conceder"**: quem tem galpão ou filial em *Saída* lança
 para todo cliente ativo (`clientesDaCasa`, no `index.html`), e o **Retorno** aceita cliente como
 origem, chegando só em galpão ou filial. Só na tela; o servidor não cobra. Ajuste de saldo em
