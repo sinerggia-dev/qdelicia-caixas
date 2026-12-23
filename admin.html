@@ -16042,14 +16042,15 @@
     var casas = unidadesDaCasa().map(function(c){ return String(c.ID); });
     return (u.Saidas || []).filter(function(s){ return casas.indexOf(String(s)) >= 0; });
   }
-  function linhaNaUnidade(cad, linha){
+  function linhaNaUnidade(cad, linha, unidade){
+    unidade = unidade || FILTRO_UN;
     var nomes = ATRIBUTO_DA_LINHA[cad];
     if (!nomes) return true;
     for (var i = 0; i < nomes.length; i++){
       var alvo = linha.querySelector('[' + nomes[i] + ']');
       if (!alvo) continue;
       var us = unidadesDoRegistro(cad, alvo.getAttribute(nomes[i])).map(String);
-      return FILTRO_UN === '__sem__' ? !us.length : us.indexOf(String(FILTRO_UN)) >= 0;
+      return unidade === '__sem__' ? !us.length : us.indexOf(String(unidade)) >= 0;
     }
     return false;
   }
@@ -16076,6 +16077,25 @@
     });
   }
 
+  /* Quadro vazio pelo filtro tem de dizer por quê: sem isto, quem ainda não foi classificado
+     parece ter sumido do cadastro. */
+  function avisarVazioPorUnidade(card, linhas, unidade, mostrados){
+    var corpo = card.querySelector && card.querySelector('.corpo');
+    if (!corpo) return 0;
+    var velho = corpo.querySelector('.aviso-un');
+    if (velho) velho.parentNode.removeChild(velho);
+    if (!unidade || unidade === '__sem__' || mostrados || !ATRIBUTO_DA_LINHA[card.dataset.cad]) return 0;
+    var sem = linhas.filter(function(l){ return linhaNaUnidade(card.dataset.cad, l, '__sem__'); }).length;
+    var casa = unidadesDaCasa().filter(function(u){ return String(u.ID) === unidade; })[0] || {};
+    var p = document.createElement('p');
+    p.className = 'vazio aviso-un';
+    p.textContent = 'Nada marcado para ' + (casa.Nome || 'esta unidade') + ' neste quadro.' +
+      (sem ? ' ' + sem + ' sem unidade: ' + (card.dataset.cad === 'usuarios'
+        ? 'ajuste no cadastro de cada usuário.' : 'use "Definir unidades" aqui em cima.') : '');
+    corpo.appendChild(p);
+    return sem;
+  }
+
   function linhasDoCard(card){
     var linhas = [].slice.call(card.querySelectorAll('.corpo tbody tr'));
     return linhas.length ? linhas
@@ -16095,6 +16115,7 @@
       }
       if (!termo && !unidade){
         linhas.forEach(function(l){ l.style.display = ''; });
+        if (typeof avisarVazioPorUnidade === 'function') avisarVazioPorUnidade(card, linhas, '', 0);
         /* VOLTA AO QUE ESTAVA GUARDADO, e nao "tudo aberto": a pessoa fechou alguns de
            proposito, e reabri-los seria a busca decidindo como ela trabalha. */
         var g = null;
@@ -16112,7 +16133,10 @@
       });
       achou += n;
       if (n) quadros++;
-      card.classList.toggle('fechado', n === 0);
+      var semUn = typeof avisarVazioPorUnidade === 'function'
+        ? avisarVazioPorUnidade(card, linhas, unidade, n) : 0;
+      /* Com gente a classificar, o quadro fica aberto para o aviso aparecer. */
+      card.classList.toggle('fechado', n === 0 && !(semUn && !termo));
     });
     var aviso = document.getElementById('cadAchou');
     if (aviso){
