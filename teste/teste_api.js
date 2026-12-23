@@ -5801,6 +5801,9 @@ console.log('\n== o ciclo com os fornecedores da unidade ==');
     'o que Maceió mandou ao fornecedor X e voltou DIRETO à Matriz aparece como volta — sem cancelado, e sem mexer no saldo de ninguém', c);
   ok(c[1].fornecedor === 'Y' && c[1].compartilhado && c[1].comEle === 60 && !c.some((x) => x.fornecedor === 'Z'),
     'fornecedor que também recebe de outra casa sai marcado como compartilhado; e o que a unidade nunca abasteceu não aparece', c);
+  ok(c[1].origens.reduce((s, o) => s + o.q, 0) - c[1].destinos.reduce((s, o) => s + o.q, 0) === c[1].comEle &&
+     c[1].origens.length === 2 && /^matriz/i.test(c[1].origens[0].nome) && c[0].destinos.length === 2,
+    'cada origem e cada destino aparecem com nome, a Matriz primeiro, e fecham com o que ainda está com ele', c);
   const idx2 = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   /* O ACERTO DE CAIXAS: conta corrente da filial junto com os clientes dela. */
   {

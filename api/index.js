@@ -316,7 +316,7 @@ async function rotaGet(p) {
     case 'ciclosFornecedor':
       var euCF = L.acharUsuario(d.usuarios, p.quem) || {};
       var unCF = Array.isArray(euCF.Unidades) ? euCF.Unidades : [];
-      return { ok: true, fornecedores: unCF.length ? L.cicloFornecedores(d.movimentos, d.locais, unCF) : [] };
+      return { ok: true, fornecedores: unCF.length ? L.cicloFornecedores(d.movimentos, d.locais, unCF, d.tipos) : [] };
     /* O ACERTO DE CAIXAS — ver `L.acertoDeCaixas`. Quem tem filial marcada vê só as dela e
        não vê os fornecedores, que são conta da Matriz. As unidades saem do CADASTRO. */
     case 'acerto':

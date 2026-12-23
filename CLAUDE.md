@@ -300,6 +300,11 @@ ele. Rota `ciclosFornecedor` → `L.cicloFornecedores`, unidades do cadastro, op
 (quem vê só a filial não enxerga a volta à Matriz). Fornecedor abastecido por outra casa sai com
 `*` e o saldo é dele inteiro — a devolução não diz de quem era a caixa, e não se inventa divisão.
 
+**Quem mandou e cobrança individual** (23/12/2026, a pedido): o quadro lista cada origem em
+*Enviado por* e cada destino em *Voltou para* (Matriz primeiro). Um botão de cobrança em cada
+fornecedor, na filial e dentro de cada cliente gera a imagem só daquela conta (`contaDe`/`cobrar`,
+no `admin.html`), completa, sem o filtro de tipo e sem nomes de outros devedores.
+
 ## Backup (03/12/2026, a pedido)
 
 O plano gratuito do Supabase **não tem backup automático**. Em Cadastros, o cartão **Backup dos

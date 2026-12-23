@@ -965,7 +965,8 @@ function avisosDuplicidade(movs, c, locais, agora) {
  * Lê a operação INTEIRA de propósito: quem vê só a filial não enxerga a devolução direto
  * à Matriz, que é exatamente o que este quadro existe para mostrar. Devolve só números
  * por fornecedor que a unidade abasteceu. */
-function cicloFornecedores(movs, locais, unidades) {
+function cicloFornecedores(movs, locais, unidades, tipos) {
+  var mTipos = mapaNomes(tipos || []);
   var minhas = {}; (unidades || []).forEach(function (u) { minhas[String(u)] = 1; });
   var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
   function ehFornecedor(id) {
@@ -981,16 +982,26 @@ function cicloFornecedores(movs, locais, unidades) {
     var q = efetiva(m);
     if (!q) return;
     var x = F[f] = F[f] || { fornecedor: f, enviou: 0, outrasEnviaram: 0, voltouAqui: 0, voltouMatriz: 0,
-                             voltouOutros: 0, ultimoEnvio: '', ultimaVolta: '' };
+                             voltouOutros: 0, ultimoEnvio: '', ultimaVolta: '',
+                             origens: {}, destinos: {}, porTipo: {}, movimentos: [] };
+    function anotar(mapa, outro, sinal) {
+      var casa = nome(outro), t = mTipos[m.TipoCaixaID] || String(m.TipoCaixaID || '');
+      mapa[casa] = (mapa[casa] || 0) + q;
+      x.porTipo[t] = (x.porTipo[t] || 0) + sinal * q;
+      x.movimentos.push({ dia: m.DataRef instanceof Date ? String(iso(m.DataRef)).slice(0, 10) : '',
+        registro: String(m.Registro || ''), tipo: t, q: q, casa: casa, sentido: sinal > 0 ? 'enviou' : 'voltou' });
+    }
     var dia = m.DataRef instanceof Date ? String(iso(m.DataRef)).slice(0, 10) : '';
     if (ehFornecedor(m.DestinoID) && !ehFornecedor(m.OrigemID)) {
       if (minhas[String(m.OrigemID)]) { x.enviou += q; if (dia > x.ultimoEnvio) x.ultimoEnvio = dia; }
       else x.outrasEnviaram += q;
+      anotar(x.origens, m.OrigemID, 1);
     } else if (ehFornecedor(m.OrigemID) && !ehFornecedor(m.DestinoID)) {
       if (minhas[String(m.DestinoID)]) x.voltouAqui += q;
       else if (/^matriz/i.test(nome(m.DestinoID)) || String((porId[String(m.DestinoID)] || {}).Tipo).toUpperCase() === 'GALPAO') x.voltouMatriz += q;
       else x.voltouOutros += q;
       if (dia > x.ultimaVolta) x.ultimaVolta = dia;
+      anotar(x.destinos, m.DestinoID, -1);
     }
   });
   return Object.keys(F).map(function (k) { return F[k]; })
@@ -998,6 +1009,13 @@ function cicloFornecedores(movs, locais, unidades) {
     .map(function (x) {
       x.compartilhado = x.outrasEnviaram > 0;
       x.comEle = x.enviou + x.outrasEnviaram - x.voltouAqui - x.voltouMatriz - x.voltouOutros;
+      x.movimentos.sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0; });
+      x.movimentos = x.movimentos.slice(0, 30);
+      /* A Matriz primeiro, depois quem mandou (ou recebeu) mais. */
+      ['origens', 'destinos'].forEach(function (k) {
+        x[k] = Object.keys(x[k]).map(function (n) { return { nome: n, q: x[k][n] }; })
+          .sort(function (a, b) { return (/^matriz/i.test(b.nome) - /^matriz/i.test(a.nome)) || (b.q - a.q); });
+      });
       return x;
     })
     .sort(function (a, b) { return b.enviou - a.enviou; });

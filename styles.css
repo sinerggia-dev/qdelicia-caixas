@@ -4974,6 +4974,12 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-alerta .onde{margin-left:auto}
 .pu-box__cab .pu-share{margin-left:auto}
 .pu-per{margin-top:auto;padding-top:6px;font-size:11px;color:var(--txt3)}
+.pu-cobrar{width:auto;margin:6px 12px;white-space:nowrap;font-size:13px}
+.pu-tab .nome ~ .pu-cobrar{margin-left:0}
+.pu-parc{display:block;font-size:12px;font-weight:400;color:var(--txt2)}
+.pu-cob{position:absolute;left:-10000px;top:0;width:440px}
+.pu-cob__movs{margin:4px 12px 10px;padding:0;list-style:none;font-size:13px}
+.pu-cob__movs li{padding:3px 0}
 .pu-foto-cab{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:4px;
   background:var(--surface);border-bottom:1px solid var(--linha)}
 .pu-foto-cab img{height:40px;width:auto}
