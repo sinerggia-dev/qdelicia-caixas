@@ -1138,7 +1138,18 @@ function acertoDeCaixas(movs, locais, tipos, p) {
       }));
     /* O primeiro dia com lançamento: os quadros da filial somam desde ele. */
     var primeiro = linhas.filter(function (m) { return m.o === f || m.d === f; })[0];
-    return { id: f, nome: nomeDe(f), desde: primeiro ? primeiro.dia : ate, porTipo: total, linhas: det.filter(function (x) { return temAlgo(x.porTipo); }) };
+    /* O que entrou e saiu da filial no período, lançamento a lançamento, pela mesma fronteira
+       do total (a filial com os clientes dela). Ajuste e perda ficam só na soma. */
+    function daCasa(id, outro) { return id === f || (ehCliente(id) && meu(id, outro)); }
+    var movimentos = [];
+    linhas.forEach(function (m) {
+      if (m.dia < de || !m.o || !m.d) return;
+      var entrou = daCasa(m.d, m.o), saiu = daCasa(m.o, m.d);
+      if (entrou === saiu) return;
+      movimentos.push({ dia: m.dia, registro: m.r, tipo: mTipos[m.t] || m.t, q: m.q,
+        sentido: entrou ? 'recebeu' : ehMatriz(m.d) ? 'devolveu' : ehFornecedor(m.d) ? 'fornecedor' : 'outros' });
+    });
+    return { id: f, nome: nomeDe(f), desde: primeiro ? primeiro.dia : ate, movimentos: movimentos.reverse(), porTipo: total, linhas: det.filter(function (x) { return temAlgo(x.porTipo); }) };
   }).filter(function (u) { return temAlgo(u.porTipo); });
 
   var fornecedores = unidades ? [] : (locais || []).map(function (l) { return String(l.ID); }).filter(ehFornecedor)

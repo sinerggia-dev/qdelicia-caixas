@@ -263,8 +263,9 @@ no cliente mostra entregas e recolhimentos (substituiu o filtro de cliente). Nã
 ou filtro na frente.
 
 **Dois quadros por filial** (23/12/2026, a pedido): *filial e Matriz* e *filial e clientes*, cada um
-com enviou, recebeu e **diferença**, somados desde o primeiro lançamento. "Enviou" inclui Matriz,
-fornecedor e outros, abertos embaixo. Ajuste e perda têm linha própria, para a conta fechar. A
+com enviou, recebeu e **diferença**, somados desde o primeiro lançamento. No da Matriz, a linha é *Devolveu à Matriz* (não "Enviou"),
+com fornecedor e outros em linhas próprias, e embaixo as movimentações do período dia a dia (dia da
+semana e data; tocar abre os registros). Ajuste e perda têm linha própria, para a conta fechar. A
 diferença do primeiro é a dívida da filial; a do segundo, o que está com clientes. Para quem vê uma
 filial só, substituem a frase e a lista *Onde estão*; na lista *Quem deve*, abrem ao tocar na filial.
 

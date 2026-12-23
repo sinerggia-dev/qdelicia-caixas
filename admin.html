@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=0979d57d">
+<link rel="stylesheet" href="styles.css?v=45518cde">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -19435,11 +19435,39 @@
     return '<div class="pu-ac"><div class="pu-ac__linha pu-ac__cab"><span>' + primeira + '</span><span>Caixas</span>' +
       '<span>Há mais de ' + prazo + ' dias</span></div>' + corpo + '</div>';
   }
+  var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function diaSemana(d){ return SEMANA[new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay()]; }
+  /* A FILIAL DIA A DIA: quanto recebeu e quanto devolveu em cada data. Tocar no dia abre os registros. */
+  function porDia(A, u, escolhidos){
+    var movs = u.movimentos.filter(function(m){ return !escolhidos || escolhidos.indexOf(m.tipo) >= 0; });
+    var titulo = '<p class="pu-fx__sub">Movimentações dos últimos ' + A.periodo + ' dias</p>';
+    if (!movs.length) return titulo + '<p class="pu-fx__nota">Nada recebido nem devolvido.</p>';
+    var fora = movs.filter(function(m){ return m.sentido === 'fornecedor' || m.sentido === 'outros'; });
+    var rotFora = fora.some(function(m){ return m.sentido === 'outros'; }) ? 'Outros' : 'Fornec.';
+    var dias = [];
+    movs.forEach(function(m){
+      var d = dias[dias.length - 1];
+      if (!d || d.dia !== m.dia) dias.push(d = { dia: m.dia, recebeu: 0, devolveu: 0, fora: 0, itens: [] });
+      d[m.sentido === 'recebeu' || m.sentido === 'devolveu' ? m.sentido : 'fora'] += m.q;
+      d.itens.push(m);
+    });
+    var VERBO = { recebeu: 'Recebeu', devolveu: 'Devolveu à Matriz', fornecedor: 'Enviou ao fornecedor', outros: 'Enviou a outros' };
+    function n(v){ return '<span class="pu-num">' + (v ? f(v) : '—') + '</span>'; }
+    return titulo + '<div class="pu-ac' + (fora.length ? ' pu-ac--4' : ' pu-ac--3') + '"><div class="pu-ac__linha pu-ac__cab"><span>Data</span><span>Recebeu</span><span>Devolveu</span>' +
+      (fora.length ? '<span>' + rotFora + '</span>' : '') + '</div>' +
+      dias.map(function(d){
+        return '<details class="pu-ac__item"><summary class="pu-ac__linha"><span class="pu-ac__nome">' + diaSemana(d.dia) + ' ' + br(d.dia) + '</span>' +
+          n(d.recebeu) + n(d.devolveu) + (fora.length ? n(d.fora) : '') + '</summary><div class="pu-ac__dentro"><ul>' +
+          d.itens.map(function(m){
+            return '<li>' + VERBO[m.sentido] + ' <b class="pu-num">' + f(m.q) + '</b> ' + esc(m.tipo) + ' <small>' + esc(m.registro) + '</small></li>';
+          }).join('') + '</ul></div></details>';
+      }).join('') + '</div>';
+  }
   function movimentosDo(A, x, escolhidos){
     var movs = x.movimentos.filter(function(m){ return !escolhidos || escolhidos.indexOf(m.tipo) >= 0; });
     if (!movs.length) return '<p>Nada entregue nem recolhido nos últimos ' + A.periodo + ' dias.</p>';
     return '<ul>' + movs.map(function(m){
-      return '<li><span class="pu-num">' + br(m.dia) + '</span> ' + (m.sentido === 'entregou' ? 'Entregou' : 'Recolheu') +
+      return '<li><span class="pu-num">' + diaSemana(m.dia) + ' ' + br(m.dia) + '</span> ' + (m.sentido === 'entregou' ? 'Entregou' : 'Recolheu') +
         ' <b class="pu-num">' + f(m.q) + '</b> ' + esc(m.tipo) + ' <small>' + esc(m.registro) + '</small></li>';
     }).join('') + '</ul>';
   }
@@ -19457,19 +19485,17 @@
       .sort(maisUrgente);
     var c = { entregue: 0, recolhido: 0, ajustes: 0, hoje: 0 };
     clientes.forEach(function(l){ Object.keys(c).forEach(function(k){ c[k] += l.s[k]; }); });
-    var enviou = s.paraMatriz + s.paraFornecedor + s.paraOutros;
     var matriz = '<div class="pu-fx"><h4>' + esc(u.nome) + ' e a Matriz</h4>' +
       conta2('Recebeu da Matriz', s.deMatriz) +
       (s.deOutros ? conta2('Recebeu de outros', s.deOutros) : '') +
-      conta2('Enviou', enviou) +
-      (s.paraMatriz ? conta2('para a Matriz', s.paraMatriz, 'menor') : '') +
-      (s.paraFornecedor ? conta2('para o fornecedor', s.paraFornecedor, 'menor') : '') +
-      (s.paraOutros ? conta2('para outros', s.paraOutros, 'menor') : '') +
+      conta2('Devolveu à Matriz', s.paraMatriz) +
+      (s.paraFornecedor ? conta2('Enviou ao fornecedor', s.paraFornecedor) : '') +
+      (s.paraOutros ? conta2('Enviou a outros', s.paraOutros) : '') +
       (s.ajustes ? conta2('Ajustes e perdas', s.ajustes) : '') +
       conta2('Diferença', s.hoje, 'total') +
       '<p class="pu-fx__nota">' + (s.hoje > 0 ? 'É o que a filial deve: ' + sinal(s.hoje - c.hoje) + ' na filial e ' + sinal(c.hoje) + ' com clientes.' : 'A filial não deve caixas.') + '</p>' +
       (s.atrasadas > 0 ? '<p class="pu-fx__nota t-verm"><b class="pu-num">' + f(s.atrasadas) + '</b> estão há mais de ' + A.prazo + ' dias.</p>' : '') +
-      '</div>';
+      porDia(A, u, escolhidos) + '</div>';
     var cli = '<div class="pu-fx"><h4>' + esc(u.nome) + ' e os clientes</h4>' +
       conta2('Enviou aos clientes', c.entregue) + conta2('Recebeu dos clientes', c.recolhido) +
       (c.ajustes ? conta2('Ajustes e outros', c.ajustes) : '') +

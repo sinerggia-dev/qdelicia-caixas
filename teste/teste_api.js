@@ -5832,6 +5832,9 @@ console.log('\n== o ciclo com os fornecedores da unidade ==');
     ok((t.deMatriz||0) + (t.deOutros||0) - (t.paraMatriz||0) - (t.paraFornecedor||0) - (t.paraOutros||0) + (t.ajustes||0) === t.hoje &&
        (c2.entregue||0) - (c2.recolhido||0) + (c2.ajustes||0) === c2.hoje && aj.desde === '2026-12-01',
       'com ajuste, fornecedor e cliente devolvendo direto à Matriz, as linhas ainda fecham com a diferença', [t, c2]);
+    const dias = a.unidades[0].movimentos.map(m => m.dia.slice(8) + ':' + m.sentido + ':' + m.q);
+    ok(String(dias) === '21:recebeu:30,20:devolveu:60',
+      'a filial traz o que recebeu e devolveu no período, com a data, o mais novo primeiro', dias);
     const so = Lg.acertoDeCaixas(movs, locs, tps, { ate:'2026-12-23', unidades:['F'] });
     ok(so.unidades.length === 1 && so.fornecedores.length === 0, 'quem é da filial não vê fornecedor', so.fornecedores);
     const hist = det.find(x => x.tipo === 'cliente').movimentos;
