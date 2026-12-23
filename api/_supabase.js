@@ -419,7 +419,8 @@ var FORNECEDOR = {
   de: function (r) {
     return { ID: r.id, Nome: r.nome || '', Apelido: r.apelido || '',
              Localidade: r.localidade || '', Placa: r.placa || '',
-             Modelo: r.modelo || '', Tipo: r.tipo || '', Ativo: r.ativo !== false };
+             Modelo: r.modelo || '', Tipo: r.tipo || '', Ativo: r.ativo !== false,
+             Unidades: lista(r.unidades) };
   },
   para: function (o) {
     var r = {};
@@ -427,6 +428,7 @@ var FORNECEDOR = {
     if (o.Nome !== undefined) r.nome = String(o.Nome || '').trim();
     if (o.Apelido !== undefined) r.apelido = String(o.Apelido || '').trim();
     if (o.Localidade !== undefined) r.localidade = String(o.Localidade || '').trim();
+    if (o.Unidades !== undefined) r.unidades = lista(o.Unidades);
     /* A PLACA PELA MESMA LIMPEZA DA TABELA `veiculos`: sem hifen, sem espaco, em caixa
        alta. Duas grafias do mesmo carro fazem o relatorio por veiculo lista-lo duas
        vezes, com metade do total em cada — e o carro do fornecedor entra nos mesmos

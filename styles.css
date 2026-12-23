@@ -3972,6 +3972,11 @@ a.chip{text-decoration:none;display:inline-flex;align-items:center}
    `.chip{display:inline-flex}` vencia, e o aviso que so deveria aparecer com a rede
    caida ficava na tela o tempo todo — virando o ruido constante que ele existe para
    nao ser. */
+.filtro-un{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.filtro-un__b{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--linha);
+  background:var(--surface);color:var(--txt);font:inherit;font-weight:600;cursor:pointer}
+.filtro-un__b.ativa{background:var(--brand);border-color:var(--brand);color:var(--sobre-brand)}
+
 [hidden]{display:none!important}
 a.chip:hover{background:var(--surface-2);color:var(--txt)}
 /* O Saldo final: o numero na cor do que ele diz. Verde e vermelho sao os mesmos do

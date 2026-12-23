@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=073d36e3">
+<link rel="stylesheet" href="styles.css?v=0254ec09">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -1925,6 +1925,7 @@
       <input id="buscaCadastros" type="search"
              placeholder="🔍 Buscar em todos os cadastros — nome, usuário, placa, CPF, rota…">
     </div>
+    <div class="filtro-un" id="filtroUnidade" hidden></div>
     <p class="cad-achou" id="cadAchou" hidden></p>
     <div class="card" id="cardPedidos" style="display:none;border-left:3px solid var(--ambar)" data-cad="pedidos">
       <h2>Pedidos de senha<span class="sub">Quem não conseguiu entrar no painel e pediu ajuda. Redefina em Usuários → editar → Senha.</span></h2>
@@ -2037,6 +2038,7 @@
         <button class="btn" id="btnNovoCliente" style="flex:0;min-width:170px">+ Novo cliente</button>
         <button class="btn sec" id="btnImportarClientes" style="flex:0;min-width:170px">Importar da planilha</button>
         <button class="btn sec" id="btnMaiusculas" style="flex:0;min-width:170px" hidden>Ajustar maiúsculas</button>
+        <button class="btn neutro" id="btnUnidadesCli" type="button" style="flex:0;min-width:170px">Definir unidades</button>
         <button class="btn neutro" type="button" data-csv-cad="tabelaClientes" data-csv-nome="clientes" style="flex:0;min-width:120px">⬇ CSV</button>
       </div>
       <div id="tabelaClientes"></div>
@@ -2053,6 +2055,7 @@
       <h2>Fornecedores<span class="sub">De quem vem, e para quem volta, a caixa que anda pela rota de fornecedor. O nome aparece para escolha na saída e no retorno, quando o local escolhido pede.</span></h2>
       <div class="linha-btn" style="margin-top:2px">
         <button class="btn" id="btnNovoFornecedor" style="flex:0;min-width:170px">+ Novo fornecedor</button>
+        <button class="btn neutro" id="btnUnidadesForn" type="button" style="flex:0;min-width:170px">Definir unidades</button>
         <button class="btn neutro" type="button" data-csv-cad="tabelaFornecedores" data-csv-nome="fornecedores" style="flex:0;min-width:120px">⬇ CSV</button>
       </div>
       <div id="tabelaFornecedores"></div>
@@ -13746,6 +13749,8 @@
       '<p class="sub" style="margin:4px 0 12px">Com a placa cadastrada, ela já vem '+
       'escolhida no lançamento. <b>Em branco</b>, quem lança digita a placa — que é o '+
       'que acontece hoje, e placa digitada a cada viagem sai com grafia diferente.</p>'+
+      caixaLocais('fUnidadesForn', 'Unidade que trabalha com ele', unidadesDaCasa(), (f.ID || typeof unidadeDoFiltro !== 'function') ? f.Unidades : unidadeDoFiltro(),
+                  'Nenhuma unidade cadastrada ainda.')+
       '<label>Ativo</label><select id="fAtivo">'+
         '<option value="SIM"'+(Q.ativo(f.Ativo)?' selected':'')+'>sim</option>'+
         '<option value="NAO"'+(Q.ativo(f.Ativo)?'':' selected')+'>não</option></select>'+
@@ -13759,6 +13764,7 @@
                   Placa:comoPlaca(document.getElementById('fPlacaF').value),
                   Modelo:document.getElementById('fModeloF').value.trim(),
                   Tipo:document.getElementById('fTipoF').value,
+                  Unidades:lerMarcados('fUnidadesForn'),
                   Ativo:document.getElementById('fAtivo').value };
       if (!reg.Nome) return Q.toast('Informe o nome.','erro');
       /* PLACA CONFERIDA AQUI, e nao so' no lancamento: o cadastro e' a FONTE, e uma
@@ -13846,6 +13852,8 @@
     Array.prototype.forEach.call(tab.querySelectorAll('tbody tr'), function(tr){
       var tds = tr.querySelectorAll('td');
       if (!tds.length) return;
+      /* Com uma filial escolhida, o arquivo leva só o que está na tela. */
+      if (typeof FILTRO_UN === 'string' && FILTRO_UN && tr.style.display === 'none') return;
       linhas.push(quais.map(function(i){ return tds[i] ? texto(tds[i]) : ''; }));
     });
     if (!linhas.length){
@@ -14009,7 +14017,7 @@
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
         'É um <b>padrão</b>, não uma regra: escolher esta placa no lançamento preenche o '+
         'motorista com ele, e quem lança pode trocar.</p>'+
-      caixaLocais('fUnidadesVei', 'Unidade do veículo', unidadesDaCasa(), v.Unidades,
+      caixaLocais('fUnidadesVei', 'Unidade do veículo', unidadesDaCasa(), (v.ID || typeof unidadeDoFiltro !== 'function') ? v.Unidades : unidadeDoFiltro(),
                   'Nenhuma unidade cadastrada ainda.')+
       '<label>Observação</label><textarea id="fObsV">'+Q.esc(v.Obs||'')+'</textarea>'+
       '<div class="linha-btn"><button class="btn" id="fSalvar">Salvar</button></div>');
@@ -14058,7 +14066,7 @@
         '<div><label>Validade</label><input type="date" id="fVal" value="'+Q.esc(String(m.CNHValidade||'').slice(0,10))+'"></div>'+
         '<div><label>Placa habitual</label><input type="text" id="fPlaca" maxlength="8" autocapitalize="characters" value="'+Q.esc(m.Placa||'')+'" placeholder="ABC1D23"></div>'+
       '</div>'+
-      caixaLocais('fUnidadesMot', 'Unidade onde trabalha', unidadesDaCasa(), m.Unidades,
+      caixaLocais('fUnidadesMot', 'Unidade onde trabalha', unidadesDaCasa(), (m.ID || typeof unidadeDoFiltro !== 'function') ? m.Unidades : unidadeDoFiltro(),
                   'Nenhuma unidade cadastrada ainda.')+
       '<h3 style="margin-top:20px">Rotas que atende</h3>'+
       /* O ROTULO DIZ OS DOIS SENTIDOS porque e' isso que o sistema sempre fez: a rota
@@ -14243,6 +14251,7 @@
        juntos, e separar era o que deixava a busca com botoes mortos. */
     desenharUsuarios();
 
+    pintarFiltroUnidade();
     // Por último: envolve o miolo na primeira vez e reconta a cada redesenho.
     montarDobras();
   }
@@ -16008,6 +16017,65 @@
    */
   var BUSCA_CAD = '';
 
+  /* ============ FILTRO POR FILIAL (23/12/2026, a pedido) ============
+     Um botão por unidade, que peneira todos os quadros junto com a busca. */
+  var FILTRO_UN = '';
+  var ATRIBUTO_DA_LINHA = {
+    usuarios: ['data-editar-user','data-acoes-user'], locais: ['data-editar-local'],
+    clientes: ['data-editar-cli'], fornecedores: ['data-editar-forn'],
+    motoristas: ['data-editar-mot'], veiculos: ['data-editar-vei']
+  };
+  /* Quadros que não são de filial nenhuma: somem enquanto se olha uma. */
+  var SEM_FILIAL = ['tipos','locaispadrao','senhaOperacoes'];
+
+  function unidadesDoRegistro(cad, id){
+    function achar(lista){
+      return (lista || []).filter(function(x){ return String(x.ID) === String(id); })[0] || {}; }
+    if (cad === 'locais') return unidadesDoLocal(achar(DADOS && DADOS.locais));
+    if (cad === 'clientes') return achar(DADOS && DADOS.locais).Unidades || [];
+    if (cad === 'fornecedores') return achar(DADOS && DADOS.fornecedores).Unidades || [];
+    if (cad === 'motoristas') return achar(MOTORISTAS).Unidades || [];
+    if (cad === 'veiculos') return achar(VEICULOS).Unidades || [];
+    /* Usuário não tem campo próprio: vale a unidade que ele vê; sem ela, as de Saída. */
+    var u = achar(EQUIPE);
+    if ((u.Unidades || []).length) return u.Unidades;
+    var casas = unidadesDaCasa().map(function(c){ return String(c.ID); });
+    return (u.Saidas || []).filter(function(s){ return casas.indexOf(String(s)) >= 0; });
+  }
+  function linhaNaUnidade(cad, linha){
+    var nomes = ATRIBUTO_DA_LINHA[cad];
+    if (!nomes) return true;
+    for (var i = 0; i < nomes.length; i++){
+      var alvo = linha.querySelector('[' + nomes[i] + ']');
+      if (!alvo) continue;
+      var us = unidadesDoRegistro(cad, alvo.getAttribute(nomes[i])).map(String);
+      return FILTRO_UN === '__sem__' ? !us.length : us.indexOf(String(FILTRO_UN)) >= 0;
+    }
+    return false;
+  }
+  /* Cadastro novo feito com uma filial escolhida já nasce marcado nela. */
+  function unidadeDoFiltro(){
+    return FILTRO_UN && FILTRO_UN !== '__sem__' ? [FILTRO_UN] : [];
+  }
+  function pintarFiltroUnidade(){
+    var box = document.getElementById('filtroUnidade');
+    if (!box) return;
+    var us = unidadesDaCasa();
+    box.hidden = !us.length;
+    var opcoes = [{ ID:'', Nome:'Todas' }].concat(us, [{ ID:'__sem__', Nome:'Sem unidade' }]);
+    box.innerHTML = opcoes.map(function(u){
+      return '<button type="button" class="filtro-un__b' + (String(u.ID) === FILTRO_UN ? ' ativa' : '') +
+        '" data-filtro-un="' + Q.esc(u.ID) + '">' + Q.esc(u.Nome) + '</button>';
+    }).join('');
+    box.querySelectorAll('[data-filtro-un]').forEach(function(b){
+      b.addEventListener('click', function(){
+        FILTRO_UN = b.getAttribute('data-filtro-un');
+        pintarFiltroUnidade();
+        filtrarCadastros();
+      });
+    });
+  }
+
   function linhasDoCard(card){
     var linhas = [].slice.call(card.querySelectorAll('.corpo tbody tr'));
     return linhas.length ? linhas
@@ -16018,9 +16086,14 @@
     var termo = chato(BUSCA_CAD).trim();
     var cards = document.querySelectorAll('#pgCadastros .card[data-cad]');
     var achou = 0, quadros = 0;
+    var unidade = typeof FILTRO_UN === 'string' ? FILTRO_UN : '';
     Array.prototype.forEach.call(cards, function(card){
       var linhas = linhasDoCard(card);
-      if (!termo){
+      var foraDoFiltro = !!unidade && SEM_FILIAL.indexOf(card.dataset.cad) >= 0;
+      if (typeof SEM_FILIAL !== 'undefined' && SEM_FILIAL.indexOf(card.dataset.cad) >= 0) {
+        card.style.display = foraDoFiltro ? 'none' : '';
+      }
+      if (!termo && !unidade){
         linhas.forEach(function(l){ l.style.display = ''; });
         /* VOLTA AO QUE ESTAVA GUARDADO, e nao "tudo aberto": a pessoa fechou alguns de
            proposito, e reabri-los seria a busca decidindo como ela trabalha. */
@@ -16032,7 +16105,8 @@
       }
       var n = 0;
       linhas.forEach(function(l){
-        var bate = chato(l.textContent || '').indexOf(termo) >= 0;
+        var bate = chato(l.textContent || '').indexOf(termo) >= 0 &&
+                   (!unidade || linhaNaUnidade(card.dataset.cad, l));
         l.style.display = bate ? '' : 'none';
         if (bate) n++;
       });
@@ -16042,14 +16116,14 @@
     });
     var aviso = document.getElementById('cadAchou');
     if (aviso){
-      aviso.hidden = !termo;
+      aviso.hidden = !termo && !unidade;
       /* O NUMERO E OS QUADROS. "3 encontrados" nao diz ONDE, e a pessoa ainda teria de
          olhar os seis titulos para achar de onde vieram. */
-      aviso.textContent = !termo ? '' : (achou
+      aviso.textContent = !termo && !unidade ? '' : (achou
         ? achou + (achou === 1 ? ' encontrado em ' : ' encontrados em ') +
           quadros + (quadros === 1 ? ' cadastro' : ' cadastros')
         : 'Nada encontrado em cadastro nenhum.');
-      aviso.classList.toggle('vazio-busca', !!termo && !achou);
+      aviso.classList.toggle('vazio-busca', !!(termo || unidade) && !achou);
     }
     atualizarContagens();
   }
@@ -16848,6 +16922,8 @@
     });
   }
   document.getElementById('btnNovoCliente').addEventListener('click', function(){ formCliente(null); });
+  document.getElementById('btnUnidadesCli').addEventListener('click', formUnidadesClientes);
+  document.getElementById('btnUnidadesForn').addEventListener('click', formUnidadesFornecedores);
   document.getElementById('btnImportarClientes').addEventListener('click', formImportarClientes);
   document.getElementById('btnMaiusculas').addEventListener('click', formMaiusculas);
 
@@ -16879,7 +16955,7 @@
         '</div>'+
       '</div>'+
       '<div id="soUnidade">'+
-        caixaLocais('fUnidadesLocal', 'Unidade a que pertence', unidadesDaCasa(), l.Unidades,
+        caixaLocais('fUnidadesLocal', 'Unidade a que pertence', unidadesDaCasa(), (l.ID || typeof unidadeDoFiltro !== 'function') ? l.Unidades : unidadeDoFiltro(),
                     'Nenhuma filial cadastrada ainda.')+
       '</div>'+
       /* A MARCA DO FORNECEDOR, e nao o nome do local escrito no codigo.
@@ -17630,6 +17706,11 @@
       return String(nomeDoItem(a)).localeCompare(String(nomeDoItem(b)),'pt-BR'); });
     modal('<h2>'+titulo+'</h2>'+
       '<p style="font-size:12.5px;color:var(--txt2)">'+texto+'</p>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px">'+
+      us.map(function(u){
+        return '<button type="button" class="mini acao" data-vazios="'+Q.esc(u.ID)+'">marcar os sem unidade: '+
+          Q.esc(u.Nome)+'</button>';
+      }).join('')+'</div>'+
       '<div id="listaUn">'+
       ativos.map(function(x){
         var tem = (x.Unidades||[]).map(String), sugerido = false;
@@ -17645,6 +17726,15 @@
           }).join('')+'</div></div>';
       }).join('')+'</div>'+
       '<div class="linha-btn"><button class="btn" id="fSalvarUn">Salvar</button></div>');
+    document.querySelectorAll('[data-vazios]').forEach(function(b){
+      b.addEventListener('click', function(){
+        document.querySelectorAll('#listaUn [data-item]').forEach(function(div){
+          if (div.querySelector('input:checked')) return;
+          var c = div.querySelector('input[value="'+b.getAttribute('data-vazios')+'"]');
+          if (c) c.checked = true;
+        });
+      });
+    });
     document.getElementById('fSalvarUn').addEventListener('click', function(){
       var botao = this, mudou = [];
       document.querySelectorAll('#listaUn [data-item]').forEach(function(div){
@@ -17689,6 +17779,24 @@
         return unidadesDaCasa().filter(function(u){
           return String(u.Nome || '').trim().toLowerCase() === alvo; }).map(function(u){ return u.ID; });
       });
+  }
+  /* Cliente: sugerida a unidade do motorista que o atende. */
+  function formUnidadesClientes(){
+    formUnidades('Unidade de cada cliente',
+      'Marque qual filial atende. Vem sugerida a do motorista vinculado ao cliente.',
+      listaClientes(), function(l){ return l.Nome; }, 'salvarLocal',
+      function(l){
+        var us = [];
+        MOTORISTAS.forEach(function(m){
+          if ((m.Rotas || []).map(String).indexOf(String(l.ID)) < 0) return;
+          (m.Unidades || []).forEach(function(u){ if (us.indexOf(u) < 0) us.push(u); });
+        });
+        return us;
+      });
+  }
+  function formUnidadesFornecedores(){
+    formUnidades('Unidade de cada fornecedor', 'Marque que filial trabalha com cada um.',
+      (DADOS && DADOS.fornecedores) || [], function(f){ return f.Apelido || f.Nome; }, 'salvarFornecedor');
   }
   function formUnidadesVeiculos(){
     formUnidades('Unidade de cada veículo',

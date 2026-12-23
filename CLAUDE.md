@@ -276,6 +276,13 @@ filial manda para suas rotas, fornecedores e a Matriz; a Matriz manda e recebe d
 sem recorte de visão. Cliente não se marca. Só ajuda a marcar; vale depois de Salvar, e item novo
 continua nascendo negado. Não lê o cadastro de Fornecedores (fazendas), só os locais.
 
+**Filtro por filial em Cadastros** (23/12/2026, a pedido): um botão por unidade, mais *Sem unidade*,
+peneira junto com a busca (`filtrarCadastros`) usuários, locais, clientes, fornecedores,
+motoristas e veículos, e o CSV leva só o que está à vista. Usuário não tem campo próprio: valem as
+unidades que ele vê e, sem elas, as de Saída. Clientes (`locais.unidades`) e fornecedores
+(`fornecedores.unidades`) ganharam *Definir unidades*, só para este filtro: não muda o que o app
+oferece. Cadastro novo criado com filial escolhida já vem marcado nela.
+
 **Unidade do motorista e do veículo** (22/12/2026): `motoristas.unidades` e `veiculos.unidades` (galpão/filial, pode ser mais de uma).
 No cadastro do usuário as duas listas vêm agrupadas por unidade, com um botão por unidade;
 em Motoristas e em Veículos, *Definir unidades* classifica todos de uma vez (veículo sem unidade
