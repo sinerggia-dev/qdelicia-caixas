@@ -2033,7 +2033,7 @@
       <div id="tabelaLocais"></div>
     </div>
     <div class="card" data-cad="clientes">
-      <h2>Clientes<span class="sub">Cada cliente tem saldo próprio de caixas. Matriz e filiais lançam para todos.</span></h2>
+      <h2>Clientes<span class="sub">Cada cliente tem saldo próprio de caixas. Só as filiais atendem cliente.</span></h2>
       <div class="linha-btn" style="margin-top:2px">
         <button class="btn" id="btnNovoCliente" style="flex:0;min-width:170px">+ Novo cliente</button>
         <button class="btn sec" id="btnImportarClientes" style="flex:0;min-width:170px">Importar da planilha</button>
@@ -13646,7 +13646,7 @@
     }
     box.innerHTML =
       '<div class="tabela-wrap"><table><thead><tr><th>Fornecedor</th>' +
-      '<th>Apelido</th><th>Localidade</th><th>Placa</th><th>Modelo</th><th>Tipo</th>' +
+      '<th>Apelido</th><th>Unidade</th><th>Localidade</th><th>Placa</th><th>Modelo</th><th>Tipo</th>' +
       '<th class="num">Lançamentos</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
       lista.map(function(f){
         var on = Q.ativo(f.Ativo);
@@ -13665,6 +13665,7 @@
         return '<tr'+(on?'':' style="opacity:.55"')+'><td><b>'+Q.esc(f.Nome)+'</b></td>'+
           '<td>'+(f.Apelido ? Q.esc(f.Apelido)
                             : '<span class="fraco">—</span>')+'</td>'+
+          '<td>'+etiquetaDaUnidade(f.Unidades)+'</td>'+
           '<td>'+(f.Localidade ? Q.esc(f.Localidade)
                                : '<span class="fraco">—</span>')+'</td>'+
           /* A PLACA COMO ETIQUETA, do mesmo jeito que ela aparece em Movimentos: e' um
@@ -16707,11 +16708,12 @@
     document.getElementById('btnMaiusculas').hidden = !ajustesDeMaiusculas().length;
     if (!lista.length){ box.innerHTML = '<div class="vazio">Nenhum cliente cadastrado.</div>'; return; }
     box.innerHTML = '<div class="tabela-wrap"><table><thead><tr><th class="num">Cód.</th><th>Nome fantasia</th>'+
-      '<th>Nome completo</th><th>Cidade</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
+      '<th>Nome completo</th><th>Unidade</th><th>Cidade</th><th>Ativo</th><th class="col-acoes"></th></tr></thead><tbody>'+
       lista.map(function(l){
         var ativo = Q.ativo(l.Ativo);
         return '<tr'+(ativo?'':' style="opacity:.55"')+'><td class="num">'+Q.esc(l.Codigo||'—')+'</td>'+
-          '<td><b>'+Q.esc(l.Nome)+'</b></td><td>'+Q.esc(l.RazaoSocial||'—')+'</td><td>'+Q.esc(l.Cidade||'—')+'</td>'+
+          '<td><b>'+Q.esc(l.Nome)+'</b></td><td>'+Q.esc(l.RazaoSocial||'—')+'</td>'+
+          '<td>'+etiquetaDaUnidade(l.Unidades)+'</td><td>'+Q.esc(l.Cidade||'—')+'</td>'+
           '<td>'+(ativo?'<span class="tag verde">sim</span>':'<span class="tag vermelha">não</span>')+'</td>'+
           '<td class="col-acoes"><button class="mini acao" data-editar-cli="'+Q.esc(l.ID)+'">editar</button> '+
           '<button class="mini perigo" data-excluir-cli="'+Q.esc(l.ID)+'">excluir</button></td></tr>';
@@ -17566,6 +17568,11 @@
     (ids||[]).forEach(function(id){ marcado[String(id)] = true; });
     return unidadesDaCasa().filter(function(u){ return marcado[String(u.ID)]; })
       .map(function(u){ return u.Nome; }).join(' + ');
+  }
+
+  function etiquetaDaUnidade(ids){
+    var nomes = nomesDasUnidades(ids);
+    return nomes ? '<span class="tag azul">'+Q.esc(nomes)+'</span>' : '<span class="fraco">—</span>';
   }
 
   /* Ordena pela unidade e põe em cada item o título do grupo em que ele aparece. */

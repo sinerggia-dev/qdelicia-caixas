@@ -283,6 +283,7 @@ unidades que ele vê e, sem elas, as de Saída. Clientes (`locais.unidades`) e f
 (`fornecedores.unidades`) ganharam *Definir unidades*, só para este filtro: não muda o que o app
 oferece. Cadastro novo criado com filial escolhida já vem marcado nela.
 Quadro que o filtro esvazia diz por quê e quantos estão sem unidade (`avisarVazioPorUnidade`).
+Clientes e Fornecedores mostram a coluna **Unidade**.
 
 **Unidade do motorista e do veículo** (22/12/2026): `motoristas.unidades` e `veiculos.unidades` (galpão/filial, pode ser mais de uma).
 No cadastro do usuário as duas listas vêm agrupadas por unidade, com um botão por unidade;
