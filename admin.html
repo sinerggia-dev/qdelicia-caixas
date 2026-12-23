@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=c8008f06">
+<link rel="stylesheet" href="styles.css?v=7186b3ac">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18974,12 +18974,14 @@
     return Q.get(Q.lendo({ acao: 'acerto', ate: Q.hoje(), periodo: ACERTO_PEDE.periodo, prazo: ACERTO_PEDE.prazo }))
       .then(null, function(){ return { ok: false }; });
   }
-  var ACERTO_CLIENTE = '';
+  /* Trocar o período redesenha o quadro: os detalhes continuam abertos. */
+  var ACERTO_ABERTO = false;
+  document.addEventListener('toggle', function(e){
+    if (e.target && e.target.matches && e.target.matches('[data-mod-id=acerto] .pu-acerto-det')) ACERTO_ABERTO = e.target.open;
+  }, true);
   document.addEventListener('change', function(e){
     var qual = e.target && e.target.getAttribute && e.target.getAttribute('data-pu-acerto');
     if (!qual || !BASE) return;
-    /* Escolher o cliente só redesenha: os números dele já vieram. */
-    if (qual === 'cliente'){ ACERTO_CLIENTE = e.target.value; desenhar('pgVitrine'); return; }
     ACERTO_PEDE[qual] = Number(e.target.value);
     pedirAcerto().then(function(r){
       BASE.acerto = r && r.ok ? r.acerto : null;
@@ -19408,44 +19410,71 @@
       '<td class="pu-num forte pu-kv' + (s.atrasadas > 0 ? ' t-verm' : '') + '" data-r="Atrasadas">' + f(s.atrasadas) +
         (s.atrasT.length > 1 ? '<div class="sub">' + esc(s.atrasT.join(' · ')) + '</div>' : '') + '</td></tr>';
   }
+  /* A LEITURA DE UM SEGUNDO (23/12/2026, a pedido): o quadro com cinco colunas, duas tabelas e
+     três filtros não se lia. Na frente ficam só quanto deve, o que está atrasado e onde está;
+     o extrato (antes, entraram, saíram, período) fica em "Ver detalhes". */
   var COLS_ACERTO = ['Devia antes', 'Entraram', 'Saíram', 'Deve hoje'];
-  var COLS_CLIENTE = ['Tinha antes', 'Entregues', 'Recolhidas', 'Com ele hoje'];
-  function tabelaAcerto(primeira, linhas, prazo, cols){
+  function tabelaAcerto(primeira, linhas, prazo){
     return '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>' + esc(primeira) + '</th>' +
-      (cols || COLS_ACERTO).map(function(c){ return '<th>' + c + '</th>'; }).join('') +
+      COLS_ACERTO.map(function(c){ return '<th>' + c + '</th>'; }).join('') +
       '<th>Há mais de ' + prazo + ' dias</th></tr></thead><tbody>' + linhas + '</tbody></table></div>';
   }
-  /* UM CLIENTE: a conta dele em cada filial e as entregas e recolhimentos do período. */
-  function doCliente(A, cli, escolhidos){
-    var contas = '', movs = [];
-    A.unidades.forEach(function(u){
-      u.linhas.filter(function(x){ return x.id === cli.id; }).forEach(function(x){
-        var s = somaTipos(x.porTipo, escolhidos);
-        var tr = linhaAcerto(u.nome, 'cliente', s).replace('<div class="sub">cliente</div>', '');
-        COLS_ACERTO.forEach(function(c, i){ tr = tr.replace('data-r="' + c + '"', 'data-r="' + COLS_CLIENTE[i] + '"'); });
-        contas += tr;
-        x.movimentos.filter(function(m){ return !escolhidos || escolhidos.indexOf(m.tipo) >= 0; })
-          .forEach(function(m){ movs.push({ m: m, filial: u.nome }); });
-      });
-    });
-    if (!contas) return '<div class="pu-vazio">Nenhuma entrega ou recolhimento lançado para ' + esc(cli.nome) + '.</div>';
-    movs.sort(function(a, b){ return a.m.dia < b.m.dia ? 1 : a.m.dia > b.m.dia ? -1 : 0; });
-    var corpo = movs.map(function(x){
-      var m = x.m;
-      return '<tr><td><div class="nome">' + br(m.dia) + '</div><div class="sub">' + esc(m.registro + ' · ' + x.filial) + '</div></td>' +
-        '<td data-r="Movimento">' + (m.sentido === 'entregou' ? 'Entregou' : 'Recolheu') + '</td>' +
-        '<td data-r="Tipo">' + esc(m.tipo) + '</td>' +
-        '<td class="pu-num forte" data-r="Caixas">' + f(m.q) + '</td></tr>';
-    }).join('');
-    return tabelaAcerto('Filial', contas, A.prazo, COLS_CLIENTE) + (corpo
-      ? '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Data</th><th>Movimento</th><th>Tipo</th><th>Caixas</th></tr></thead><tbody>' + corpo + '</tbody></table></div>'
-      : '<div class="pu-vazio">Nada entregue nem recolhido neste período.</div>');
+  function maisUrgente(a, b){ return (b.s.atrasadas - a.s.atrasadas) || (b.s.hoje - a.s.hoje) || a.nome.localeCompare(b.nome); }
+  /* Uma linha: nome, caixas, atrasadas. Com `dentro`, vira botão que abre o que há embaixo. */
+  function linhaSimples(nome, sub, s, dentro){
+    var miolo = '<span class="pu-ac__nome">' + esc(nome) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+      '<span class="pu-ac__n pu-num">' + sinal(s.hoje) + (s.hojeT.length > 1 ? '<small>' + esc(s.hojeT.join(' · ')) + '</small>' : '') + '</span>' +
+      '<span class="pu-ac__n pu-num' + (s.atrasadas > 0 ? ' t-verm' : '') + '">' + f(s.atrasadas) + '</span>';
+    return dentro
+      ? '<details class="pu-ac__item"><summary class="pu-ac__linha">' + miolo + '</summary><div class="pu-ac__dentro">' + dentro + '</div></details>'
+      : '<div class="pu-ac__linha">' + miolo + '</div>';
   }
-  function escolhaCliente(lista){
-    return '<label class="pu-campo"><span class="pu-campo__t">Cliente</span> <select data-pu-acerto="cliente">' +
-      '<option value="">Todos os clientes</option>' +
-      lista.map(function(c){ return '<option value="' + esc(c.id) + '"' + (c.id === ACERTO_CLIENTE ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join('') +
-      '</select></label>';
+  function listaSimples(primeira, prazo, corpo){
+    return '<div class="pu-ac"><div class="pu-ac__linha pu-ac__cab"><span>' + primeira + '</span><span>Caixas</span>' +
+      '<span>Há mais de ' + prazo + ' dias</span></div>' + corpo + '</div>';
+  }
+  function movimentosDo(A, x, escolhidos){
+    var movs = x.movimentos.filter(function(m){ return !escolhidos || escolhidos.indexOf(m.tipo) >= 0; });
+    if (!movs.length) return '<p>Nada entregue nem recolhido nos últimos ' + A.periodo + ' dias.</p>';
+    return '<ul>' + movs.map(function(m){
+      return '<li><span class="pu-num">' + br(m.dia) + '</span> ' + (m.sentido === 'entregou' ? 'Entregou' : 'Recolheu') +
+        ' <b class="pu-num">' + f(m.q) + '</b> ' + esc(m.tipo) + ' <small>' + esc(m.registro) + '</small></li>';
+    }).join('') + '</ul>';
+  }
+  /* ONDE ESTÃO as caixas de uma filial: nela e em cada cliente, o mais atrasado primeiro. */
+  function ondeEstao(A, u, escolhidos){
+    var linhas = u.linhas.map(function(x){
+      return { x: x, nome: x.tipo === 'filial' ? 'Na filial' : x.nome, s: somaTipos(x.porTipo, escolhidos) };
+    });
+    var naCasa = linhas.filter(function(l){ return l.x.tipo === 'filial'; });
+    var clientes = linhas.filter(function(l){ return l.x.tipo === 'cliente' && (l.s.hoje || l.s.atrasadas || l.x.movimentos.length); })
+      .sort(maisUrgente);
+    var todas = naCasa.concat(clientes);
+    var html = listaSimples('Onde estão', A.prazo, todas.map(function(l){
+      return linhaSimples(l.nome, '', l.s, l.x.tipo === 'cliente' ? movimentosDo(A, l.x, escolhidos) : '');
+    }).join(''));
+    var total = somaTipos(u.porTipo, escolhidos);
+    var soma = todas.reduce(function(t, l){ return t + l.s.atrasadas; }, 0);
+    if (!u.linhas.some(function(x){ return x.tipo === 'cliente'; }))
+      html += '<p class="pu-ac__aviso">Nenhuma entrega a cliente foi lançada: por isso todas aparecem na filial.</p>';
+    else if (soma !== total.atrasadas)
+      html += '<p class="pu-ac__aviso">As linhas não somam o total de atrasadas: cada uma conta desde que a caixa chegou àquele lugar.</p>';
+    return html;
+  }
+  function manchete(A, u, escolhidos){
+    var s = somaTipos(u.porTipo, escolhidos);
+    var frase = s.hoje > 0 ? ' deve <b class="pu-num">' + f(s.hoje) + '</b> caixas à Matriz' : ' não deve caixas à Matriz';
+    return '<div class="pu-ac__manchete"><p>' + esc(u.nome) + frase + '</p>' +
+      (s.hojeT.length > 1 ? '<small>' + esc(s.hojeT.join(' · ')) + '</small>' : '') +
+      '<p class="pu-ac__alerta' + (s.atrasadas > 0 ? ' t-verm' : '') + '">' +
+      (s.atrasadas > 0 ? '<b class="pu-num">' + f(s.atrasadas) + '</b> estão há mais de ' + A.prazo + ' dias' : 'Nenhuma atrasada') + '</p></div>';
+  }
+  function detalhes(A, escolhidos){
+    var linhas = A.unidades.map(function(u){ return linhaAcerto(u.nome, 'filial + clientes', somaTipos(u.porTipo, escolhidos)); })
+      .concat(A.fornecedores.map(function(x){ return linhaAcerto(x.nome, 'fornecedor', somaTipos(x.porTipo, escolhidos)); })).join('');
+    return '<details class="pu-acerto-det"' + (ACERTO_ABERTO ? ' open' : '') + '><summary>Ver detalhes</summary>' +
+      '<div class="pu-ctl pu-ac__ctl">' + escolhaDias('periodo', 'Período', A.periodo) + escolhaDias('prazo', 'Atrasada após', A.prazo) + '</div>' +
+      '<p class="pu-nota pu-acerto-nota">De ' + br(A.de) + ' a ' + br(A.ate) + '.</p>' + tabelaAcerto('Quem deve', linhas, A.prazo) + '</details>';
   }
   function escolhaDias(qual, rotulo, valor){
     return '<label class="pu-campo"><span class="pu-campo__t">' + rotulo + '</span> <select data-pu-acerto="' + qual + '">' +
@@ -19456,26 +19485,18 @@
     var A = BASE.acerto;
     var cab = '<section class="pu-box" data-mod-id="acerto" aria-label="Acerto de caixas"><div class="pu-box__cab"><div><h3>Acerto de caixas</h3>';
     if (!A) return cab + '<span class="s">Não deu para calcular agora. Toque em atualizar.</span></div></div></section>';
-    var html = cab + '<span class="s pu-num">' + br(A.de) + ' a ' + br(A.ate) + ' · a filial responde pelo que está nela e com os clientes dela</span></div>' +
-      '<div class="pu-ctl">' + escolhaCliente(A.clientes || []) + escolhaDias('periodo', 'Período', A.periodo) + escolhaDias('prazo', 'Atrasada após', A.prazo) +
-      share('Acerto de caixas') + '</div></div>';
-    var nota = '<p class="pu-nota pu-acerto-nota">É o que o sistema calcula pelos lançamentos. Quebra, sumiço ou lançamento esquecido só aparecem na contagem física.</p></section>';
-    var cli = (A.clientes || []).filter(function(c){ return c.id === ACERTO_CLIENTE; })[0];
-    if (cli) return html + doCliente(A, cli, escolhidos) + nota;
-    var linhas = A.unidades.map(function(u){ return linhaAcerto(u.nome, 'filial + clientes', somaTipos(u.porTipo, escolhidos)); })
-      .concat(A.fornecedores.map(function(x){ return linhaAcerto(x.nome, 'fornecedor', somaTipos(x.porTipo, escolhidos)); })).join('');
-    html += linhas ? tabelaAcerto('Quem deve', linhas, A.prazo) : '<div class="pu-vazio">Nenhuma caixa em conta.</div>';
-    A.unidades.forEach(function(u){
-      var det = u.linhas.map(function(x){
-        return linhaAcerto(x.tipo === 'filial' ? 'Na própria filial' : x.nome, x.tipo === 'filial' ? '' : 'cliente', somaTipos(x.porTipo, escolhidos));
-      }).join('');
-      var nCli = u.linhas.filter(function(x){ return x.tipo === 'cliente'; }).length;
-      html += '<details class="pu-acerto-det"' + (A.unidades.length === 1 ? ' open' : '') + '><summary>Onde estão as caixas de ' + esc(u.nome) +
-        ' (' + nCli + (nCli === 1 ? ' cliente' : ' clientes') + ')</summary>' +
-        tabelaAcerto('Onde', det, A.prazo) +
-        (nCli ? '' : '<p class="pu-nota pu-acerto-nota">Nenhuma entrega a cliente lançada por esta filial.</p>') + '</details>';
-    });
-    return html + nota;
+    var html = cab + '<span class="s pu-num">situação em ' + br(A.ate) + '</span></div>' + share('Acerto de caixas') + '</div>';
+    var nota = '<p class="pu-nota pu-acerto-nota">Calculado pelos lançamentos. Confirme com contagem antes de cobrar.</p></section>';
+    if (!A.unidades.length && !A.fornecedores.length) return html + '<div class="pu-vazio">Nenhuma caixa em conta.</div>' + nota;
+    /* QUEM VÊ UMA FILIAL SÓ abre direto na resposta dela. */
+    if (A.unidades.length === 1 && !A.fornecedores.length)
+      return html + manchete(A, A.unidades[0], escolhidos) + ondeEstao(A, A.unidades[0], escolhidos) + detalhes(A, escolhidos) + nota;
+    var quem = A.unidades.map(function(u){ return { u: u, nome: u.nome, s: somaTipos(u.porTipo, escolhidos) }; })
+      .concat(A.fornecedores.map(function(x){ return { nome: x.nome, s: somaTipos(x.porTipo, escolhidos) }; }))
+      .sort(maisUrgente);
+    return html + listaSimples('Quem deve', A.prazo, quem.map(function(q){
+      return linhaSimples(q.nome, q.u ? '' : 'fornecedor', q.s, q.u ? ondeEstao(A, q.u, escolhidos) : '');
+    }).join('')) + detalhes(A, escolhidos) + nota;
   }
 
   function desenharVitrine(){
