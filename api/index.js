@@ -486,6 +486,7 @@ async function rotaPost(p) {
   if (acao === 'salvarFornecedor') return await salvarRegistro('Fornecedores', p);
   if (acao === 'salvarLocalPadrao') return await salvarRegistro('LocaisPadrao', p);
   if (acao === 'salvarUsuario') return await salvarUsuario(p);
+  if (acao === 'salvarUnidades') return await salvarUnidades(p);
   if (acao === 'salvarConfig') return await salvarConfig(p);
   if (acao === 'excluir') return await excluir(p.aba, p.id, p);
   if (acao === 'excluirMovimento') return await excluirMovimento(p);
@@ -1822,6 +1823,29 @@ async function salvarUsuario(p) {
   }
 
   return await salvarRegistro('Usuarios', { registro: dados });
+}
+
+/* A janela "Definir unidades" grava dezenas de uma vez. Um a um, cada registro relia o banco
+   inteiro; aqui lê uma vez só e mexe apenas no campo Unidades. */
+var ABAS_COM_UNIDADE = { Locais: 1, Motoristas: 1, Veiculos: 1, Fornecedores: 1 };
+async function salvarUnidades(p) {
+  if (!ABAS_COM_UNIDADE[p.aba]) return { ok: false, erro: 'Cadastro inválido.' };
+  var itens = p.itens;
+  if (typeof itens === 'string') { try { itens = JSON.parse(itens); } catch (e) { itens = null; } }
+  if (!Array.isArray(itens) || !itens.length) return { ok: false, erro: 'Nada para salvar.' };
+
+  var d = await db.carregarTudo();
+  var existe = {};
+  d[COLECAO[p.aba]].forEach(function (x) { existe[String(x.ID)] = true; });
+  var perdido = itens.filter(function (i) { return !i || !existe[String(i.ID)] || !Array.isArray(i.Unidades); })[0];
+  if (perdido !== undefined) return { ok: false, erro: 'Registro inválido ou não encontrado. Recarregue a tela.' };
+
+  for (var n = 0; n < itens.length; n += 10) {
+    await Promise.all(itens.slice(n, n + 10).map(function (i) {
+      return db.update(TABELA[p.aba], i.ID, MAPA[p.aba].para({ Unidades: i.Unidades }));
+    }));
+  }
+  return { ok: true, gravados: itens.length };
 }
 
 async function salvarRegistro(aba, p) {

@@ -1545,6 +1545,13 @@ async function main() {
     'e editar o próprio veículo com a mesma placa continua valendo');
 
   const rota = await POST({ acao: 'salvarLocal', registro: { Tipo: 'ROTA', Nome: 'Rota Centro', MotoristaId: 'U003' } });
+  /* salvarUnidades: grava em lote e só mexe nas unidades. */
+  const loteUn = await POST({ acao: 'salvarUnidades', aba: 'Locais', itens: [{ ID: rota.id, Unidades: ['L001'] }] });
+  ok(loteUn.ok && loteUn.gravados === 1, 'unidades em lote gravam', JSON.stringify(loteUn));
+  const loteRuim = await POST({ acao: 'salvarUnidades', aba: 'Usuarios', itens: [{ ID: 'U001', Unidades: [] }] });
+  ok(loteRuim.ok === false, 'lote não aceita outro cadastro', JSON.stringify(loteRuim));
+  const loteSumido = await POST({ acao: 'salvarUnidades', aba: 'Locais', itens: [{ ID: 'L999', Unidades: [] }] });
+  ok(loteSumido.ok === false, 'lote recusa registro que não existe', JSON.stringify(loteSumido));
   ok(rota.ok && rota.criado, 'rota cadastrada', rota);
   const R = rota.id;
 

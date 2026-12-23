@@ -284,6 +284,8 @@ unidades que ele vê e, sem elas, as de Saída. Clientes (`locais.unidades`) e f
 oferece. Cadastro novo criado com filial escolhida já vem marcado nela.
 Quadro que o filtro esvazia diz por quê e quantos estão sem unidade (`avisarVazioPorUnidade`).
 Clientes e Fornecedores mostram a coluna **Unidade**.
+Ela grava tudo num pedido só (`salvarUnidades`, só o campo Unidades; um a um relia o banco
+inteiro a cada registro) e mostra *✓ Salvo* na própria janela antes de fechar.
 A janela *Definir unidades* tem busca, caixa *Mostrar* por unidade e *Salvar* no topo; *marcar os sem
 unidade* vale só para o que está à vista.
 

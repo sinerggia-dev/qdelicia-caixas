@@ -17813,17 +17813,22 @@
       });
       if (!mudou.length) return fecharModal();
       botao.disabled = true;
-      /* Um de cada vez: cada gravação relê o banco inteiro, e vinte juntas se atropelam. */
-      mudou.reduce(function(antes, reg){
-        return antes.then(function(){
-          return Q.post({ acao:acao, registro:reg }).then(function(r){
-            if (!r || !r.ok) throw new Error((r && r.erro) || 'Não gravou.');
-          });
-        });
-      }, Promise.resolve()).then(function(){
-        Q.toast('Unidades salvas.','ok'); fecharModal(); recarregarCadastros(); carregarEquipe();
+      botao.textContent = 'Salvando ' + mudou.length + '…';
+      var aviso = document.getElementById('contaUn');
+      aviso.textContent = 'Gravando, não feche.';
+      var aba = { salvarLocal:'Locais', salvarMotorista:'Motoristas',
+                  salvarVeiculo:'Veiculos', salvarFornecedor:'Fornecedores' }[acao];
+      Q.post({ acao:'salvarUnidades', aba:aba, itens:mudou }).then(function(r){
+        if (!r || !r.ok) throw new Error((r && r.erro) || 'Não gravou.');
+        /* A confirmação fica NA JANELA um instante: só o toast, depois de fechar, passava batido. */
+        botao.textContent = '✓ Salvo';
+        aviso.textContent = r.gravados + (r.gravados === 1 ? ' registro gravado' : ' registros gravados');
+        Q.toast('Unidades salvas.','ok'); recarregarCadastros(); carregarEquipe();
+        setTimeout(function(){ if (botao.isConnected) fecharModal(); }, 1500);
       }).catch(function(e){
         botao.disabled = false;
+        botao.textContent = 'Salvar';
+        aviso.textContent = 'Não gravou. Salve de novo.';
         Q.toast(e.message || 'Não gravou tudo. Confira e salve de novo.','erro');
         carregarEquipe();
       });
