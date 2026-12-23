@@ -5199,6 +5199,7 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-fx h4{margin:0;padding:10px 14px;font-size:15px;background:var(--surface-2)}
 .pu-fx__l{display:flex;justify-content:space-between;gap:10px;padding:7px 14px;font-size:15px}
 .pu-fx__l .pu-num{font-weight:700}
+.pu-fx__todos>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;padding:0 14px;border-top:1px solid var(--linha);font-weight:600;font-size:15px}
 .pu-fx__sub{margin:0;padding:10px 14px 6px;font-size:13px;font-weight:600;border-top:1px solid var(--linha)}
 .pu-fx__l.total{border-top:1px solid var(--linha);margin-top:6px;font-size:19px;font-weight:700;align-items:baseline}
 .pu-fx__l.total .pu-num{font-size:24px}
