@@ -262,7 +262,7 @@ só abre na frase "X deve N caixas à Matriz"; a Matriz vê *Quem deve*, o mais 
 no cliente mostra entregas e recolhimentos (substituiu o filtro de cliente). Não voltar a pôr coluna
 ou filtro na frente.
 
-**Dois quadros por filial** (23/12/2026, a pedido): *filial e Matriz* e *filial e clientes*, cada um
+**Dois quadros por filial** (23/12/2026, a pedido): *filial e clientes* primeiro (ordem pedida) e *filial e Matriz* depois, cada um
 com enviou, recebeu e **diferença**, somados desde o primeiro lançamento. No da Matriz, a linha é *Devolveu à Matriz* (não "Enviou"),
 com fornecedor e outros em linhas próprias, e embaixo as movimentações do período dia a dia (dia da
 semana e data; tocar abre os registros). Ajuste e perda têm linha própria, para a conta fechar. A

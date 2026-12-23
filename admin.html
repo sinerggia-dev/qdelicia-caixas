@@ -19509,7 +19509,7 @@
           '<span class="pu-num">' + f(l.s.entregue) + '</span><span class="pu-num">' + f(l.s.recolhido) + '</span>' +
           '<span class="pu-ac__n pu-num">' + sinal(l.s.hoje) + '</span></summary><div class="pu-ac__dentro">' + movimentosDo(A, l.x, escolhidos) + '</div></details>';
       }).join('') + '</div></details></div>';
-    return '<p class="pu-fx__desde">Somado desde ' + br(u.desde) + '</p><div class="pu-fx__par">' + matriz + cli + '</div>';
+    return '<p class="pu-fx__desde">Somado desde ' + br(u.desde) + '</p><div class="pu-fx__par">' + cli + matriz + '</div>';
   }
   function detalhes(A, escolhidos){
     var linhas = A.unidades.map(function(u){ return linhaAcerto(u.nome, 'filial + clientes', somaTipos(u.porTipo, escolhidos)); })
