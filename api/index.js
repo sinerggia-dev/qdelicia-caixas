@@ -194,7 +194,15 @@ async function rotaGet(p) {
          55 cargas da Producao para conferir. Conferida uma delas, a contagem seria
          gravada num livro que aquela pessoa nem le'. */
       var inicio = L.inicioDasConferencias(d.movimentos, d.locais);
+      /* Quem decide vê todas as diferenças; os outros veem as das casas deles, sem botão. */
+      var quemVe = L.acharUsuario(d.usuarios, p.quem);
+      var decide = L.podeDecidirDiferenca(quemVe, d.locais);
+      var casas = ((quemVe && quemVe.Saidas) || []).map(String);
       return { ok: true,
+               podeDecidir: decide,
+               diferencas: L.diferencasPendentes(
+                 L.recorteBases(d, quemVe).movimentos, d.locais, d.tipos, d.usuarios)
+                 .filter(function (c) { return decide || casas.indexOf(c.destinoId) >= 0; }),
                conferencias: Object.keys(inicio).map(function (id) {
                  return { local: id, desde: inicio[id] };
                }),
@@ -489,6 +497,7 @@ async function rotaPost(p) {
   if (acao === 'movimento') return await gravarMovimento(p);
   if (acao === 'conferir') return await conferir(p);
   if (acao === 'conferirChegada') return await conferirChegada(p);
+  if (acao === 'decidirDiferenca') return await decidirDiferenca(p);
   if (acao === 'documento') return await documento(p);
   if (acao === 'backup') return await backup(p);
   if (acao === 'cancelar') return await cancelar(p);
@@ -1184,13 +1193,31 @@ async function conferirChegada(p) {
   }
   var contagens = Array.isArray(p.contagens) ? p.contagens : [];
   if (!contagens.length) return { ok: false, erro: 'Informe o que foi contado.' };
-  var r = L.montarConferenciaChegada(d.movimentos, contagens, p);
+  var r = L.montarConferenciaChegada(d.movimentos, contagens,
+                                     Object.assign({}, p, { locais: d.locais }));
   if (!r.ok) return r;
   for (var i = 0; i < r.patches.length; i++) {
     await db.update('movimentos', r.patches[i].id, db.MOV.para(r.patches[i].patch));
   }
   return { ok: true, declarado: r.declarado, conferido: r.conferido,
-           divergencia: r.divergencia, linhas: r.patches.length };
+           divergencia: r.divergencia, linhas: r.patches.length, pendente: r.pendente };
+}
+
+/* A Matriz aceita ou recusa a diferença de uma carga. Tudo ou nada, como na contagem. */
+async function decidirDiferenca(p) {
+  var d = await db.carregarTudo();
+  var eu = L.acharUsuario(d.usuarios, p.usuarioId || p.quem);
+  if (!L.podeDecidirDiferenca(eu, d.locais)) {
+    return { ok: false, erro: 'Só a Matriz decide diferença de contagem. Fale com o escritório.' };
+  }
+  var r = L.montarDecisaoDiferenca(d.movimentos, Array.isArray(p.ids) ? p.ids : [],
+    { aceitar: p.aceitar, obs: p.obs, usuarioId: eu.ID,
+      admin: String(eu.Perfil || '').trim().toUpperCase() === 'ADMIN' });
+  if (!r.ok) return r;
+  for (var i = 0; i < r.patches.length; i++) {
+    await db.update('movimentos', r.patches[i].id, db.MOV.para(r.patches[i].patch));
+  }
+  return { ok: true, aceita: r.aceita, linhas: r.patches.length };
 }
 
 /* Apaga TODOS os lançamentos. Existe para zerar a base de testes antes de a operação

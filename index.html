@@ -659,6 +659,7 @@
                 style="flex:0 0 auto;min-width:150px;white-space:nowrap">Limpar filtros</button>
       </div>
       <div id="enDesde"></div>
+      <div id="enDiferencas"></div>
       <div id="enFila"><div class="vazio">Carregando…</div></div>
       <div id="enAviso"></div>
     </div>
@@ -2468,10 +2469,72 @@
       avisarInicioDaConferencia(r.conferencias || [], casa);
       montarOrigensDaFila();
       desenharFilaChegada();
+      desenharDiferencas(r.diferencas || [], r.podeDecidir === true);
     }).catch(function(e){
       box.innerHTML = '<div class="aviso-box erro">'+Q.esc(e.message)+'</div>';
     });
   }
+
+  /* AS DIFERENÇAS QUE ESPERAM A MATRIZ. Quem decide tem os dois botões; a filial só vê que
+     a carga dela ainda conta pela quantidade enviada. */
+  var DIFERENCAS = [];
+  function desenharDiferencas(lista, decide){
+    var el = document.getElementById('enDiferencas');
+    if (!el) return;
+    DIFERENCAS = lista;
+    if (!lista.length){ el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="aviso-box atencao">' + (decide
+        ? '<b>Diferenças para a Matriz decidir: ' + lista.length + '</b>'
+        : '<b>Aguardando a Matriz: ' + lista.length + '</b>. Até a decisão vale a quantidade enviada.') +
+      '</div>' + lista.map(function(c, i){
+        return '<div class="card" style="margin-bottom:12px">' +
+          '<p style="margin:0"><b>' + Q.esc(c.registro) + '</b> · ' + Q.dataBR(c.dataRef) +
+            ' · de <b>' + Q.esc(c.origem || '—') + '</b> · para <b>' + Q.esc(c.destino || '—') + '</b>' +
+            (c.motorista ? ' · ' + Q.esc(c.motorista) : '') + '</p>' +
+          '<div class="itens">' + c.linhas.map(function(l){
+            return '<div class="item"><span>' + Q.esc(l.caixa) + '</span><span>enviado <b>' +
+              Q.num(l.enviado) + '</b> · contado <b>' + Q.num(l.contado) + '</b></span></div>';
+          }).join('') + '</div>' +
+          '<p style="margin:6px 0 0;font-size:13px">' + Q.esc(c.conferidoPor || '—') + ': ' +
+            Q.esc(c.obs || 'sem observação') + '</p>' +
+          (decide
+            ? '<label for="dfObs_' + i + '">Observação da Matriz</label>' +
+              '<textarea id="dfObs_' + i + '" rows="2" maxlength="300" placeholder="Obrigatória para recusar"></textarea>' +
+              '<div class="linha-btn">' +
+                '<button class="btn" data-decidir="' + i + '" data-aceita="1">Aceitar o contado</button>' +
+                '<button class="btn sec" data-decidir="' + i + '" data-aceita="0">Recusar: vale o enviado</button>' +
+              '</div>'
+            : '') +
+          '</div>';
+      }).join('');
+  }
+
+  function decidirDiferencaDaCarga(i, aceita, botao){
+    var c = DIFERENCAS[i];
+    if (!c) return;
+    var obs = String((document.getElementById('dfObs_' + i) || {}).value || '').trim();
+    if (!aceita && !obs){ Q.toast('Para recusar, escreva o motivo na observação.', 'erro'); return; }
+    if (Q.precisaConfirmarCaixa(botao,
+        (aceita ? 'Aceitar a contagem de ' : 'Recusar a contagem de ') + c.registro +
+        (aceita ? '? O saldo passa a valer o contado.' : '? O saldo continua pelo enviado.'),
+        'Confirmar')) return;
+    botao.disabled = true;
+    Q.enviar({ acao:'decidirDiferenca', ids: c.linhas.map(function(l){ return l.id; }),
+               aceitar: aceita, obs: obs, usuarioId: Q.sessao().id })
+      .then(function(r){
+        botao.disabled = false;
+        if (r && r.ok === false && !r.offline) { Q.toast(r.erro || 'Não gravou.', 'erro'); return; }
+        Q.toast(r.offline ? 'Sem rede: a decisão vai quando a rede voltar.'
+          : (aceita ? 'Diferença aceita.' : 'Diferença recusada.'), 'ok');
+        if (!r.offline){ carregarFilaChegada(); carregarPainel(); }
+      })
+      .catch(function(e){ botao.disabled = false; Q.toast(e.message, 'erro'); });
+  }
+
+  document.getElementById('enDiferencas').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-decidir]');
+    if (b) decidirDiferencaDaCarga(Number(b.dataset.decidir), b.dataset.aceita === '1', b);
+  });
 
   /* Desde quando a fila conta, nas filiais em que ela começa na primeira saída: sem a
      frase, fila vazia ou curta parece carga sumida. Só fala das casas desta pessoa. */
@@ -2710,6 +2773,9 @@
           : '<div style="height:8px"></div>')+
         '<div class="itens">'+linhas+'</div>'+
         '<div id="cfDif_'+i+'" style="font-size:13px;margin-top:6px"></div>'+
+        '<label for="cfObs_'+i+'">Observação</label>'+
+        '<textarea id="cfObs_'+i+'" rows="2" maxlength="300" '+
+          'placeholder="Obrigatória se a contagem não bater"></textarea>'+
         '<div class="linha-btn">'+
           '<button class="btn" data-conferir="'+i+'">Confirmar contagem</button>'+
         '</div></div>';
@@ -2763,6 +2829,14 @@
     /* A CONFIRMACAO DIZ A DIFERENCA, e nao so' o total: gravar uma divergencia e' o que
        esta tela existe para fazer, e e' a ultima vez que alguem pode olhar a carga antes
        de ela virar numero. */
+    var obs = String((document.getElementById('cfObs_'+i) || {}).value || '').trim();
+    /* Cobrada aqui também: recusada só no servidor, a contagem sem rede ficaria presa na fila. */
+    if (somou !== c.declarado && !obs){
+      Q.toast('A contagem não bate: escreva a observação.', 'erro');
+      var campo = document.getElementById('cfObs_'+i);
+      if (campo) campo.focus();
+      return;
+    }
     var aviso = somou === c.declarado
       ? 'Confirmar ' + Q.num(somou) + ' caixa(s) \u2014 bate com o declarado?'
       : 'Declarado ' + Q.num(c.declarado) + ', contado ' + Q.num(somou) +
@@ -2770,14 +2844,15 @@
     if (Q.precisaConfirmarCaixa(b, aviso, 'Confirmar')) return;
     var s = Q.sessao();
     b.disabled = true; b.textContent = 'Salvando\u2026';
-    Q.enviar({ acao:'conferirChegada', contagens: contagens, usuarioId: s.id })
+    Q.enviar({ acao:'conferirChegada', contagens: contagens, obs: obs, usuarioId: s.id })
       .then(function(r){
         if (!r.ok) throw new Error(r.erro);
         document.getElementById('enAviso').innerHTML =
           '<div class="aviso-box ok">\u2713 '+Q.esc(c.registro)+' conferida: '+
           Q.num(r.conferido)+' caixa(s)'+
           (r.divergencia ? ', com diferen\u00e7a de '+Q.num(Math.abs(r.divergencia)) : '')+
-          '.</div>';
+          '.' + (r.pendente ? ' O saldo segue pela quantidade enviada até a Matriz decidir.' : '') +
+          '</div>';
         Q.toast('Confer\u00eancia registrada!','ok');
         carregarFilaChegada();
         carregarPainel();

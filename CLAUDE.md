@@ -255,7 +255,18 @@ há mais de N dias) por filial, fornecedor e, dentro de cada filial, por cliente
 **a filial responde pelo que está nela e com os clientes dela** — ir ao cliente não baixa a dívida.
 Rota `acerto` → `L.acertoDeCaixas`, operação inteira; quem tem filial marcada vê só as dela, sem
 fornecedores. Idade FIFO, por tipo de caixa. Período e prazo: 7/15/30 (padrão 15).
-**Em aberto:** se a contagem menor na Entrada reduz a dívida da filial (hoje reduz).
+Contagem menor na Entrada **não** reduz a dívida até a Matriz aceitar (seção *Diferença na Entrada*).
+
+## Diferença na Entrada espera a Matriz (23/12/2026, a pedido)
+
+Contagem diferente do declarado exige **observação** (na tela e no servidor). Chegando numa casa que
+**não é a Matriz**, o saldo não muda: `qtd_conferida` fica como foi enviada, o contado vai para
+`qtd_contada` e `diferenca = 'PENDENTE'`. Na chegada à Matriz a contagem vale na hora. A decisão
+(rota `decidirDiferenca`, no alto da Entrada) é do ADMIN ou de quem confere chegada e tem só a
+Matriz em *Saída* (`L.podeDecidirDiferenca`); quem contou não decide a própria. **Aceitar** grava o
+contado em `qtd_conferida`; **recusar** exige motivo e mantém o enviado. Migração
+`2026-12-23-movimentos-diferenca`. Diferenças conferidas antes disto continuam valendo o contado.
+No *Acerto de caixas*, a pergunta em aberto sobre a contagem menor fica respondida por aqui.
 
 ## O ciclo com cada fornecedor, visto da filial (07/12/2026, a pedido)
 

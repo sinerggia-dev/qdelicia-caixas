@@ -1179,5 +1179,17 @@ module.exports = [
     id: '2026-12-23-locais-conferir-primeira-saida',
     nota: 'locais.conferir_primeira_saida: a fila de Entrada da filial começa na primeira saída a cliente',
     sql: 'alter table public.locais add column if not exists conferir_primeira_saida boolean not null default false;'
+  },
+  {
+    id: '2026-12-23-movimentos-diferenca',
+    nota: 'movimentos: contagem que não bate espera a decisão da Matriz',
+    sql: [
+      'alter table public.movimentos add column if not exists qtd_contada numeric;',
+      'alter table public.movimentos add column if not exists diferenca text;',
+      'alter table public.movimentos add column if not exists diferenca_obs text;',
+      'alter table public.movimentos add column if not exists diferenca_decidida_em timestamptz;',
+      'alter table public.movimentos add column if not exists diferenca_decidida_por text;',
+      'alter table public.movimentos add column if not exists diferenca_decisao_obs text;'
+    ].join('\n')
   }
 ];

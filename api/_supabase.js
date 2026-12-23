@@ -490,6 +490,11 @@ var MOV = {
          ainda nao contou. */
       ChegadaConferidaEm: r.chegada_conferida_em,
       ChegadaConferidaPor: r.chegada_conferida_por,
+      /* A contagem que não bateu e espera (ou já teve) a decisão da Matriz. */
+      QtdContada: (r.qtd_contada === null || r.qtd_contada === undefined) ? null : Number(r.qtd_contada),
+      Diferenca: r.diferenca || '', DiferencaObs: r.diferenca_obs || '',
+      DiferencaDecididaEm: r.diferenca_decidida_em, DiferencaDecididaPor: r.diferenca_decidida_por,
+      DiferencaDecisaoObs: r.diferenca_decisao_obs || '',
       Cancelado: r.cancelado === true, MotivoCancel: r.motivo_cancel,
       /* DOIS NOMES, e a divisao nao e arbitraria: `Motorista` e o que se mostra
          curto — ja era isso nas 24 linhas gravadas antes desta coluna existir —, e
@@ -560,6 +565,14 @@ var MOV = {
       return d instanceof Date ? d.toISOString() : nulo(d);
     });
     pos('ChegadaConferidaPor', 'chegada_conferida_por', nulo);
+    pos('QtdContada', 'qtd_contada', Number);
+    pos('Diferenca', 'diferenca', nulo);
+    pos('DiferencaObs', 'diferenca_obs', nulo);
+    pos('DiferencaDecididaEm', 'diferenca_decidida_em', function (d) {
+      return d instanceof Date ? d.toISOString() : nulo(d);
+    });
+    pos('DiferencaDecididaPor', 'diferenca_decidida_por', nulo);
+    pos('DiferencaDecisaoObs', 'diferenca_decisao_obs', nulo);
     pos('Cancelado', 'cancelado', function (v) { return v === true; });
     pos('MotivoCancel', 'motivo_cancel', nulo);
     /* `nulo` e não `undefined`: restaurar PRECISA escrever null na coluna, e um campo que

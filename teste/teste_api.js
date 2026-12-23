@@ -6893,6 +6893,46 @@ console.log('\n== o filtro de apagar conhece todos os campos do de listar ==');
       { monta: iMonta, para: iPara, grava: iGrava });
   })();
 
+  /* ---- DIFERENÇA FORA DA MATRIZ ESPERA A MATRIZ (23/12/2026) ---- */
+  {
+    const LOCS = [{ ID: 'M', Nome: 'Matriz São Vicente', Tipo: 'FILIAL' },
+                  { ID: 'F', Nome: 'Filial Ceasa', Tipo: 'FILIAL' }];
+    const mov = (id, o, d) => ({ ID: id, Registro: 'R9', Tipo: 'SAIDA', OrigemID: o, DestinoID: d,
+      TipoCaixaID: 'T1', Qtd: 100, QtdConferida: 100, Obs: '', DataRef: new Date(2026, 11, 23) });
+    const conta = (m, obs) => Fl.montarConferenciaChegada([m], [{ id: m.ID, qtd: 90 }],
+      { usuarioId: 'U1', obs: obs, locais: LOCS });
+    ok(conta(mov('D1', 'M', 'F'), '').ok === false, 'diferença sem observação não grava');
+    const fora = conta(mov('D1', 'M', 'F'), '10 quebradas');
+    ok(fora.ok && fora.pendente === true && !('QtdConferida' in fora.patches[0].patch) &&
+       fora.patches[0].patch.QtdContada === 90 && fora.patches[0].patch.Diferenca === 'PENDENTE',
+      'na filial, o contado fica guardado e o saldo segue pelo enviado', fora);
+    const naMatriz = conta(mov('D2', 'F', 'M'), '10 faltando');
+    ok(naMatriz.ok && !naMatriz.pendente && naMatriz.patches[0].patch.QtdConferida === 90,
+      'na Matriz a contagem dela vale na hora', naMatriz);
+
+    const pend = Object.assign(mov('D1', 'M', 'F'), fora.patches[0].patch);
+    ok(Fl.diferencasPendentes([pend], LOCS, [], []).length === 1, 'a carga aparece para decidir');
+    const sim = Fl.montarDecisaoDiferenca([pend], ['D1'], { aceitar: true, usuarioId: 'U2' });
+    ok(sim.ok && sim.patches[0].patch.QtdConferida === 90 && sim.patches[0].patch.Diferenca === 'ACEITA',
+      'aceitar faz o contado valer', sim);
+    ok(Fl.montarDecisaoDiferenca([pend], ['D1'], { aceitar: false, usuarioId: 'U2' }).ok === false,
+      'recusar exige motivo');
+    const nao = Fl.montarDecisaoDiferenca([pend], ['D1'], { aceitar: false, obs: 'recontado', usuarioId: 'U2' });
+    ok(nao.ok && !('QtdConferida' in nao.patches[0].patch), 'recusar mantém o enviado', nao);
+    ok(Fl.montarDecisaoDiferenca([pend], ['D1'], { aceitar: true, usuarioId: 'U1' }).ok === false,
+      'quem contou não decide a própria diferença');
+    ok(Fl.montarDecisaoDiferenca([Object.assign({}, pend, sim.patches[0].patch)], ['D1'],
+      { aceitar: true, usuarioId: 'U2' }).ok === false, 'não se decide duas vezes');
+
+    const u = (perfil, saidas) => ({ Perfil: perfil, Saidas: saidas });
+    ok(Fl.podeDecidirDiferenca(u('ADMIN', []), LOCS) === true &&
+       Fl.podeDecidirDiferenca(u('Gerente', ['M']), LOCS) === true &&
+       Fl.podeDecidirDiferenca(u('Gerente', ['F']), LOCS) === false &&
+       Fl.podeDecidirDiferenca(u('Gerente', ['M', 'F']), LOCS) === false &&
+       Fl.podeDecidirDiferenca(u('Motorista', ['M']), LOCS) === false,
+      'decide o ADMIN ou quem confere e trabalha só na Matriz');
+  }
+
   const vazia = Fl.montarConferenciaChegada(MOV_CH, [], { usuarioId: 'U1' });
   ok(vazia.ok === false,
     'e sem contagem nenhuma não há o que gravar — aceitar vazio marcaria a carga como ' +

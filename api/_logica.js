@@ -2556,12 +2556,29 @@ function montarConferenciaChegada(movs, contagens, p) {
   (movs || []).forEach(function (m) { porId[String(m.ID)] = m; });
 
   var patches = [], erro = null, declarado = 0, conferido = 0;
+  var obs = String(p.obs || '').trim().slice(0, 300);
+  var pendentes = 0;
   (contagens || []).forEach(function (c) {
     if (erro) return;
     var mov = porId[String(c.id)];
     var r = montarConferencia(mov, { id: c.id, qtdConferida: c.qtd, obs: p.obs,
                                      usuarioId: p.usuarioId, agora: agora });
     if (!r.ok) { erro = r.erro; return; }
+    /* CONTAGEM DIFERENTE FORA DA MATRIZ NÃO MEXE NO SALDO (23/12/2026, a pedido): vale a
+       quantidade enviada até a Matriz decidir. Senão quem confere reduz a própria dívida.
+       Na chegada à Matriz a contagem dela vale na hora. */
+    if (p.locais && r.divergencia) {
+      if (!obs) { erro = 'A contagem não bate com o declarado: escreva a observação.'; return; }
+      if (!ehMatriz(p.locais, mov.DestinoID)) {
+        pendentes++;
+        delete r.patch.QtdConferida;
+        r.patch.QtdContada = r.conferida;
+        r.patch.Diferenca = 'PENDENTE';
+        r.patch.DiferencaObs = obs;
+        r.patch.Obs = (mov.Obs ? mov.Obs + ' | ' : '') + 'Conferência: contadas ' + r.conferida +
+          ' de ' + r.declarada + ' — ' + obs + ' (aguardando a Matriz)';
+      }
+    }
     r.patch.ChegadaConferidaEm = agora;
     r.patch.ChegadaConferidaPor = String(p.usuarioId || '') || null;
     patches.push({ id: mov.ID, patch: r.patch });
@@ -2571,7 +2588,86 @@ function montarConferenciaChegada(movs, contagens, p) {
   if (erro) return { ok: false, erro: erro };
   if (!patches.length) return { ok: false, erro: 'Nenhuma linha para conferir.' };
   return { ok: true, patches: patches, declarado: declarado, conferido: conferido,
-           divergencia: conferido - declarado };
+           divergencia: conferido - declarado, pendente: pendentes > 0 };
+}
+
+function ehMatriz(locais, id) {
+  var l = (locais || []).filter(function (x) { return String(x.ID) === String(id); })[0];
+  return !!l && (String(l.Tipo).toUpperCase() === 'GALPAO' || /^matriz/i.test(l.Nome || ''));
+}
+
+/* Quem aceita ou recusa: o ADMIN, ou quem confere chegada e trabalha SÓ na Matriz (Matriz
+   em Saída e nenhuma filial ali). Quem contou não decide a própria diferença. */
+function podeDecidirDiferenca(u, locais) {
+  if (!u) return false;
+  if (String(u.Perfil || '').trim().toUpperCase() === 'ADMIN') return true;
+  if (!podeConferirChegada(u)) return false;
+  var saidas = (u.Saidas || []).map(String);
+  if (!saidas.some(function (id) { return ehMatriz(locais, id); })) return false;
+  return !saidas.some(function (id) {
+    return String(tipoDoLocal(locais, id)).toUpperCase() === 'FILIAL' && !ehMatriz(locais, id);
+  });
+}
+
+/* As diferenças que esperam a Matriz, agrupadas por carga. */
+function diferencasPendentes(movimentos, locais, tipos, usuarios) {
+  var mLocais = mapaNomes(locais), mTipos = mapaTipos(tipos), mUsers = mapaNomes(usuarios);
+  var porReg = {}, ordem = [];
+  naoCancelados(movimentos).forEach(function (m) {
+    if (m.Diferenca !== 'PENDENTE' || m.ExcluidoEm) return;
+    var reg = String(m.Registro || '') || ('#' + String(m.ID));
+    if (!porReg[reg]) {
+      porReg[reg] = {
+        registro: reg, dataRef: iso(m.DataRef),
+        origem: nome(mLocais, m.OrigemID), destinoId: String(m.DestinoID || ''),
+        destino: nome(mLocais, m.DestinoID),
+        motorista: String(m.Motorista || '').trim(),
+        conferidoPorId: String(m.ChegadaConferidaPor || ''),
+        conferidoPor: nome(mUsers, m.ChegadaConferidaPor),
+        obs: String(m.DiferencaObs || ''), linhas: []
+      };
+      ordem.push(reg);
+    }
+    porReg[reg].linhas.push({ id: m.ID, caixa: nome(mTipos, m.TipoCaixaID),
+                              enviado: Number(m.Qtd) || 0, contado: Number(m.QtdContada) || 0 });
+  });
+  return ordem.map(function (r) { return porReg[r]; }).sort(function (a, b) {
+    return a.dataRef < b.dataRef ? -1 : (a.dataRef > b.dataRef ? 1 : 0);
+  });
+}
+
+/* A decisão da Matriz sobre a carga: aceitar faz o contado valer no saldo; recusar deixa a
+   quantidade enviada. Recusar exige dizer por quê. */
+function montarDecisaoDiferenca(movimentos, ids, p) {
+  p = p || {};
+  var agora = p.agora || new Date();
+  var aceitar = p.aceitar === true || String(p.aceitar) === 'true';
+  var obs = String(p.obs || '').trim().slice(0, 300);
+  if (!aceitar && !obs) return { ok: false, erro: 'Para recusar, escreva o motivo na observação.' };
+  var porId = {};
+  (movimentos || []).forEach(function (m) { porId[String(m.ID)] = m; });
+  var patches = [];
+  for (var i = 0; i < (ids || []).length; i++) {
+    var mov = porId[String(ids[i])];
+    if (!mov || mov.Diferenca !== 'PENDENTE' || mov.Cancelado || mov.ExcluidoEm) {
+      return { ok: false, erro: 'Esta diferença já foi decidida ou o lançamento saiu. Atualize a tela.' };
+    }
+    if (String(mov.ChegadaConferidaPor || '') === String(p.usuarioId || '') && !p.admin) {
+      return { ok: false, erro: 'Quem contou não decide a própria diferença.' };
+    }
+    var patch = {
+      Diferenca: aceitar ? 'ACEITA' : 'RECUSADA',
+      DiferencaDecididaEm: agora,
+      DiferencaDecididaPor: String(p.usuarioId || '') || null,
+      DiferencaDecisaoObs: obs,
+      Obs: (mov.Obs ? mov.Obs + ' | ' : '') + 'Matriz ' + (aceitar ? 'aceitou' : 'recusou') +
+        ' a diferença' + (obs ? ': ' + obs : '')
+    };
+    if (aceitar) patch.QtdConferida = Number(mov.QtdContada);
+    patches.push({ id: mov.ID, patch: patch });
+  }
+  if (!patches.length) return { ok: false, erro: 'Nada para decidir.' };
+  return { ok: true, patches: patches, aceita: aceitar };
 }
 
 /** Conferência na chegada. Devolve o patch a aplicar e a divergência apurada. */
@@ -4672,6 +4768,10 @@ module.exports = {
   PERFIS_QUE_CONFEREM: PERFIS_QUE_CONFEREM,
   podeConferirChegada: podeConferirChegada,
   inicioDasConferencias: inicioDasConferencias,
+  ehMatriz: ehMatriz,
+  podeDecidirDiferenca: podeDecidirDiferenca,
+  diferencasPendentes: diferencasPendentes,
+  montarDecisaoDiferenca: montarDecisaoDiferenca,
   aConferirNaChegada: aConferirNaChegada,
   montarConferenciaChegada: montarConferenciaChegada,
   loginPorPin: loginPorPin, sessaoDe: sessaoDe,
