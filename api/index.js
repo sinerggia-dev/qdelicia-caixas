@@ -193,11 +193,17 @@ async function rotaGet(p) {
          e Base Teste Declaracao — sem lancamento nenhum — e a fila de Entrada ofereceu
          55 cargas da Producao para conferir. Conferida uma delas, a contagem seria
          gravada num livro que aquela pessoa nem le'. */
-      return { ok: true, cargas: L.aConferirNaChegada(
+      var inicio = L.inicioDasConferencias(d.movimentos, d.locais);
+      return { ok: true,
+               conferencias: Object.keys(inicio).map(function (id) {
+                 return { local: id, desde: inicio[id] };
+               }),
+               cargas: L.aConferirNaChegada(
                  L.recorteBases(
                    L.recorteLancamentos(d, d.usuarios, p.quem),
                    L.acharUsuario(d.usuarios, p.quem)).movimentos,
-                 d.locais, d.tipos, d.usuarios, p) };
+                 d.locais, d.tipos, d.usuarios,
+                 Object.assign({}, p, { inicio: inicio })) };
     case 'saldoLocais':
       var p2 = L.painel(L.recorteTeste(d, p.teste), null, { de: p.de, ate: p.ate });
       return { ok: true, painel: { locais: p2.locais, rotas: p2.rotas } };

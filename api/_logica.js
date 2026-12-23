@@ -2337,6 +2337,46 @@ function montarMovimento(p, ctx) {
  * E O QUE JA FOI CONTADO SAI DA LISTA, pela marca propria da chegada. `qtd_conferida` e
  * `conferido_por` nascem preenchidas no lancamento, e deduzir "a casa contou" delas
  * seria ler uma coincidencia. */
+/* A CONFERÊNCIA QUE COMEÇA NA PRIMEIRA SAÍDA (23/12/2026, a pedido).
+ * Filial marcada com `ConferirNaPrimeiraSaida` só passa a ter fila depois de lançar a
+ * primeira saída a um cliente. Entra a última remessa da Matriz até aquele dia (ela viaja
+ * na véspera ou de madrugada, e é a que abasteceu a saída) e tudo o que vier depois.
+ * Calculado na hora: cancelar ou excluir a saída desliga de novo. Teste e declaração não
+ * ligam. Recebe os lançamentos da operação INTEIRA, e não o recorte de quem pergunta.
+ * Devolve, por filial marcada, o dia `desde` (AAAA-MM-DD) ou null se ainda não começou. */
+function inicioDasConferencias(movimentos, locais) {
+  var saida = {}, marcadas = {};
+  (locais || []).forEach(function (l) {
+    if (l.ConferirNaPrimeiraSaida === true && String(l.Tipo).toUpperCase() === 'FILIAL') {
+      marcadas[String(l.ID)] = null;
+    }
+  });
+  var validos = naoCancelados(movimentos).filter(function (m) {
+    return !m.Teste && !m.ExcluidoEm && !ehDeclaracao(m) && m.DataRef;
+  });
+  function dia(m) { return iso(m.DataRef).slice(0, 10); }
+  validos.forEach(function (m) {
+    var o = String(m.OrigemID || '');
+    if (!(o in marcadas) || String(tipoDoLocal(locais, m.DestinoID)).toUpperCase() !== 'CLIENTE') return;
+    if (!saida[o] || dia(m) < saida[o]) saida[o] = dia(m);
+  });
+  var matriz = {};
+  (locais || []).forEach(function (l) {
+    if (String(l.Tipo).toUpperCase() === 'GALPAO' || /^matriz/i.test(l.Nome || '')) matriz[String(l.ID)] = true;
+  });
+  Object.keys(saida).forEach(function (f) {
+    var remessa = '';
+    validos.forEach(function (m) {
+      if (String(m.DestinoID) !== f || !matriz[String(m.OrigemID)]) return;
+      if (m.Tipo === 'PERDA' || m.Tipo === 'AJUSTE') return;
+      var d = dia(m);
+      if (d <= saida[f] && d > remessa) remessa = d;
+    });
+    marcadas[f] = remessa || saida[f];
+  });
+  return marcadas;
+}
+
 function aConferirNaChegada(movimentos, locais, tipos, usuarios, p) {
   p = p || {};
   var casa = String(p.local == null ? '' : p.local).trim();
@@ -2355,6 +2395,8 @@ function aConferirNaChegada(movimentos, locais, tipos, usuarios, p) {
        carga para contar; e a perna que nao sai do lugar nao chegou de parte nenhuma. */
     if (m.Tipo === 'PERDA' || m.Tipo === 'AJUSTE') return;
     if (String(m.OrigemID || '') === destino) return;
+    if (p.inicio && !m.Teste && destino in p.inicio &&
+        (!p.inicio[destino] || iso(m.DataRef).slice(0, 10) < p.inicio[destino])) return;
 
     var reg = String(m.Registro || '') || ('#' + String(m.ID));
     if (!porReg[reg]) {
@@ -4524,6 +4566,7 @@ module.exports = {
   cicloDaCarga: cicloDaCarga, rotuloCiclo: rotuloCiclo,
   PERFIS_QUE_CONFEREM: PERFIS_QUE_CONFEREM,
   podeConferirChegada: podeConferirChegada,
+  inicioDasConferencias: inicioDasConferencias,
   aConferirNaChegada: aConferirNaChegada,
   montarConferenciaChegada: montarConferenciaChegada,
   loginPorPin: loginPorPin, sessaoDe: sessaoDe,

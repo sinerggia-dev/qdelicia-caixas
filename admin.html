@@ -17012,6 +17012,15 @@
         caixaLocais('fUnidadesLocal', 'Unidade a que pertence', unidadesDaCasa(), (l.ID || typeof unidadeDoFiltro !== 'function') ? l.Unidades : unidadeDoFiltro(),
                     'Nenhuma filial cadastrada ainda.')+
       '</div>'+
+      '<div id="soFilial">'+
+        '<label>Conferência na Entrada começa na primeira saída a cliente</label>'+
+        '<select id="fConfSaida">'+
+          '<option value="NAO"'+(l.ConferirNaPrimeiraSaida?'':' selected')+'>não — mostra todas as cargas</option>'+
+          '<option value="SIM"'+(l.ConferirNaPrimeiraSaida?' selected':'')+'>sim</option>'+
+        '</select>'+
+        '<p class="sub" style="margin:4px 0 0">Marcado, a filial só confere a última remessa '+
+        'da Matriz antes da primeira saída a cliente e as seguintes. As anteriores ficam no histórico.</p>'+
+      '</div>'+
       /* A MARCA DO FORNECEDOR, e nao o nome do local escrito no codigo.
          Perguntar se o local se chama "Fornecedor" prenderia a regra a uma palavra:
          renomeada a rota, ou nascida uma segunda, o campo sumiria do lancamento sem
@@ -17036,6 +17045,7 @@
       document.getElementById('soPonto').style.display = ehRota ? 'none' : 'block';
       var t = document.getElementById('fTipo').value;
       document.getElementById('soUnidade').style.display = (t === 'ROTA' || t === 'FORNECEDOR') ? 'block' : 'none';
+      document.getElementById('soFilial').style.display = t === 'FILIAL' ? 'block' : 'none';
     }
     document.getElementById('fTipo').addEventListener('change', ajustarCampos);
     ajustarCampos();
@@ -17052,6 +17062,7 @@
         DiasPrazo: ehRota ? '' : document.getElementById('fPrazo').value,
         PedeFornecedor: document.getElementById('fPedeForn').value };
       if (reg.Tipo === 'ROTA' || reg.Tipo === 'FORNECEDOR') reg.Unidades = lerMarcados('fUnidadesLocal');
+      if (reg.Tipo === 'FILIAL') reg.ConferirNaPrimeiraSaida = document.getElementById('fConfSaida').value;
       if (!reg.Nome) return Q.toast('Informe o nome.','erro');
       salvar('salvarLocal', reg, this);
     });

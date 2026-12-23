@@ -1174,5 +1174,10 @@ module.exports = [
     id: '2026-12-23-fornecedores-unidades',
     nota: 'fornecedores.unidades: que casa trabalha com cada fornecedor, para o filtro dos cadastros',
     sql: "alter table public.fornecedores add column if not exists unidades jsonb not null default '[]'::jsonb;"
+  },
+  {
+    id: '2026-12-23-locais-conferir-primeira-saida',
+    nota: 'locais.conferir_primeira_saida: a fila de Entrada da filial começa na primeira saída a cliente',
+    sql: 'alter table public.locais add column if not exists conferir_primeira_saida boolean not null default false;'
   }
 ];

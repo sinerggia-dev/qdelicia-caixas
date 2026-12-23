@@ -234,6 +234,15 @@ lançamento**, então a Entrada da Matriz e os avisos não mudam. Para quem tem 
 dos destinos da Saída comum: um caminho só. Motorista e veículo continuam vindo das listas do
 usuário.
 
+## A conferência da filial começa na primeira saída (23/12/2026, a pedido)
+
+Chave por filial (`locais.conferir_primeira_saida`, desligada por padrão): o Ceasa tinha mais de
+cem cargas antigas na Entrada e nenhum lançamento próprio. Marcada, a fila de **Entrada** da filial
+fica vazia até ela lançar uma saída a cliente; daí mostra a última remessa da Matriz até aquele dia
+e tudo o que vier depois (`L.inicioDasConferencias`, por data do movimento, calculado na hora:
+cancelar ou excluir desliga). Teste e declaração não ligam. **Não muda saldo** e nada é marcado como
+conferido. Não valer para toda filial é de propósito: a que não atende cliente perderia a fila.
+
 ## O ciclo com cada fornecedor, visto da filial (07/12/2026, a pedido)
 
 O fornecedor muitas vezes devolve **direto à Matriz** o que a filial mandou. O saldo de cada casa

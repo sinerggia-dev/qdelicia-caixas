@@ -652,6 +652,7 @@
         <button class="btn sec" id="btnLimparEntrada" type="button" hidden
                 style="flex:0 0 auto;min-width:150px;white-space:nowrap">Limpar filtros</button>
       </div>
+      <div id="enDesde"></div>
       <div id="enFila"><div class="vazio">Carregando…</div></div>
       <div id="enAviso"></div>
     </div>
@@ -2451,11 +2452,28 @@
     Q.get(Q.lendo(pedido)).then(function(r){
       if (!r.ok) throw new Error(r.erro);
       FILA_CHEGADA = r.cargas || [];
+      avisarInicioDaConferencia(r.conferencias || [], casa);
       montarOrigensDaFila();
       desenharFilaChegada();
     }).catch(function(e){
       box.innerHTML = '<div class="aviso-box erro">'+Q.esc(e.message)+'</div>';
     });
+  }
+
+  /* Desde quando a fila conta, nas filiais em que ela começa na primeira saída: sem a
+     frase, fila vazia ou curta parece carga sumida. Só fala das casas desta pessoa. */
+  function avisarInicioDaConferencia(lista, casa){
+    var el = document.getElementById('enDesde');
+    if (!el) return;
+    var minhas = permitidos(locaisPor(['FILIAL']), 'saidas').map(function(l){ return String(l.ID); });
+    el.innerHTML = lista.filter(function(c){
+      return casa ? String(c.local) === String(casa) : minhas.indexOf(String(c.local)) >= 0;
+    }).map(function(c){
+      var nome = Q.esc(nomeDoLocal(c.local));
+      return '<div class="aviso-box">' + (c.desde
+        ? nome + ': conferindo desde ' + c.desde.slice(8,10) + '/' + c.desde.slice(5,7) + '/' + c.desde.slice(0,4) + '.'
+        : nome + ': a conferência começa na primeira saída para um cliente.') + '</div>';
+    }).join('');
   }
 
   /* AS UNIDADES QUE PODEM TER MANDADO, e nao so' as que ja' estao na fila.
@@ -2596,7 +2614,8 @@
          exatamente essa frase que o escritorio leu tres vezes enquanto a carga existia. */
       box.innerHTML = '<div class="vazio">Nada esperando confer\u00eancia' +
         (casaDaConferencia() ? ' nesta casa' : '') +
-        ' \u2014 tudo que chegou j\u00e1 foi contado.</div>';
+        ((document.getElementById('enDesde') || {}).textContent ? '.'
+          : ' \u2014 tudo que chegou j\u00e1 foi contado.') + '</div>';
       return;
     }
     var mostrando = filaPeneirada();

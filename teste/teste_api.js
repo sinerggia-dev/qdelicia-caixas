@@ -8343,6 +8343,30 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok((await POST({ acao: 'salvarLocal', registro: { ID: cl.id, Codigo: '5', Cidade: 'RECIFE' } })).ok,
     'editar o próprio cliente não esbarra no código dele');
 
+/* ---- A CONFERÊNCIA COMEÇA NA PRIMEIRA SAÍDA DA FILIAL ---- */
+{
+  const Lc = require(path.join('/home/claude/qdelicia-caixas/teste', '..', 'api', '_logica.js'));
+  const locs = [{ ID: 'M', Tipo: 'FILIAL', Nome: 'Matriz São Vicente' },
+    { ID: 'F', Tipo: 'FILIAL', Nome: 'Filial Ceasa', ConferirNaPrimeiraSaida: true },
+    { ID: 'G', Tipo: 'FILIAL', Nome: 'Filial Natal' }, { ID: 'C', Tipo: 'CLIENTE', Nome: 'Cliente' }];
+  const mv = (id, d, o, dest, mais) => Object.assign({ ID: id, Registro: id, Tipo: dest === 'C' ? 'SAIDA' : 'TRANSFERENCIA',
+    OrigemID: o, DestinoID: dest, Qtd: 1, DataRef: new Date(d + 'T12:00:00') }, mais || {});
+  const base = [mv('velha', '2026-10-19', 'M', 'F'), mv('sab', '2027-01-02', 'M', 'F'), mv('natal', '2026-10-19', 'M', 'G')];
+  const fila = (movs) => Lc.aConferirNaChegada(movs, locs, [], [], { inicio: Lc.inicioDasConferencias(movs, locs) })
+    .map((c) => c.registro).sort().join();
+  ok(fila(base) === 'natal', 'filial marcada sem saída a cliente não tem fila; a não marcada segue igual', fila(base));
+  const comSaida = base.concat([mv('s1', '2027-01-04', 'F', 'C'), mv('depois', '2027-01-05', 'M', 'F')]);
+  ok(fila(comSaida) === 'depois,natal,sab', 'entra a última remessa antes da primeira saída, mesmo de dias antes, e as seguintes', fila(comSaida));
+  ['Cancelado', 'Teste', 'Declaracao'].forEach((k) => {
+    const x = base.concat([mv('s1', '2027-01-04', 'F', 'C', { [k]: true })]);
+    ok(Lc.inicioDasConferencias(x, locs).F === null, 'saída com ' + k + ' não liga a conferência');
+  });
+  ok(Lc.inicioDasConferencias(base.concat([mv('s1', '2027-01-04', 'F', 'C', { ExcluidoEm: new Date() })]), locs).F === null,
+    'excluir a saída desliga de novo');
+  const sl = await POST({ acao: 'salvarLocal', registro: { Tipo: 'FILIAL', Nome: 'Filial Prova Conf', ConferirNaPrimeiraSaida: 'SIM' } });
+  ok(sl.ok && tabelas.locais.filter((l) => l.id === sl.id)[0].conferir_primeira_saida === true, 'a marca grava no cadastro', sl);
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }
