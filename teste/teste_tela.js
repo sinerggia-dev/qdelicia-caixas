@@ -6736,7 +6736,7 @@ console.log('\n== as abas de admin travam no cadastro ==');
 
   /* --- ver lancamentos: o interruptor manda na lista --------------------- */
   var comLanc = bancada({ perfil: 'Conferente', temSenha: true });
-  ok(!comLanc.vistosBloqueados && /Nada marcado = <b>ninguém<\/b>/.test(comLanc.notaVistos),
+  ok(!comLanc.vistosBloqueados && /Nada marcado = NINGUÉM/.test(comLanc.notaVistos) && !/</.test(comLanc.notaVistos),
     'com "Vê os lançamentos?" em SIM, a lista de quem fica livre', comLanc);
   var semLanc = bancada({ perfil: 'Conferente', temSenha: true, verLanc: false });
   ok(semLanc.vistosBloqueados,

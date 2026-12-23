@@ -17735,6 +17735,7 @@
       if (Q.ativo(x.Ativo)) (x.Unidades||[]).forEach(function(id){ tem[String(id)] = true; });
     });
     var us = unidadesDaCasa().filter(function(u){ return tem[String(u.ID)]; });
+    if (!us.length && caixa === 'fUsuariosVistos') return '';
     if (!us.length) return '<p style="font-size:12.5px;color:var(--ambar-forte);margin:0 0 6px">'+
       'Para marcar '+plural+' por unidade, defina antes a unidade em '+
       'Cadastros → '+aba+' → <b>Definir unidades</b>.</p>';
@@ -17753,6 +17754,7 @@
           function(c){ return c.getAttribute('data-un').split(',').indexOf(alvo) >= 0; });
         var faltaAlgum = caixas.some(function(c){ return !c.checked; });
         caixas.forEach(function(c){ c.checked = faltaAlgum; });
+        if (caixas.length) caixas[0].dispatchEvent(new Event('change', { bubbles:true }));
       });
     });
   }
@@ -17924,6 +17926,13 @@
       return { ID:v.ID, Ativo:v.Ativo, Tipo:v.Tipo||'', Unidades:v.Unidades,
                Nome: v.Placa + (v.Modelo ? ' — ' + v.Modelo : '') };
     }).sort(function(a,b){ return String(a.Nome).localeCompare(String(b.Nome),'pt-BR'); });
+  }
+  /* Usuário não tem campo de unidade: vale a que ele vê e, sem ela, as de Saída. */
+  function usuariosPorUnidade(){
+    return agruparPorUnidade(Q.ordenarPorNome(EQUIPE.filter(function(x){ return Q.ativo(x.Ativo); }))
+      .map(function(x){
+        return { ID:x.ID, Nome:x.Nome, Ativo:x.Ativo, Unidades:unidadesDoRegistro('usuarios', x.ID) };
+      }));
   }
   function veiculosPorUnidade(jaMarcados){
     return agruparPorUnidade(veiculosEscolhiveis(jaMarcados));
@@ -18287,9 +18296,9 @@
         'Nada marcado = <b>nenhuma</b>: ela só lança. Marcar libera o botão; a <b>senha</b> '+
         'de cada operação continua sendo pedida por cima. Cancelar tira do saldo e deixa '+
         'no histórico; excluir manda para a lixeira.</p>'+
+      botoesDeUnidade('fUsuariosVistos', usuariosPorUnidade(), 'usuários', 'Usuários')+
       caixaLocais('fUsuariosVistos', 'De quem ela vê os lançamentos',
-                  EQUIPE.filter(function(x){ return Q.ativo(x.Ativo); }),
-                  u.UsuariosVistos, 'Nenhum usuário cadastrado ainda.')+
+                  usuariosPorUnidade(), u.UsuariosVistos, 'Nenhum usuário cadastrado ainda.')+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px" id="fVistosNota"></p>'+
       /* ============ A IRMÃ DA DE CIMA, E NÃO A SUBSTITUTA ============
        *
@@ -18624,7 +18633,7 @@
             : 'A aba Lançamentos some do app dela, e o painel não lista movimento nenhum.');
       var notaVistos = document.getElementById('fVistosNota');
       if (notaVistos) notaVistos.textContent = !veLanc ? ''
-        : 'Nada marcado = <b>ninguém</b>. Marque só ela mesma para ela ver apenas o '
+        : 'Nada marcado = NINGUÉM. Marque só ela mesma para ela ver apenas o '
           + 'que lançou, ou marque todos para ela ver a operação inteira.';
 
       var notaAbas = document.getElementById('fAbasNota');
@@ -18633,7 +18642,7 @@
         : (!temPainel
             ? 'Ligue "Pode entrar no painel?" acima. Sem isso ela não chega ao painel, '
               + 'e marcar aba aqui não faz efeito nenhum na tela dela.'
-            : 'Nada marcado = <b>nenhuma</b>: marcar é conceder. Ajustes e Cadastros '
+            : 'Nada marcado = NENHUMA: marcar é conceder. Ajustes e Cadastros '
               + 'entram se você marcar.'
               + (sensiveisMarcadas
                   ? ' ATENÇÃO: Cadastros deixa ela criar e editar usuários, inclusive '

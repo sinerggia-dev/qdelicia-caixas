@@ -289,6 +289,9 @@ inteiro a cada registro) e mostra *✓ Salvo* na própria janela antes de fechar
 A janela *Definir unidades* tem busca, caixa *Mostrar* por unidade e *Salvar* no topo; *marcar os sem
 unidade* vale só para o que está à vista.
 
+**De quem ela vê, por filial** (23/12/2026): a lista vem agrupada por unidade, com um botão por
+unidade (`usuariosPorUnidade`); a unidade do usuário é a que ele vê ou, sem ela, a de Saída.
+
 **Recolher todos** (23/12/2026): botão único acima dos quadros de Cadastros (`#btnDobrarTodos`), que
 vira *Expandir todos* com tudo fechado. Mexe só nos quadros à vista e guarda como o clique no título.
 
