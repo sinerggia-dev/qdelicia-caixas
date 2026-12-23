@@ -30892,7 +30892,7 @@ console.log('\n== a Entrada: conferencia na chegada ==');
   ];
   var api = new Function('document', 'Q', 'locaisPor',
     'FILA_CHEGADA', 'FILA_MOSTRADA',
-    corpoF('casaDaConferencia') + '\n' + corpoF('montarOrigensDaFila') + '\n' +
+    corpoF('periodoDaFila') + '\n' + corpoF('passaPeriodoDaFila') + '\n' + corpoF('casaDaConferencia') + '\n' + corpoF('montarOrigensDaFila') + '\n' +
     corpoF('semAcento') + '\n' +
     corpoF('passaBuscaDaFila') + '\n' + corpoF('filaPeneirada') +
     '\n return { montar: montarOrigensDaFila, peneirar: filaPeneirada,' +
@@ -30910,6 +30910,23 @@ console.log('\n== a Entrada: conferencia na chegada ==');
     { registro: 'R2', origemId: 'L001', origem: 'Matriz São Vicente' },
     { registro: 'R3', origemId: 'L009', origem: 'Filial Natal' }
   ];
+  /* ---- O PERIODO, pela data da carga: as duas pontas entram, e vazio nao corta ---- */
+  {
+    var campos = { enPeriodoDe: { value: '' }, enPeriodoAte: { value: '' } };
+    var passa = new Function('document',
+      corpoF('periodoDaFila') + '\n' + corpoF('passaPeriodoDaFila') +
+      '\n return passaPeriodoDaFila;')(
+      { getElementById: function (id) { return campos[id] || null; } });
+    var carga = { dataRef: '2026-10-19' };
+    ok(passa(carga), 'sem período, a carga antiga continua na fila');
+    campos.enPeriodoDe.value = '2026-10-19'; campos.enPeriodoAte.value = '2026-10-19';
+    ok(passa(carga), 'o período inclui o primeiro e o último dia');
+    campos.enPeriodoDe.value = '2026-10-20'; campos.enPeriodoAte.value = '';
+    ok(!passa(carga), 'antes da data inicial fica de fora');
+    campos.enPeriodoDe.value = ''; campos.enPeriodoAte.value = '2026-10-18';
+    ok(!passa(carga), 'depois da data final fica de fora');
+  }
+
   /* ---- LIMPAR FILTROS, E O QUE ELE NAO LIMPA ----
    *
    * SAO DOIS FILTROS NESTA TELA agora — a origem e a busca —, e um botao que desfaz os
@@ -30924,8 +30941,8 @@ console.log('\n== a Entrada: conferencia na chegada ==');
     var selCasaL = { value: 'L014' };
     var btL = { hidden: false };
     var redesenhou = 0;
-    var apiL = new Function('document', 'desenharFilaChegada',
-      corpoF('filtroLigadoNaEntrada') + '\n' + corpoF('mostrarLimparEntrada') + '\n' +
+    var apiL = new Function('document', 'desenharFilaChegada', 'montarOrigensDaFila',
+      corpoF('periodoDaFila') + '\n' + corpoF('passaPeriodoDaFila') + '\n' + corpoF('filtroLigadoNaEntrada') + '\n' + corpoF('mostrarLimparEntrada') + '\n' +
       corpoF('limparFiltrosDaEntrada') +
       '\n return { ligado: filtroLigadoNaEntrada, mostrar: mostrarLimparEntrada,' +
       '\n          limpar: limparFiltrosDaEntrada };')(
@@ -30934,7 +30951,7 @@ console.log('\n== a Entrada: conferencia na chegada ==');
                : (id === 'enBusca' ? cxBuscaL
                : (id === 'enCasa' ? selCasaL
                : (id === 'btnLimparEntrada' ? btL : null))); } },
-      function () { redesenhou++; });
+      function () { redesenhou++; }, function () {});
 
     ok(apiL.ligado() === true,
       'com origem escolhida e busca digitada, a tela SABE que est\u00e1 filtrada \u2014 sem essa ' +
@@ -31058,7 +31075,7 @@ console.log('\n== a Entrada: conferencia na chegada ==');
     var selDeTxt = { value: '', selectedIndex: 0, options: [{ text: 'Todas' }] };
     var selCasaTxt = { value: '' };
     var desenhar = new Function('document', 'Q', 'FILA_CHEGADA', 'FILA_MOSTRADA',
-      corpoF('casaDaConferencia') + '\n' + corpoF('filtroLigadoNaEntrada') + '\n' +
+      corpoF('periodoDaFila') + '\n' + corpoF('passaPeriodoDaFila') + '\n' + corpoF('casaDaConferencia') + '\n' + corpoF('filtroLigadoNaEntrada') + '\n' +
       corpoF('mostrarLimparEntrada') + '\n' + corpoF('semAcento') + '\n' +
       corpoF('passaBuscaDaFila') + '\n' + corpoF('filaPeneirada') + '\n' +
       corpoF('desenharFilaChegada') +

@@ -243,6 +243,11 @@ e tudo o que vier depois (`L.inicioDasConferencias`, por data do movimento, calc
 cancelar ou excluir desliga). Teste e declaração não ligam. **Não muda saldo** e nada é marcado como
 conferido. Não valer para toda filial é de propósito: a que não atende cliente perderia a fila.
 
+## Período na Entrada (23/12/2026, a pedido)
+
+*Data da carga: de / até* filtra a fila de Entrada (Matriz e filiais) pela data do movimento, na
+tela; as contas de *Entrada de* seguem o período. Nasce vazio para não esconder chegada atrasada.
+
 ## O ciclo com cada fornecedor, visto da filial (07/12/2026, a pedido)
 
 O fornecedor muitas vezes devolve **direto à Matriz** o que a filial mandou. O saldo de cada casa

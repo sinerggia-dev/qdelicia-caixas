@@ -630,6 +630,12 @@
           <select id="enCasa"></select>
         </div>
       </div>
+      <!-- PERÍODO, pela data da carga (a do romaneio, não a de quando foi digitada).
+           Nasce vazio: um período por omissão esconderia chegada atrasada. -->
+      <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:10px">
+        <div><label for="enPeriodoDe">Data da carga: de</label><input id="enPeriodoDe" type="date"></div>
+        <div><label for="enPeriodoAte">até</label><input id="enPeriodoAte" type="date"></div>
+      </div>
       <!-- A BUSCA GERAL SOBRE A FILA, a pedido.
            O campo "Entrada de" responde UMA pergunta — de que lugar veio —, e ela nem
            sempre e' a que a pessoa tem. No patio ela tem o PAPEL na mao: um numero de
@@ -2118,6 +2124,13 @@
        tem existe porque aquela mexe em centenas de linhas com colunas arrastaveis;
        copia-lo aqui seria uma espera inventada. */
     document.getElementById('enBusca').addEventListener('input', desenharFilaChegada);
+    /* O período também refaz as contas de "Entrada de". */
+    ['enPeriodoDe','enPeriodoAte'].forEach(function(id){
+      document.getElementById(id).addEventListener('change', function(){
+        montarOrigensDaFila();
+        desenharFilaChegada();
+      });
+    });
     document.getElementById('btnLimparEntrada')
       .addEventListener('click', limparFiltrosDaEntrada);
     document.getElementById('dvOrigem').addEventListener('change', function(){
@@ -2506,7 +2519,8 @@
     var antes = sel.value;
     var casa = String(casaDaConferencia() || '');
     var conta = {};
-    FILA_CHEGADA.forEach(function(c){
+    var noPeriodo = FILA_CHEGADA.filter(passaPeriodoDaFila);
+    noPeriodo.forEach(function(c){
       var k = String(c.origemId || '');
       conta[k] = (conta[k] || 0) + 1;
     });
@@ -2527,8 +2541,8 @@
     /* "TODAS" PRIMEIRO, e e' o padrao: esconder carga por omissao e' o jeito de uma
        chegada ficar para tras sem ninguem ver. Quem quiser estreitar, estreita. */
     sel.innerHTML = '<option value="">Todas' +
-        (temFila ? ' \u2014 ' + (FILA_CHEGADA.length === 1 ? '1 carga'
-                                                          : FILA_CHEGADA.length + ' cargas')
+        (temFila ? ' \u2014 ' + (noPeriodo.length === 1 ? '1 carga'
+                                                       : noPeriodo.length + ' cargas')
                  : '') +
         '</option>' +
       unidades.map(function(l){
@@ -2558,12 +2572,24 @@
     return q.split(/\s+/).every(function(w){ return alvo.indexOf(w) >= 0; });
   }
 
+  function periodoDaFila(){
+    var de = document.getElementById('enPeriodoDe');
+    var ate = document.getElementById('enPeriodoAte');
+    return { de: (de && de.value) || '', ate: (ate && ate.value) || '' };
+  }
+
+  function passaPeriodoDaFila(c){
+    var p = periodoDaFila();
+    var dia = String(c.dataRef || '').slice(0, 10);
+    return (!p.de || dia >= p.de) && (!p.ate || dia <= p.ate);
+  }
+
   function filaPeneirada(){
     var de = document.getElementById('enDeOnde');
     var k = de ? String(de.value || '') : '';
     return FILA_CHEGADA.filter(function(c){
       if (k && String(c.origemId || '') !== k) return false;
-      return passaBuscaDaFila(c);
+      return passaPeriodoDaFila(c) && passaBuscaDaFila(c);
     });
   }
 
@@ -2575,7 +2601,8 @@
   function filtroLigadoNaEntrada(){
     var de = document.getElementById('enDeOnde');
     var bu = document.getElementById('enBusca');
-    return !!((de && de.value) || (bu && String(bu.value || '').trim()));
+    var p = periodoDaFila();
+    return !!((de && de.value) || (bu && String(bu.value || '').trim()) || p.de || p.ate);
   }
 
   function mostrarLimparEntrada(){
@@ -2588,6 +2615,11 @@
     var bu = document.getElementById('enBusca');
     if (de) de.value = '';
     if (bu) bu.value = '';
+    ['enPeriodoDe','enPeriodoAte'].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    montarOrigensDaFila();
     /* REDESENHA, e nao recarrega: nada do que este botao limpa foi pedido ao servidor —
        a fila desta casa ja' esta' na tela, e ir a' rede para desfazer uma peneira local
        seria uma espera por nada. */
@@ -2627,7 +2659,10 @@
          que continua vazia sem entender por que. */
       var cxB = document.getElementById('enBusca');
       var temBusca = !!(cxB && String(cxB.value || '').trim());
-      box.innerHTML = '<div class="vazio">' + (temBusca
+      var p = periodoDaFila();
+      box.innerHTML = '<div class="vazio">' + (p.de || p.ate
+        ? 'Nada na fila neste período com esses filtros. Toque em <b>Limpar filtros</b> para ver as outras cargas.'
+        : temBusca
         ? 'Nada na fila bate com <b>' + Q.esc(String(cxB.value).trim()) + '</b>. ' +
           'Apague a busca para ver as outras cargas.'
         : 'Nada desta origem esperando confer\u00eancia. ' +
