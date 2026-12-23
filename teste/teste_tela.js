@@ -32493,6 +32493,12 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
      idxIn.indexOf('data-pagina="pgSaida"') < idxIn.indexOf('data-pagina="pgDevolucao"') &&
      /<span class="nav-rotulo">Entrada Matriz<\/span>/.test(idxIn),
     'no app de campo a ordem é Entrada Matriz → Saída → Retorno, e a Entrada diz de onde vem');
+  ok(/data-pagina="pgSaida" data-operacao="SAIDA" data-devolver="1"[^>]*style="display:none"/.test(idxIn) &&
+     /if \(b\.dataset\.devolver === '1'\) liberada = liberada && podeDevolver\(\);/.test(idxIn),
+    'Devolver à Matriz é a Saída com a mesma permissão, nasce escondido e só aparece para quem pode devolver');
+  ok(/if \(DEVOLVENDO\) \{\s*podeReceber = casasDaDevolucao\(\)\.destinos;/.test(idxIn) &&
+     /atendeCliente\(origem\) && podeDevolver\(\)/.test(idxIn),
+    'devolvendo, o destino é só a Matriz; na Saída comum a filial não a oferece uma segunda vez');
   ok(/acao: 'ciclosFornecedor'/.test(adm) && /blocoFornecedores\(\) \+\s*blocoMotoristas\(per\)/.test(adm) &&
      /\{ v: 'forn', t: 'Fornecedores' \}/.test(adm),
     'a Vitrine da unidade mostra o ciclo com cada fornecedor — enviou, voltou à unidade e à Matriz, ainda com ele');

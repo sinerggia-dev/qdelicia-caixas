@@ -335,6 +335,17 @@
         </svg>
         <span class="nav-rotulo">Retorno</span>
       </button>
+      <!-- A DEVOLUÇÃO DA FILIAL À MATRIZ: a mesma tela da Saída, já apontada para a Matriz.
+           Grava o mesmo lançamento; só aparece para quem tem filial em Saída e a Matriz em Destino. -->
+      <button data-grupo="Operação" data-pagina="pgSaida" data-operacao="SAIDA" data-devolver="1" data-acima="Operação" style="display:none">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12H9"></path>
+          <polyline points="13 8 9 12 13 16"></polyline>
+          <path d="M5 4v16"></path>
+        </svg>
+        <span class="nav-rotulo">Devolver à Matriz</span>
+      </button>
       <div class="nav-grupo" data-grupo="Consulta">Consulta</div>
       <button data-grupo="Consulta" data-pagina="pgSaldo" data-acima="Consulta">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -416,7 +427,7 @@
   <!-- ---------- SAÍDA ---------- -->
   <section id="pgSaida" class="pagina ativa">
     <div class="card">
-      <h2>Saída de caixas<span class="sub">Caixas saindo do galpão ou da filial. Confirmado na hora — a contagem da saída é a fonte da verdade.</span></h2>
+      <h2><span id="sdTitulo">Saída de caixas</span><span class="sub" id="sdSub">Caixas saindo do galpão ou da filial. Confirmado na hora — a contagem da saída é a fonte da verdade.</span></h2>
       <!-- Ordem na tela = ordem em que a pessoa preenche: quando, de onde, para onde,
            com quem, e o documento por último, que é o único opcional. -->
       <div class="grid2">
@@ -510,7 +521,7 @@
        deve ter que reaprender a tela. Mesma ordem, mesmos rótulos, mesmos blocos. -->
   <section id="pgDevolucao" class="pagina">
     <div class="card">
-      <h2>Retorno de caixas<span class="sub" id="devSub">Caixas voltando na rota para o galpão.</span></h2>
+      <h2>Retorno de caixas<span class="sub" id="devSub">Caixas voltando da rota ou do cliente.</span></h2>
       <div class="grid2">
         <div>
           <label for="dvData">Data do movimento<span class="obrig">*</span></label>
@@ -980,6 +991,8 @@
       /* E A CONFERENCIA DA CHEGADA TEM PORTA PROPRIA. Ela nao e' uma operacao concedida
          — e' cargo: quem diz quanto vale o que chegou nao pode ser quem trouxe. */
       if (b.dataset.confere === '1') liberada = !!(s && s.confereChegada);
+      /* Devolver à Matriz depende também do cadastro de locais; antes dele, fica escondido. */
+      if (b.dataset.devolver === '1') liberada = liberada && podeDevolver();
       b.style.display = liberada ? '' : 'none';
       if (!liberada) b.classList.remove('ativa');
     });
@@ -1513,6 +1526,56 @@
     return temFilial ? locaisPor(['CLIENTE']) : [];
   }
 
+  /* ================= DEVOLVER À MATRIZ =================
+     Não é operação nova: é a Saída da filial com o destino preso na Matriz, para a Matriz
+     conferir na Entrada como já fazia. Quem tem este item não vê a Matriz na Saída comum:
+     um caminho só. */
+  var DEVOLVENDO = false;
+  function casasDaDevolucao(){
+    function ehMatriz(l){ return String(l.Tipo).toUpperCase() === 'GALPAO' || /^matriz/i.test(l.Nome || ''); }
+    return {
+      origens: permitidos(locaisPor(['FILIAL']), 'saidas').filter(function(l){ return atendeCliente(l.ID); }),
+      destinos: permitidos(locaisPor(['GALPAO','FILIAL']), 'destinos').filter(ehMatriz)
+    };
+  }
+  function podeDevolver(){
+    if (!DADOS || operacoesDe(Q.sessao()).indexOf('SAIDA') < 0) return false;
+    var c = casasDaDevolucao();
+    return c.origens.length > 0 && c.destinos.length > 0;
+  }
+  function mostrarDevolver(){
+    var b = document.querySelector('#abas button[data-devolver]');
+    if (b) b.style.display = podeDevolver() ? '' : 'none';
+    Q.gruposDaNavegacao('#abas');
+  }
+  function rotuloDaSaida(){ return DEVOLVENDO ? 'Registrar devolução' : 'Registrar saída'; }
+  function origensDaSaida(){
+    return DEVOLVENDO ? casasDaDevolucao().origens
+      : permitidos(locaisPor(['GALPAO','FILIAL','ROTA','FORNECEDOR']), 'saidas');
+  }
+  /* Troca de modo começa do zero: carga digitada num não pode ir parar no outro. */
+  function modoDaSaida(devolver){
+    if (!DADOS || devolver === DEVOLVENDO) return;
+    DEVOLVENDO = devolver;
+    var titulo = devolver ? 'Devolver à Matriz' : 'Saída';
+    document.getElementById('sdTitulo').textContent = devolver ? 'Devolução à Matriz' : 'Saída de caixas';
+    document.getElementById('sdSub').textContent = devolver
+      ? 'Caixas saindo da filial de volta para a Matriz. A Matriz confere na chegada.'
+      : 'Caixas saindo do galpão ou da filial. Confirmado na hora — a contagem da saída é a fonte da verdade.';
+    var tp = document.getElementById('tituloPagina');
+    if (tp) tp.textContent = titulo;
+    document.getElementById('btnSalvarSaida').textContent = rotuloDaSaida();
+    var origens = origensDaSaida();
+    var campo = document.getElementById('sdOrigem');
+    campo.innerHTML = opcoes(origens);
+    limparSaida(false);
+    preencherSozinho('sdOrigem', origens);
+    ajustarCamposSaida();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#abas button[data-pagina="pgSaida"]'), function(b){
+    b.addEventListener('click', function(){ modoDaSaida(b.dataset.devolver === '1'); });
+  });
+
   function saiDeGalpao(){
     var id = document.getElementById('sdOrigem').value;
     var l = (DADOS.locais||[]).filter(function(x){ return String(x.ID)===String(id); })[0];
@@ -1703,6 +1766,12 @@
       var jaTem = {};
       podeReceber.forEach(function(l){ jaTem[String(l.ID)] = true; });
       podeReceber = podeReceber.concat(clientesDaCasa().filter(function(l){ return !jaTem[String(l.ID)]; }));
+    }
+    if (DEVOLVENDO) {
+      podeReceber = casasDaDevolucao().destinos;
+    } else if (atendeCliente(origem) && podeDevolver()) {
+      var matrizes = casasDaDevolucao().destinos.map(function(l){ return String(l.ID); });
+      podeReceber = podeReceber.filter(function(l){ return matrizes.indexOf(String(l.ID)) < 0; });
     }
     var alvo = document.getElementById(doGalpao ? 'sdRota' : 'sdDestino');
     alvo.innerHTML = opcoes(podeReceber);
@@ -2011,10 +2080,12 @@
     // Um local só não é escolha: já vem posto, e a pessoa economiza um toque por lançamento.
     preencherSozinho('sdOrigem', minhasSaidas);
     preencherSozinho('dvOrigem', minhasOrigensDv);
+    if (DEVOLVENDO) { DEVOLVENDO = false; modoDaSaida(true); }
     /* O destino do retorno se monta DEPOIS da origem, e nao antes: e dela que ele tira o
        proprio local. Montado antes, a origem escolhida no passo seguinte continuaria na
        lista de destino, e a Matriz podia devolver para a Matriz. */
     ajustarDestinoRetorno();
+    mostrarDevolver();
     periodoPadraoLanc();
     document.getElementById('sdData').value = Q.hoje();
     document.getElementById('dvData').value = Q.hoje();
@@ -2220,12 +2291,13 @@
       motorista: nomeCompletoDoMotorista(document.getElementById('sdMotorista').value) ||
                  document.getElementById('sdMotorista').value.trim() });
     if (incSd.esperar) return;
-    if (Q.precisaConfirmarCaixa(this, 'Confirmar saída de ' + total + ' caixa(s)' +
+    if (Q.precisaConfirmarCaixa(this, 'Confirmar ' + (DEVOLVENDO ? 'devolução à Matriz' : 'saída') + ' de ' + total + ' caixa(s)' +
         dizBase + '?' + Q.textoIncomum(incSd.avisos),
         incSd.avisos.length ? 'Registrar mesmo assim' : 'Registrar')) return;
 
     if (!placaOk('sdVeiculo')) return;
     var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
+    var devolvendo = DEVOLVENDO;
     Q.enviar({
       acao:'movimento',
       tipo: destinoTipo === 'FILIAL' ? 'TRANSFERENCIA' : 'SAIDA',
@@ -2245,14 +2317,14 @@
       fornecedorFilial: document.getElementById('sdFornFilial').value,
       foto: sdFotoData
     }).then(function(r){
-      btn.disabled = false; btn.textContent = 'Registrar saída';
-      var av = Q.textoDoEnvio(r, total, '✓ Saída de <b>'+total+' caixa(s)</b> registrada.');
+      btn.disabled = false; btn.textContent = rotuloDaSaida();
+      var av = Q.textoDoEnvio(r, total, (devolvendo ? '✓ Devolução de <b>' : '✓ Saída de <b>')+total+' caixa(s)</b> registrada.');
       document.getElementById('sdAviso').innerHTML = '<div class="aviso-box '+av.classe+'">'+av.html+'</div>';
-      Q.toast(av.toast || 'Saída registrada!', r.naoGravado ? 'erro' : 'ok');
+      Q.toast(av.toast || devolvendo ? 'Devolução registrada!' : 'Saída registrada!', r.naoGravado ? 'erro' : 'ok');
       limparSaida(true);
       if (!r.offline) carregarPainel();
     }).catch(function(e){
-      btn.disabled = false; btn.textContent = 'Registrar saída';
+      btn.disabled = false; btn.textContent = rotuloDaSaida();
       Q.toast(e.message,'erro');
     });
   });

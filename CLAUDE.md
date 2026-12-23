@@ -225,6 +225,15 @@ A aba se chama **Entrada Matriz** para quem tem só filial marcada e **Entrada F
 (`nomearEntrada`, no `index.html`). Para a filial lançar, o cadastro dela precisa da Matriz em
 **Destinos** — é cadastro, não código.
 
+## Devolver à Matriz: item próprio no app de campo (23/12/2026, a pedido)
+
+A filial já mandava para a Matriz pela Saída, e ninguém achava. **Devolver à Matriz** é a mesma
+tela (`pgSaida`, botão com `data-devolver`), com origem só nas filiais marcadas em *Saída* e
+destino só na Matriz marcada em *Destino*; sem as duas o item não aparece. **Grava o mesmo
+lançamento**, então a Entrada da Matriz e os avisos não mudam. Para quem tem o item, a Matriz sai
+dos destinos da Saída comum: um caminho só. Motorista e veículo continuam vindo das listas do
+usuário.
+
 ## O ciclo com cada fornecedor, visto da filial (07/12/2026, a pedido)
 
 O fornecedor muitas vezes devolve **direto à Matriz** o que a filial mandou. O saldo de cada casa
