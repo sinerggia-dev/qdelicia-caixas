@@ -243,6 +243,14 @@ e tudo o que vier depois (`L.inicioDasConferencias`, por data do movimento, calc
 cancelar ou excluir desliga). Teste e declaração não ligam. **Não muda saldo** e nada é marcado como
 conferido. Não valer para toda filial é de propósito: a que não atende cliente perderia a fila.
 
+## Quem vê a Entrada: marca por pessoa, não cargo (23/12/2026, a pedido)
+
+Era pelo cargo (Admin, Gerente, Conferente) e travava quem tem cargo fora da lista. Agora é a
+operação **Entrada** (`ENTRADA` em `usuarios.operacoes`) no cadastro; o ADMIN pode sempre
+(`L.podeConferirChegada`). Vale também para as rotas e para decidir diferença. A migração
+`2026-12-23-entrada-por-usuario` marcou Gerentes e Conferentes, então ninguém perdeu. Cadastro
+novo nasce sem. O sistema já não impede que um motorista confira: é escolha de quem marca.
+
 ## Período na Entrada (23/12/2026, a pedido)
 
 *Data da carga: de / até* filtra a fila de Entrada (Matriz e filiais) pela data do movimento, na

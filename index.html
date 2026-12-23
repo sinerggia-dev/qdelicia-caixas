@@ -304,8 +304,8 @@
            ela diz quanto vale o que chegou, e essa contagem vira o numero do estoque.
            O escritorio viu o efeito: um motorista habilitado so' a Retorno abriu a
            Entrada e tinha diante de si o botao de conferir as cargas da matriz.
-           QUEM CONFERE E DECISAO DE CARGO, e nao de operacao concedida: conferente,
-           gerente e admin. A marca vem do servidor ja mastigada — ver
+           QUEM CONFERE e' marca por pessoa no cadastro (ENTRADA), e o admin sempre.
+           A resposta vem do servidor ja mastigada — ver
            `podeConferirChegada`. E A ABA SUMIR E CONVENIENCIA: as duas rotas recusam
            sozinhas, porque um GET direto passa por cima de qualquer aba escondida. -->
       <button data-grupo="Operação" data-pagina="pgEntrada" data-confere="1" data-acima="Operação">
@@ -996,8 +996,8 @@
       var op = b.dataset.operacao;
       // Saldo não tem operação: é consulta, e fica para todo mundo.
       var liberada = !op || pode.indexOf(op) >= 0;
-      /* E A CONFERENCIA DA CHEGADA TEM PORTA PROPRIA. Ela nao e' uma operacao concedida
-         — e' cargo: quem diz quanto vale o que chegou nao pode ser quem trouxe. */
+      /* E A CONFERENCIA DA CHEGADA TEM PORTA PROPRIA: o servidor responde pela marca
+         ENTRADA do cadastro, e o admin sempre. */
       if (b.dataset.confere === '1') liberada = !!(s && s.confereChegada);
       /* Devolver à Matriz depende também do cadastro de locais; antes dele, fica escondido. */
       if (b.dataset.devolver === '1') liberada = liberada && podeDevolver();

@@ -28,33 +28,17 @@ var PERFIS = ['Admin', 'Gestor', 'Gerente', 'Conferente', 'Motorista', 'Promotor
 var CONFEREM = ['ADMIN', 'CONFERENTE', 'GALPAO'];
 
 /* ================= QUEM CONFERE A CHEGADA =================
+ * A Entrada REESCREVE a quantidade de uma carga que ja existe: a contagem vira o numero do
+ * estoque. Por isso nao vem junto com o Retorno, e tem marca propria no cadastro.
  *
- * NAO E QUEM LANCA RETORNO, e essa confusao foi minha. A tela de Entrada nasceu pedindo
- * a operacao RETORNO, com o raciocinio de que "Entrada e Retorno gravam a mesma coisa".
- * Nao gravam: o Retorno LANCA uma carga, e a Entrada REESCREVE a quantidade de uma carga
- * que ja existe. O escritorio viu o efeito na tela — um motorista habilitado so' a
- * Retorno abriu a Entrada e tinha diante de si o botao de conferir as cargas da matriz.
- *
- * CONFERIR E DIZER QUANTO VALE o que chegou: a contagem vira o numero do estoque, e
- * quem conta nao pode ser quem trouxe. E' a mesma contagem cega que governa a
- * conciliacao, dita para a outra ponta do ciclo.
- *
- * A LISTA E A MESMA QUE O ESCRITORIO JA ESCOLHEU para "de quem o escritorio aceita uma
- * contagem", na tela de Movimentos Motoristas: conferente, gerente e admin. Uma segunda
- * lista sobre a mesma pergunta divergiria no primeiro papel novo.
- *
- * E O PERFIL AQUI E CARGO MESMO, e nao uma permissao disfarcada: a pergunta nao e' "em
- * que locais ela mexe" nem "que abas ela ve" — e' quem, na operacao, tem autoridade
- * para dizer quantas caixas chegaram. */
-var PERFIS_QUE_CONFEREM = ['ADMIN', 'GERENTE', 'CONFERENTE'];
-
+ * ATE 23/12/2026 SAIA DO CARGO (Admin, Gerente, Conferente). O escritorio usa cargos fora
+ * dessa lista ("Carga e Descarga") e a pessoa ficava travada: agora e' a marca ENTRADA nas
+ * operacoes, concedida por pessoa. O ADMIN pode sempre. Quem transporta nao deveria
+ * conferir; isso deixou de ser cobrado pelo sistema e passou a ser escolha de quem marca. */
 function podeConferirChegada(u) {
-  /* APARADO E EM CAIXA ALTA: o perfil e' texto livre no cadastro, e " Gerente " com
-     espaco em volta e' a mesma funcao que "GERENTE". Sem o `trim`, uma pessoa perderia a
-     funcao por causa de como alguem digitou a palavra — e isso nao se descobre olhando a
-     tela, so' reparando que a aba sumiu para uma pessoa so'. */
-  var papel = String((u && u.Perfil) || '').trim().toUpperCase();
-  return PERFIS_QUE_CONFEREM.indexOf(papel) >= 0;
+  if (!u) return false;
+  if (String(u.Perfil || '').trim().toUpperCase() === 'ADMIN') return true;
+  return Array.isArray(u.Operacoes) && u.Operacoes.map(String).indexOf('ENTRADA') >= 0;
 }
 
 /**
@@ -126,7 +110,9 @@ function detalharTipos(porTipo) {
    a recusa na gravacao. Duas copias disso divergiriam no primeiro nome novo. */
 var OPERACOES = [
   { ID: 'SAIDA', Nome: 'Saída', Tipos: ['SAIDA', 'TRANSFERENCIA'] },
-  { ID: 'RETORNO', Nome: 'Retorno', Tipos: ['DEVOLUCAO'] }
+  { ID: 'RETORNO', Nome: 'Retorno', Tipos: ['DEVOLUCAO'] },
+  /* Sem tipos: nao lanca carga, so' confere a que chegou. */
+  { ID: 'ENTRADA', Nome: 'Entrada (conferir a chegada)', Tipos: [] }
 ];
 
 /* As abas do painel do escritorio. Como em OPERACOES, a lista mora num lugar so: o
@@ -4814,7 +4800,6 @@ module.exports = {
   meuAcesso: meuAcesso,
   fluxoPorOrigem: fluxoPorOrigem, fluxoPorPessoa: fluxoPorPessoa,
   cicloDaCarga: cicloDaCarga, rotuloCiclo: rotuloCiclo,
-  PERFIS_QUE_CONFEREM: PERFIS_QUE_CONFEREM,
   podeConferirChegada: podeConferirChegada,
   inicioDasConferencias: inicioDasConferencias,
   ehMatriz: ehMatriz,

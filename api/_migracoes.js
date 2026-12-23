@@ -1191,5 +1191,14 @@ module.exports = [
       'alter table public.movimentos add column if not exists diferenca_decidida_por text;',
       'alter table public.movimentos add column if not exists diferenca_decisao_obs text;'
     ].join('\n')
+  },
+  {
+    id: '2026-12-23-entrada-por-usuario',
+    nota: 'usuarios.operacoes: quem conferia a chegada pelo cargo passa a ter a marca ENTRADA',
+    /* O ADMIN fica de fora: pode sempre, e acrescentar a marca a uma lista vazia dele o
+       restringiria a ela. */
+    sql: "update public.usuarios set operacoes = coalesce(operacoes, '[]'::jsonb) || '[\"ENTRADA\"]'::jsonb " +
+         "where upper(trim(coalesce(perfil,''))) in ('GERENTE','CONFERENTE') " +
+         "and not coalesce(operacoes, '[]'::jsonb) ? 'ENTRADA';"
   }
 ];

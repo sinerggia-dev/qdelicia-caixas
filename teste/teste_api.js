@@ -4034,8 +4034,8 @@ console.log('\n== quem lanca saida, quem lanca retorno ==');
 
   /* A lista de operações mora num lugar só: o formulário do cadastro, as abas e a recusa
      na gravação leem a MESMA. Duas cópias divergiriam no primeiro nome novo. */
-  ok(F.OPERACOES.length === 2 &&
-     F.OPERACOES.map((o) => o.ID).join(',') === 'SAIDA,RETORNO',
+  ok(F.OPERACOES.length === 3 &&
+     F.OPERACOES.map((o) => o.ID).join(',') === 'SAIDA,RETORNO,ENTRADA',
     'a lista servida ao formulário é a mesma que a regra usa', F.OPERACOES);
 }
 
@@ -6587,31 +6587,22 @@ console.log('\n== o filtro de apagar conhece todos os campos do de listar ==');
    *
    * O ESCRITORIO VIU O EFEITO NA TELA: um motorista habilitado so' a Retorno abriu a
    * Entrada e tinha diante de si o botao de conferir as cargas da matriz. */
-  const quemConfere = (perfil) => Fl.podeConferirChegada({ Perfil: perfil });
+  const confere = (perfil, ops) => Fl.podeConferirChegada({ Perfil: perfil, Operacoes: ops });
 
-  ok(quemConfere('GERENTE') && quemConfere('ADMIN') && quemConfere('CONFERENTE'),
-    'conferente, gerente e admin conferem a chegada — é a mesma lista que o escritório ' +
-    'já escolheu para "de quem o escritório aceita uma contagem"',
-    ['GERENTE', 'ADMIN', 'CONFERENTE'].map(quemConfere));
+  ok(confere('Carga e Descarga', ['ENTRADA']) && confere('Motorista', ['SAIDA', 'ENTRADA']),
+    'a marca ENTRADA libera a conferência, qualquer que seja o cargo');
+  ok(!confere('GERENTE', []) && !confere('CONFERENTE', ['SAIDA', 'RETORNO']) && !confere('', undefined),
+    'sem a marca, o cargo sozinho não libera — marcar é conceder');
+  ok(confere('ADMIN', []) && confere(' Admin ', undefined),
+    'o ADMIN pode sempre, marcado ou não');
+  ok(Fl.OPERACOES.some((o) => o.ID === 'ENTRADA' && !o.Tipos.length) &&
+     Fl.operacaoDoTipo('DEVOLUCAO') === 'RETORNO',
+    'ENTRADA aparece no cadastro e não toma o lugar de operação nenhuma na gravação');
 
-  ok(!quemConfere('MOTORISTA') && !quemConfere('PROMOTOR') && !quemConfere(''),
-    'e o MOTORISTA não — quem diz quanto vale o que chegou não pode ser quem trouxe: ' +
-    'é a mesma contagem cega que governa a conciliação, dita para a outra ponta do ciclo',
-    ['MOTORISTA', 'PROMOTOR', ''].map(quemConfere));
-
-  ok(quemConfere('gerente') && quemConfere(' Gerente '),
-    'e o cargo é lido sem caixa e sem espaço — o perfil é texto livre no cadastro, e ' +
-    'uma pessoa não perde a função por causa de como alguém digitou a palavra');
-
-  /* A RESPOSTA VAI MASTIGADA PARA A TELA, e nao a lista de perfis: escrita nos dois
-     lugares, ela divergiria no primeiro papel que entrasse so' num — e o sintoma seria
-     a aba aparecendo para quem o servidor recusa. */
-  const pubConf = Fl.usuariosPublicos([{ ID: 'U1', Nome: 'A', Perfil: 'Gerente' },
-                                       { ID: 'U2', Nome: 'B', Perfil: 'Motorista' }]);
+  const pubConf = Fl.usuariosPublicos([{ ID: 'U1', Nome: 'A', Perfil: 'Carga e Descarga', Operacoes: ['ENTRADA'] },
+                                       { ID: 'U2', Nome: 'B', Perfil: 'Gerente', Operacoes: [] }]);
   ok(pubConf[0].ConfereChegada === true && pubConf[1].ConfereChegada === false,
-    'e a resposta vai MASTIGADA para a tela, e não a lista de perfis — repetida lá, ela ' +
-    'divergiria no primeiro papel novo e a aba apareceria para quem o servidor recusa',
-    [pubConf[0].ConfereChegada, pubConf[1].ConfereChegada]);
+    'e a resposta vai mastigada para a tela', [pubConf[0].ConfereChegada, pubConf[1].ConfereChegada]);
 
   /* ---- E A ROTA QUE GRAVA E CHAMADA DE VERDADE, com o pedido QUE A TELA MANDA ----
    *
@@ -6944,7 +6935,8 @@ console.log('\n== o filtro de apagar conhece todos os campos do de listar ==');
     ok(Fl.montarDecisaoDiferenca([Object.assign({}, pend, sim.patches[0].patch)], ['D1'],
       { aceitar: true, usuarioId: 'U2' }).ok === false, 'não se decide duas vezes');
 
-    const u = (perfil, saidas) => ({ Perfil: perfil, Saidas: saidas });
+    const u = (perfil, saidas, ops) => ({ Perfil: perfil, Saidas: saidas,
+      Operacoes: ops || (perfil === 'Gerente' ? ['ENTRADA'] : []) });
     ok(Fl.podeDecidirDiferenca(u('ADMIN', []), LOCS) === true &&
        Fl.podeDecidirDiferenca(u('Gerente', ['M']), LOCS) === true &&
        Fl.podeDecidirDiferenca(u('Gerente', ['F']), LOCS) === false &&
