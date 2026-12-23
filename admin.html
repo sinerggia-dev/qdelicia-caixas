@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=0254ec09">
+<link rel="stylesheet" href="styles.css?v=a7bc7725">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -1927,6 +1927,7 @@
     </div>
     <div class="filtro-un" id="filtroUnidade" hidden></div>
     <p class="cad-achou" id="cadAchou" hidden></p>
+    <div class="cad-dobrar"><button type="button" class="filtro-un__b" id="btnDobrarTodos">Recolher todos</button></div>
     <div class="card" id="cardPedidos" style="display:none;border-left:3px solid var(--ambar)" data-cad="pedidos">
       <h2>Pedidos de senha<span class="sub">Quem não conseguiu entrar no painel e pediu ajuda. Redefina em Usuários → editar → Senha.</span></h2>
       <div id="tabelaPedidos"></div>
@@ -15993,6 +15994,7 @@
         var fechando = !card.classList.contains('fechado');
         card.classList.toggle('fechado', fechando);
         try { localStorage.setItem(chaveDobra(card.dataset.cad), fechando ? '0' : '1'); } catch(e){}
+        rotularDobrarTodos();
       });
     });
     /* DEPOIS DE REDESENHAR, A PENEIRA VOLTA. Salvar um cadastro refaz a tabela do
@@ -16000,6 +16002,31 @@
        fazia as outras dezoito reaparecerem sem ninguem ter apagado o campo. */
     filtrarCadastros();
   }
+
+  /* ---------------- recolher ou abrir todos os cadastros (23/12/2026, a pedido) ---------------- *
+     Um botão só, que diz o que vai fazer: havendo algum quadro aberto, recolhe; todos
+     recolhidos, abre. Guarda a escolha como o clique no título guarda. */
+  function quadrosDoCadastro(){
+    return [].filter.call(document.querySelectorAll('#pgCadastros .card.dobra[data-cad]'),
+                          function(c){ return c.style.display !== 'none'; });
+  }
+  function rotularDobrarTodos(){
+    var b = document.getElementById('btnDobrarTodos');
+    if (!b) return;
+    var aberto = quadrosDoCadastro().some(function(c){ return !c.classList.contains('fechado'); });
+    b.textContent = aberto ? 'Recolher todos' : 'Expandir todos';
+  }
+  function dobrarTodos(){
+    var cards = quadrosDoCadastro();
+    var fechando = cards.some(function(c){ return !c.classList.contains('fechado'); });
+    cards.forEach(function(card){
+      card.classList.toggle('fechado', fechando);
+      try { localStorage.setItem(chaveDobra(card.dataset.cad), fechando ? '0' : '1'); } catch(e){}
+    });
+    rotularDobrarTodos();
+  }
+  var btnDobrar = document.getElementById('btnDobrarTodos');
+  if (btnDobrar) btnDobrar.addEventListener('click', dobrarTodos);
 
   /* ================= A BUSCA DE TODOS OS CADASTROS =================
    *
@@ -16151,6 +16178,7 @@
       aviso.classList.toggle('vazio-busca', !!(termo || unidade) && !achou);
     }
     atualizarContagens();
+    if (typeof rotularDobrarTodos === 'function') rotularDobrarTodos();
   }
 
   (function(){

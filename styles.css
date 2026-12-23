@@ -5169,3 +5169,5 @@ tr.lin-item > td:first-child{padding-left:30px;
 .bt-campo--fv .fv{display:block}
 .bt-campo--fv .fv .fv__b{display:flex;align-items:center;width:100%;max-width:none;min-height:36px;height:36px}
 #fvPainelRotas .fv__b{min-height:34px;height:34px}
+
+.cad-dobrar{display:flex;justify-content:flex-end;margin:0 0 12px}
