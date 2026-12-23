@@ -248,6 +248,15 @@ conferido. Não valer para toda filial é de propósito: a que não atende clien
 *Data da carga: de / até* filtra a fila de Entrada (Matriz e filiais) pela data do movimento, na
 tela; as contas de *Entrada de* seguem o período. Nasce vazio para não esconder chegada atrasada.
 
+## Acerto de caixas (23/12/2026, a pedido)
+
+Primeiro quadro do **Painel Vitrine**: conta corrente (devia antes, entraram, saíram, deve hoje,
+há mais de N dias) por filial, fornecedor e, dentro de cada filial, por cliente. Regra do usuário:
+**a filial responde pelo que está nela e com os clientes dela** — ir ao cliente não baixa a dívida.
+Rota `acerto` → `L.acertoDeCaixas`, operação inteira; quem tem filial marcada vê só as dela, sem
+fornecedores. Idade FIFO, por tipo de caixa. Período e prazo: 7/15/30 (padrão 15).
+**Em aberto:** se a contagem menor na Entrada reduz a dívida da filial (hoje reduz).
+
 ## O ciclo com cada fornecedor, visto da filial (07/12/2026, a pedido)
 
 O fornecedor muitas vezes devolve **direto à Matriz** o que a filial mandou. O saldo de cada casa

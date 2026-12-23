@@ -5802,6 +5802,30 @@ console.log('\n== o ciclo com os fornecedores da unidade ==');
   ok(c[1].fornecedor === 'Y' && c[1].compartilhado && c[1].comEle === 60 && !c.some((x) => x.fornecedor === 'Z'),
     'fornecedor que também recebe de outra casa sai marcado como compartilhado; e o que a unidade nunca abasteceu não aparece', c);
   const idx2 = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
+  /* O ACERTO DE CAIXAS: conta corrente da filial junto com os clientes dela. */
+  {
+    const Lg = require('../api/_logica.js');
+    const locs = [{ ID:'M', Tipo:'FILIAL', Nome:'Matriz X' }, { ID:'F', Tipo:'FILIAL', Nome:'Filial Y' },
+      { ID:'C', Tipo:'CLIENTE', Nome:'Cliente Z' }, { ID:'N', Tipo:'FORNECEDOR', Nome:'Fazenda' }];
+    const tps = [{ ID:'P', Nome:'CX P' }];
+    const mv = (o, d, q, dia, x) => Object.assign({ Tipo:'SAIDA', OrigemID:o, DestinoID:d, Qtd:q, TipoCaixaID:'P',
+      DataRef:new Date(+dia.slice(0,4), +dia.slice(5,7)-1, +dia.slice(8,10)) }, x || {});
+    const movs = [mv('M','F',100,'2026-12-01'), mv('F','C',100,'2026-12-02'), mv('C','F',60,'2026-12-10'),
+      mv('F','M',60,'2026-12-20'), mv('M','F',30,'2026-12-21'), mv('M','N',50,'2026-12-21'),
+      mv('M','F',999,'2026-12-21',{ Teste:true }), mv('M','F',999,'2026-12-21',{ Cancelado:true })];
+    const a = Lg.acertoDeCaixas(movs, locs, tps, { ate:'2026-12-23', periodo:15, prazo:15 });
+    const u = a.unidades[0].porTipo['CX P'];
+    ok(u.hoje === 70 && u.antes === 100 && u.entrou === 30 && u.saiu === 60 && u.matriz === 60,
+      'o que a filial manda ao cliente continua na dívida dela', u);
+    ok(u.atrasadas === 40, 'a volta abate as caixas mais antigas: sobram 40 de 01/12', u);
+    const det = a.unidades[0].linhas;
+    const na = det.find(x => x.tipo === 'filial').porTipo['CX P'], cl = det.find(x => x.tipo === 'cliente').porTipo['CX P'];
+    ok(na.hoje === 30 && cl.hoje === 40 && na.hoje + cl.hoje === u.hoje, 'filial + clientes fecha com o total', [na.hoje, cl.hoje]);
+    ok(a.fornecedores.length === 1 && a.fornecedores[0].porTipo['CX P'].hoje === 50, 'o fornecedor tem a conta dele', a.fornecedores);
+    const so = Lg.acertoDeCaixas(movs, locs, tps, { ate:'2026-12-23', unidades:['F'] });
+    ok(so.unidades.length === 1 && so.fornecedores.length === 0, 'quem é da filial não vê fornecedor', so.fornecedores);
+  }
+
   ok(/case 'ciclosFornecedor':[\s\S]{0,300}euCF\.Unidades[\s\S]{0,200}L\.cicloFornecedores\(d\.movimentos/.test(idx2),
     'as unidades saem do cadastro de quem pergunta, e a conta lê a operação inteira (a volta à Matriz não toca a filial)');
 }

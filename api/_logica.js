@@ -1017,6 +1017,111 @@ function cicloFornecedores(movs, locais, unidades) {
     .sort(function (a, b) { return b.enviou - a.enviou; });
 }
 
+/** O ACERTO DE CAIXAS (23/12/2026, a pedido): conta corrente por filial, fornecedor e cliente.
+ *
+ *  A filial responde pelo que está NELA e com os CLIENTES dela: o que vai ao cliente não sai
+ *  da dívida. Entra e sai é só o que cruza essa fronteira (Matriz, fornecedor, rota, outra
+ *  filial, ajuste, perda). Cliente é da filial que movimentou com ele.
+ *
+ *  A idade abate primeiro as caixas mais antigas. Tudo separado por tipo de caixa. */
+function acertoDeCaixas(movs, locais, tipos, p) {
+  p = p || {};
+  var ate = String(p.ate || iso(new Date())).slice(0, 10);
+  var periodo = Number(p.periodo) || 15, prazo = Number(p.prazo) || 15;
+  function emDias(dia) { return Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10)) / 864e5; }
+  var de = new Date((emDias(ate) - periodo + 1) * 864e5).toISOString().slice(0, 10);
+  var unidades = p.unidades || null;
+
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  var mTipos = mapaNomes(tipos);  /* o nome puro, o mesmo que o painel filtra */
+  function tipoDe(id) { return String((porId[id] || {}).Tipo || '').toUpperCase(); }
+  function nomeDe(id) { return (porId[id] || {}).Nome || id; }
+  function ehMatriz(id) { return tipoDe(id) === 'GALPAO' || (tipoDe(id) === 'FILIAL' && /^matriz/i.test(nomeDe(id))); }
+  function ehFilial(id) { return tipoDe(id) === 'FILIAL' && !ehMatriz(id); }
+  function ehCliente(id) { return tipoDe(id) === 'CLIENTE'; }
+  function ehFornecedor(id) { return !!porId[id] && (tipoDe(id) === 'FORNECEDOR' || /fornecedor/i.test(nomeDe(id))); }
+  function paraOnde(id) { return !id ? 'outros' : ehMatriz(id) ? 'matriz' : ehFornecedor(id) ? 'fornecedor' : ehCliente(id) ? 'clientes' : 'outros'; }
+
+  var linhas = naoCancelados(movs).filter(function (m) {
+    return !m.Teste && !ehDeclaracao(m) && !m.ExcluidoEm && iso(m.DataRef).slice(0, 10) <= ate;
+  }).map(function (m) {
+    var ajuste = m.Tipo === 'AJUSTE';
+    var q = ajuste ? Number(m.Qtd) || 0 : efetiva(m);
+    var o = ajuste ? '' : String(m.OrigemID || '');
+    var d = m.Tipo === 'PERDA' ? '' : String(m.DestinoID || '');
+    if (q < 0) { var t = o; o = d; d = t; q = -q; }  /* ajuste para baixo é uma saída */
+    return { o: o, d: d, q: q, t: String(m.TipoCaixaID || ''), dia: iso(m.DataRef).slice(0, 10) };
+  }).filter(function (m) { return m.q; })
+    .sort(function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0; });
+
+  /* De quais filiais é cada cliente: as que movimentaram com ele. */
+  var donas = {};
+  linhas.forEach(function (m) {
+    [[m.o, m.d], [m.d, m.o]].forEach(function (x) {
+      if (ehFilial(x[0]) && ehCliente(x[1])) (donas[x[1]] = donas[x[1]] || {})[x[0]] = 1;
+    });
+  });
+
+  /* Uma conta é um grupo de locais: entra o que vem de fora, sai o que vai para fora. */
+  function conta(dentro) {
+    var T = {};
+    linhas.forEach(function (m) {
+      var entra = dentro(m.d, m.o), sai = dentro(m.o, m.d);
+      if (entra === sai) return;
+      var x = T[m.t] = T[m.t] || { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, lotes: [], abate: 0 };
+      var noPeriodo = m.dia >= de;
+      if (entra) {
+        x.lotes.push({ dia: m.dia, q: m.q });
+        if (noPeriodo) x.entrou += m.q; else x.antes += m.q;
+      } else {
+        x.abate += m.q;
+        if (noPeriodo) { x.saiu += m.q; x[paraOnde(m.d)] += m.q; } else x.antes -= m.q;
+      }
+    });
+    var res = {};
+    Object.keys(T).forEach(function (t) {
+      var x = T[t], resta = x.abate, atrasadas = 0;
+      x.lotes.forEach(function (l) {
+        var usa = Math.min(l.q, resta); resta -= usa;
+        if (emDias(ate) - emDias(l.dia) > prazo) atrasadas += l.q - usa;
+      });
+      var r = res[mTipos[t] || t] = res[mTipos[t] || t] ||
+        { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, hoje: 0, atrasadas: 0 };
+      ['antes', 'entrou', 'saiu', 'matriz', 'fornecedor', 'clientes', 'outros'].forEach(function (k) { r[k] += x[k]; });
+      r.hoje += x.antes + x.entrou - x.saiu;
+      r.atrasadas += atrasadas;
+    });
+    return res;
+  }
+  function temAlgo(porTipo) {
+    return Object.keys(porTipo).some(function (t) { var x = porTipo[t]; return x.hoje || x.entrou || x.saiu || x.antes; });
+  }
+
+  var filiais = (locais || []).map(function (l) { return String(l.ID); }).filter(function (id) {
+    return ehFilial(id) && (!unidades || unidades.indexOf(id) >= 0);
+  });
+  var saida = filiais.map(function (f) {
+    var clientes = Object.keys(donas).filter(function (c) { return donas[c][f]; });
+    /* O cliente de duas filiais só leva para cada uma o que passou por ela. */
+    function meu(c, outro) { return !!(donas[c] && donas[c][f]) && (outro === f || (!ehFilial(outro) && Object.keys(donas[c]).length === 1)); }
+    var total = conta(function (id, outro) {
+      return id === f || (ehCliente(id) && meu(id, outro));
+    });
+    var det = [{ id: f, nome: nomeDe(f), tipo: 'filial', porTipo: conta(function (id) { return id === f; }) }]
+      .concat(clientes.map(function (c) {
+        return { id: c, nome: nomeDe(c), tipo: 'cliente',
+          porTipo: conta(function (id, outro) { return id === c && meu(c, outro); }) };
+      }));
+    return { id: f, nome: nomeDe(f), porTipo: total, linhas: det.filter(function (x) { return temAlgo(x.porTipo); }) };
+  }).filter(function (u) { return temAlgo(u.porTipo); });
+
+  var fornecedores = unidades ? [] : (locais || []).map(function (l) { return String(l.ID); }).filter(ehFornecedor)
+    .map(function (id) { return { id: id, nome: nomeDe(id), porTipo: conta(function (x) { return x === id; }) }; })
+    .filter(function (x) { return temAlgo(x.porTipo); });
+
+  return { de: de, ate: ate, periodo: periodo, prazo: prazo, unidades: saida, fornecedores: fornecedores };
+}
+
 /** As cargas incomuns dos últimos `dias`, para a revisão do escritório. `visiveis` é o
  *  que a pessoa pode ver; `todos` é a régua (o histórico da operação inteira). */
 function cargasIncomuns(visiveis, todos, locais, usuarios, agora, dias) {
@@ -4598,6 +4703,6 @@ module.exports = {
   ABAS: ABAS, podeAba: podeAba,
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
-  avisosDuplicidade: avisosDuplicidade, cicloFornecedores: cicloFornecedores,
+  avisosDuplicidade: avisosDuplicidade, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
   cargasIncomuns: cargasIncomuns
 };

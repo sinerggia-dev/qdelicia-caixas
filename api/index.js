@@ -309,6 +309,17 @@ async function rotaGet(p) {
       var euCF = L.acharUsuario(d.usuarios, p.quem) || {};
       var unCF = Array.isArray(euCF.Unidades) ? euCF.Unidades : [];
       return { ok: true, fornecedores: unCF.length ? L.cicloFornecedores(d.movimentos, d.locais, unCF) : [] };
+    /* O ACERTO DE CAIXAS — ver `L.acertoDeCaixas`. Quem tem filial marcada vê só as dela e
+       não vê os fornecedores, que são conta da Matriz. As unidades saem do CADASTRO. */
+    case 'acerto':
+      var euAc = L.acharUsuario(d.usuarios, p.quem);
+      if (!euAc) return { ok: false, erro: 'Entre de novo para ver o acerto.' };
+      var unAc = (Array.isArray(euAc.Unidades) ? euAc.Unidades : []).map(String);
+      var naMatriz = d.locais.some(function (l) {
+        return unAc.indexOf(String(l.ID)) >= 0 && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || ''));
+      });
+      return { ok: true, acerto: L.acertoDeCaixas(d.movimentos, d.locais, d.tipos,
+        { ate: p.ate, periodo: p.periodo, prazo: p.prazo, unidades: unAc.length && !naMatriz ? unAc : null }) };
     case 'incomuns':
       return { ok: true, cargas: L.cargasIncomuns(baseDeMovimentos(d, p.quem).movimentos,
                  d.movimentos, d.locais, d.usuarios, null, Number(p.dias) || 30) };

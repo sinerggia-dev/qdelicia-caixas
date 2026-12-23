@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=a7bc7725">
+<link rel="stylesheet" href="styles.css?v=c8008f06">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18950,13 +18950,15 @@
          abre sem eles, em vez de não abrir. */
       Q.get(Q.lendo({ acao: 'incomuns' })).then(null, function(){ return { ok: true, cargas: [] }; }),
       /* O CICLO COM OS FORNECEDORES da unidade (07/12/2026): extra também. */
-      Q.get(Q.lendo({ acao: 'ciclosFornecedor' })).then(null, function(){ return { ok: true, fornecedores: [] }; })
+      Q.get(Q.lendo({ acao: 'ciclosFornecedor' })).then(null, function(){ return { ok: true, fornecedores: [] }; }),
+      pedirAcerto()
     ]).then(function(r){
       PEDINDO = null;
       for (var i = 0; i < 3; i++) if (!r[i] || r[i].ok === false) throw new Error((r[i] && r[i].erro) || 'falha ao ler');
       BASE = preparar(r[0], r[1].painel || r[1], r[2]);
       BASE.incomuns = (r[3] && r[3].ok && r[3].cargas) || [];
       BASE.ciclosForn = (r[4] && r[4].ok && r[4].fornecedores) || [];
+      BASE.acerto = r[5] && r[5].ok ? r[5].acerto : null;
       desenhar(p);
     }).catch(function(e){
       PEDINDO = null;
@@ -18965,6 +18967,22 @@
     });
   }
   window.abrirPainelUnidade = abrir;
+
+  /* ------------------------------ o acerto ------------------------------ */
+  var ACERTO_PEDE = { periodo: 15, prazo: 15 };
+  function pedirAcerto(){
+    return Q.get(Q.lendo({ acao: 'acerto', ate: Q.hoje(), periodo: ACERTO_PEDE.periodo, prazo: ACERTO_PEDE.prazo }))
+      .then(null, function(){ return { ok: false }; });
+  }
+  document.addEventListener('change', function(e){
+    var qual = e.target && e.target.getAttribute && e.target.getAttribute('data-pu-acerto');
+    if (!qual || !BASE) return;
+    ACERTO_PEDE[qual] = Number(e.target.value);
+    pedirAcerto().then(function(r){
+      BASE.acerto = r && r.ok ? r.acerto : null;
+      desenhar('pgVitrine');
+    });
+  });
   /* O PEDIDO QUE CHEGOU ANTES DESTE SCRIPT (ver `aoAbrirAba`), e, por garantia, a página
      que já estiver aberta: as duas portas levam ao mesmo `abrir`, que não pede duas vezes. */
   (function(){
@@ -19252,7 +19270,7 @@
   /* ================= LISTA SUSPENSA (unidade e módulo) =================
      Uma escolha só, aberta para baixo, com o visual dos filtros de várias escolhas.
      O MÓDULO mostra só um bloco da página, para não rolar até ele (01/12/2026). */
-  var MODULOS_V = [{ v: 'tudo', t: 'Tudo' }, { v: 'kpis', t: 'Números' }, { v: 'cards', t: 'Unidades' },
+  var MODULOS_V = [{ v: 'tudo', t: 'Tudo' }, { v: 'acerto', t: 'Acerto de caixas' }, { v: 'kpis', t: 'Números' }, { v: 'cards', t: 'Unidades' },
                    { v: 'tipos', t: 'Caixas por tipo' }, { v: 'forn', t: 'Fornecedores' }, { v: 'mot', t: 'Motoristas' }];
   var MODULOS_D = [{ v: 'tudo', t: 'Tudo' }, { v: 'alertas', t: 'Alertas' }, { v: 'onde', t: 'Onde estão as caixas' },
                    { v: 'unid', t: 'Unidades' }, { v: 'tempo', t: 'Há quanto tempo estão fora' }];
@@ -19360,6 +19378,62 @@
       (algumComp ? '<p class="pu-nota">* Este fornecedor também recebe caixa de outras casas. A devolução não diz de quem era a caixa, ' +
         'então "Ainda com ele" é o saldo do fornecedor inteiro, e não só o de ' + esc(dono) + '.</p>' : '') +
       '</section>';
+  }
+
+  /* ============ ACERTO DE CAIXAS (23/12/2026, a pedido) ============
+   * Conta corrente: quanto devia, o que entrou, o que saiu, quanto deve e quanto passou do
+   * prazo. A conta é do servidor (`acerto`); aqui só se soma os tipos escolhidos. */
+  function somaTipos(porTipo, escolhidos){
+    var s = { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, hoje: 0, atrasadas: 0, hojeT: [], atrasT: [] };
+    Object.keys(porTipo).filter(function(t){ return !escolhidos || escolhidos.indexOf(t) >= 0; }).forEach(function(t){
+      var x = porTipo[t];
+      ['antes','entrou','saiu','matriz','fornecedor','clientes','outros','hoje','atrasadas'].forEach(function(k){ s[k] += x[k]; });
+      if (x.hoje) s.hojeT.push(t + ' ' + sinal(x.hoje));
+      if (x.atrasadas) s.atrasT.push(t + ' ' + f(x.atrasadas));
+    });
+    return s;
+  }
+  function linhaAcerto(nome, sub, s){
+    /* No cliente, "saíram" é o que ele devolveu: não precisa dizer para onde. */
+    var para = sub === 'cliente' ? '' : [['Matriz', s.matriz], ['fornecedor', s.fornecedor], ['clientes', s.clientes], ['outros', s.outros]]
+      .filter(function(x){ return x[1]; }).map(function(x){ return x[0] + ' ' + f(x[1]); }).join(' · ');
+    return '<tr><td><div class="nome">' + esc(nome) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</td>' +
+      '<td class="pu-num" data-r="Devia antes">' + sinal(s.antes) + '</td>' +
+      '<td class="pu-num" data-r="Entraram">' + f(s.entrou) + '</td>' +
+      '<td class="pu-num" data-r="Saíram">' + f(s.saiu) + (para ? '<div class="sub">' + esc(para) + '</div>' : '') + '</td>' +
+      '<td class="pu-num forte" data-r="Deve hoje">' + sinal(s.hoje) + (s.hojeT.length > 1 ? '<div class="sub">' + esc(s.hojeT.join(' · ')) + '</div>' : '') + '</td>' +
+      '<td class="pu-num forte pu-kv' + (s.atrasadas > 0 ? ' t-verm' : '') + '" data-r="Atrasadas">' + f(s.atrasadas) +
+        (s.atrasT.length > 1 ? '<div class="sub">' + esc(s.atrasT.join(' · ')) + '</div>' : '') + '</td></tr>';
+  }
+  function tabelaAcerto(primeira, linhas, prazo){
+    return '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>' + esc(primeira) + '</th><th>Devia antes</th>' +
+      '<th>Entraram</th><th>Saíram</th><th>Deve hoje</th><th>Há mais de ' + prazo + ' dias</th></tr></thead><tbody>' + linhas + '</tbody></table></div>';
+  }
+  function escolhaDias(qual, rotulo, valor){
+    return '<label class="pu-campo"><span class="pu-campo__t">' + rotulo + '</span> <select data-pu-acerto="' + qual + '">' +
+      [7, 15, 30].map(function(n){ return '<option value="' + n + '"' + (n === valor ? ' selected' : '') + '>' + n + ' dias</option>'; }).join('') +
+      '</select></label>';
+  }
+  function blocoAcerto(escolhidos){
+    var A = BASE.acerto;
+    var cab = '<section class="pu-box" data-mod-id="acerto" aria-label="Acerto de caixas"><div class="pu-box__cab"><div><h3>Acerto de caixas</h3>';
+    if (!A) return cab + '<span class="s">Não deu para calcular agora. Toque em atualizar.</span></div></div></section>';
+    var html = cab + '<span class="s pu-num">' + br(A.de) + ' a ' + br(A.ate) + ' · a filial responde pelo que está nela e com os clientes dela</span></div>' +
+      '<div class="pu-ctl">' + escolhaDias('periodo', 'Período', A.periodo) + escolhaDias('prazo', 'Atrasada após', A.prazo) +
+      share('Acerto de caixas') + '</div></div>';
+    var linhas = A.unidades.map(function(u){ return linhaAcerto(u.nome, 'filial + clientes', somaTipos(u.porTipo, escolhidos)); })
+      .concat(A.fornecedores.map(function(x){ return linhaAcerto(x.nome, 'fornecedor', somaTipos(x.porTipo, escolhidos)); })).join('');
+    html += linhas ? tabelaAcerto('Quem deve', linhas, A.prazo) : '<div class="pu-vazio">Nenhuma caixa em conta.</div>';
+    A.unidades.forEach(function(u){
+      var det = u.linhas.map(function(x){
+        return linhaAcerto(x.tipo === 'filial' ? 'Na própria filial' : x.nome, x.tipo === 'filial' ? '' : 'cliente', somaTipos(x.porTipo, escolhidos));
+      }).join('');
+      var nCli = u.linhas.filter(function(x){ return x.tipo === 'cliente'; }).length;
+      html += '<details class="pu-acerto-det"' + (A.unidades.length === 1 ? ' open' : '') + '><summary>Onde estão as caixas de ' + esc(u.nome) +
+        ' (' + nCli + (nCli === 1 ? ' cliente' : ' clientes') + ')</summary>' +
+        tabelaAcerto('Onde', det, A.prazo) + '</details>';
+    });
+    return html + '<p class="pu-nota pu-acerto-nota">É o que o sistema calcula pelos lançamentos. Quebra, sumiço ou lançamento esquecido só aparecem na contagem física.</p></section>';
   }
 
   function desenharVitrine(){
@@ -19484,6 +19558,7 @@
           '<label class="pu-campo pu-campo--per"><span class="pu-campo__t">Período</span> <input type="date" data-pu-de value="' + per[0] + '" aria-label="Data inicial"> <span>até</span> ' +
             '<input type="date" data-pu-ate value="' + per[1] + '" aria-label="Data final"></label>' +
         '</div></div>' +
+      blocoAcerto(escolhidos) +
       '<div class="pu-grupo" data-mod-id="kpis" data-pu-g="kpis">' + cabGrupo('Números' + (sel ? ' — ' + sel.u.curto : ''), 'kpis') +
       fvLinha('vit_kpis', opsKp) +
       '<section class="pu-kpis" aria-label="Números">' + (kpVis.map(function(k){ return k.h; }).join('') || '<div class="pu-vazio">Nenhum número marcado no filtro deste quadro.</div>') + '</section></div>' +

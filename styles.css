@@ -4823,6 +4823,8 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-busca{display:flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:10px;padding:0 10px;background:var(--campo);min-height:40px}
 .pu-busca input{border:0;background:none;min-height:36px;width:170px;padding:0}
 .pu-nota{margin:0;font-size:12px;color:var(--txt3)}
+.pu-acerto-det summary{padding:0 16px;cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px}
+.pu-acerto-nota{padding:10px 16px}
 .pu-aviso{display:flex;gap:12px;align-items:flex-start;background:var(--ambar-claro);border:1px solid var(--ambar);
   border-radius:12px;padding:12px 16px;font-size:13px;color:var(--txt)}
 .pu-alertas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
