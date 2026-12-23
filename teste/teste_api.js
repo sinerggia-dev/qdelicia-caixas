@@ -5824,6 +5824,13 @@ console.log('\n== o ciclo com os fornecedores da unidade ==');
     ok(a.fornecedores.length === 1 && a.fornecedores[0].porTipo['CX P'].hoje === 50, 'o fornecedor tem a conta dele', a.fornecedores);
     const so = Lg.acertoDeCaixas(movs, locs, tps, { ate:'2026-12-23', unidades:['F'] });
     ok(so.unidades.length === 1 && so.fornecedores.length === 0, 'quem é da filial não vê fornecedor', so.fornecedores);
+    const hist = det.find(x => x.tipo === 'cliente').movimentos;
+    ok(hist.length === 1 && hist[0].sentido === 'recolheu' && hist[0].q === 60,
+      'o cliente traz as entregas e os recolhimentos do período', hist);
+    const comCad = locs.concat([{ ID:'C2', Tipo:'CLIENTE', Nome:'Novo', Unidades:['F'] },
+      { ID:'C3', Tipo:'CLIENTE', Nome:'De outra', Unidades:['G'] }]);
+    const lista = Lg.acertoDeCaixas(movs, comCad, tps, { ate:'2026-12-23', unidades:['F'] }).clientes.map(c => c.id).sort();
+    ok(String(lista) === 'C,C2', 'a filial escolhe só os clientes dela, mesmo os ainda sem movimento', lista);
   }
 
   ok(/case 'ciclosFornecedor':[\s\S]{0,300}euCF\.Unidades[\s\S]{0,200}L\.cicloFornecedores\(d\.movimentos/.test(idx2),

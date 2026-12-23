@@ -1050,7 +1050,8 @@ function acertoDeCaixas(movs, locais, tipos, p) {
     var o = ajuste ? '' : String(m.OrigemID || '');
     var d = m.Tipo === 'PERDA' ? '' : String(m.DestinoID || '');
     if (q < 0) { var t = o; o = d; d = t; q = -q; }  /* ajuste para baixo é uma saída */
-    return { o: o, d: d, q: q, t: String(m.TipoCaixaID || ''), dia: iso(m.DataRef).slice(0, 10) };
+    return { o: o, d: d, q: q, t: String(m.TipoCaixaID || ''), dia: iso(m.DataRef).slice(0, 10),
+             r: String(m.Registro || '') };
   }).filter(function (m) { return m.q; })
     .sort(function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0; });
 
@@ -1109,7 +1110,16 @@ function acertoDeCaixas(movs, locais, tipos, p) {
     });
     var det = [{ id: f, nome: nomeDe(f), tipo: 'filial', porTipo: conta(function (id) { return id === f; }) }]
       .concat(clientes.map(function (c) {
-        return { id: c, nome: nomeDe(c), tipo: 'cliente',
+        /* As entregas e os recolhimentos do período, um a um. */
+        var movimentos = [];
+        linhas.forEach(function (m) {
+          if (m.dia < de) return;
+          var entregou = m.d === c && meu(c, m.o), recolheu = m.o === c && meu(c, m.d);
+          if (entregou === recolheu) return;
+          movimentos.push({ dia: m.dia, registro: m.r, sentido: entregou ? 'entregou' : 'recolheu',
+                            tipo: mTipos[m.t] || m.t, q: m.q });
+        });
+        return { id: c, nome: nomeDe(c), tipo: 'cliente', movimentos: movimentos.reverse(),
           porTipo: conta(function (id, outro) { return id === c && meu(c, outro); }) };
       }));
     return { id: f, nome: nomeDe(f), porTipo: total, linhas: det.filter(function (x) { return temAlgo(x.porTipo); }) };
@@ -1119,7 +1129,19 @@ function acertoDeCaixas(movs, locais, tipos, p) {
     .map(function (id) { return { id: id, nome: nomeDe(id), porTipo: conta(function (x) { return x === id; }) }; })
     .filter(function (x) { return temAlgo(x.porTipo); });
 
-  return { de: de, ate: ate, periodo: periodo, prazo: prazo, unidades: saida, fornecedores: fornecedores };
+  /* Os clientes que dá para escolher: os das filiais à vista, pelo cadastro (*Definir
+     unidades*) ou por já terem movimento com elas, mesmo que ainda zerados. */
+  var clientes = (locais || []).filter(function (l) {
+    var id = String(l.ID);
+    if (!ehCliente(id)) return false;
+    var temMovimento = filiais.some(function (f) { return donas[id] && donas[id][f]; });
+    var cadastrado = l.Ativo !== false && (l.Unidades || []).map(String).some(function (u) { return filiais.indexOf(u) >= 0; });
+    return temMovimento || cadastrado;
+  }).map(function (l) { return { id: String(l.ID), nome: l.Nome }; })
+    .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+
+  return { de: de, ate: ate, periodo: periodo, prazo: prazo, unidades: saida,
+           fornecedores: fornecedores, clientes: clientes };
 }
 
 /** As cargas incomuns dos últimos `dias`, para a revisão do escritório. `visiveis` é o

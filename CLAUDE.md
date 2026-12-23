@@ -256,6 +256,8 @@ há mais de N dias) por filial, fornecedor e, dentro de cada filial, por cliente
 Rota `acerto` → `L.acertoDeCaixas`, operação inteira; quem tem filial marcada vê só as dela, sem
 fornecedores. Idade FIFO, por tipo de caixa. Período e prazo: 7/15/30 (padrão 15).
 Contagem menor na Entrada **não** reduz a dívida até a Matriz aceitar (seção *Diferença na Entrada*).
+**Filtro de cliente** (23/12/2026, a pedido): lista os clientes das filiais à vista (cadastro ou
+movimento); escolhido um, o quadro mostra a conta dele e as entregas e recolhimentos do período.
 
 ## Diferença na Entrada espera a Matriz (23/12/2026, a pedido)
 
