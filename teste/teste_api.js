@@ -5822,6 +5822,16 @@ console.log('\n== o ciclo com os fornecedores da unidade ==');
     const na = det.find(x => x.tipo === 'filial').porTipo['CX P'], cl = det.find(x => x.tipo === 'cliente').porTipo['CX P'];
     ok(na.hoje === 30 && cl.hoje === 40 && na.hoje + cl.hoje === u.hoje, 'filial + clientes fecha com o total', [na.hoje, cl.hoje]);
     ok(a.fornecedores.length === 1 && a.fornecedores[0].porTipo['CX P'].hoje === 50, 'o fornecedor tem a conta dele', a.fornecedores);
+    ok(u.deMatriz === 130 && u.paraMatriz === 60 && u.deMatriz - u.paraMatriz === u.hoje,
+      'quadro filial x Matriz: recebeu 130, enviou 60, diferença é a dívida', u);
+    ok(cl.entregue === 100 && cl.recolhido === 60 && cl.entregue - cl.recolhido === cl.hoje,
+      'quadro filial x clientes: enviou 100, recebeu 60, diferença é o que está com eles', cl);
+    const aj = Lg.acertoDeCaixas(movs.concat([mv('','F',7,'2026-12-22',{ Tipo:'AJUSTE' }), mv('F','N',5,'2026-12-22'), mv('C','M',4,'2026-12-22')]),
+      locs, tps, { ate:'2026-12-23' }).unidades[0];
+    const t = aj.porTipo['CX P'], c2 = aj.linhas.find(x => x.tipo === 'cliente').porTipo['CX P'];
+    ok((t.deMatriz||0) + (t.deOutros||0) - (t.paraMatriz||0) - (t.paraFornecedor||0) - (t.paraOutros||0) + (t.ajustes||0) === t.hoje &&
+       (c2.entregue||0) - (c2.recolhido||0) + (c2.ajustes||0) === c2.hoje && aj.desde === '2026-12-01',
+      'com ajuste, fornecedor e cliente devolvendo direto à Matriz, as linhas ainda fecham com a diferença', [t, c2]);
     const so = Lg.acertoDeCaixas(movs, locs, tps, { ate:'2026-12-23', unidades:['F'] });
     ok(so.unidades.length === 1 && so.fornecedores.length === 0, 'quem é da filial não vê fornecedor', so.fornecedores);
     const hist = det.find(x => x.tipo === 'cliente').movimentos;

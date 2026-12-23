@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=7186b3ac">
+<link rel="stylesheet" href="styles.css?v=0979d57d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -19389,10 +19389,12 @@
    * Conta corrente: quanto devia, o que entrou, o que saiu, quanto deve e quanto passou do
    * prazo. A conta é do servidor (`acerto`); aqui só se soma os tipos escolhidos. */
   function somaTipos(porTipo, escolhidos){
-    var s = { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, hoje: 0, atrasadas: 0, hojeT: [], atrasT: [] };
+    var s = { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, hoje: 0, atrasadas: 0,
+      deMatriz: 0, deOutros: 0, paraMatriz: 0, paraFornecedor: 0, paraOutros: 0, entregue: 0, recolhido: 0, ajustes: 0, hojeT: [], atrasT: [] };
     Object.keys(porTipo).filter(function(t){ return !escolhidos || escolhidos.indexOf(t) >= 0; }).forEach(function(t){
       var x = porTipo[t];
-      ['antes','entrou','saiu','matriz','fornecedor','clientes','outros','hoje','atrasadas'].forEach(function(k){ s[k] += x[k]; });
+      ['antes','entrou','saiu','matriz','fornecedor','clientes','outros','hoje','atrasadas','deMatriz','deOutros',
+       'paraMatriz','paraFornecedor','paraOutros','entregue','recolhido','ajustes'].forEach(function(k){ s[k] += x[k] || 0; });
       if (x.hoje) s.hojeT.push(t + ' ' + sinal(x.hoje));
       if (x.atrasadas) s.atrasT.push(t + ' ' + f(x.atrasadas));
     });
@@ -19441,33 +19443,46 @@
         ' <b class="pu-num">' + f(m.q) + '</b> ' + esc(m.tipo) + ' <small>' + esc(m.registro) + '</small></li>';
     }).join('') + '</ul>';
   }
-  /* ONDE ESTÃO as caixas de uma filial: nela e em cada cliente, o mais atrasado primeiro. */
-  function ondeEstao(A, u, escolhidos){
-    var linhas = u.linhas.map(function(x){
-      return { x: x, nome: x.tipo === 'filial' ? 'Na filial' : x.nome, s: somaTipos(x.porTipo, escolhidos) };
-    });
-    var naCasa = linhas.filter(function(l){ return l.x.tipo === 'filial'; });
-    var clientes = linhas.filter(function(l){ return l.x.tipo === 'cliente' && (l.s.hoje || l.s.atrasadas || l.x.movimentos.length); })
-      .sort(maisUrgente);
-    var todas = naCasa.concat(clientes);
-    var html = listaSimples('Onde estão', A.prazo, todas.map(function(l){
-      return linhaSimples(l.nome, '', l.s, l.x.tipo === 'cliente' ? movimentosDo(A, l.x, escolhidos) : '');
-    }).join(''));
-    var total = somaTipos(u.porTipo, escolhidos);
-    var soma = todas.reduce(function(t, l){ return t + l.s.atrasadas; }, 0);
-    if (!u.linhas.some(function(x){ return x.tipo === 'cliente'; }))
-      html += '<p class="pu-ac__aviso">Nenhuma entrega a cliente foi lançada: por isso todas aparecem na filial.</p>';
-    else if (soma !== total.atrasadas)
-      html += '<p class="pu-ac__aviso">As linhas não somam o total de atrasadas: cada uma conta desde que a caixa chegou àquele lugar.</p>';
-    return html;
+  /* OS DOIS QUADROS DA FILIAL (23/12/2026, a pedido): com a Matriz e com os clientes, cada um
+     "enviou, recebeu, diferença". Somam desde o primeiro lançamento: diferença de um período
+     só não é dívida. Toda caixa da diferença aparece numa linha. */
+  function conta2(rotulo, valor, cls){
+    return '<div class="pu-fx__l' + (cls ? ' ' + cls : '') + '"><span>' + rotulo + '</span><span class="pu-num">' + sinal(valor) + '</span></div>';
   }
-  function manchete(A, u, escolhidos){
+  function doisQuadros(A, u, escolhidos){
     var s = somaTipos(u.porTipo, escolhidos);
-    var frase = s.hoje > 0 ? ' deve <b class="pu-num">' + f(s.hoje) + '</b> caixas à Matriz' : ' não deve caixas à Matriz';
-    return '<div class="pu-ac__manchete"><p>' + esc(u.nome) + frase + '</p>' +
-      (s.hojeT.length > 1 ? '<small>' + esc(s.hojeT.join(' · ')) + '</small>' : '') +
-      '<p class="pu-ac__alerta' + (s.atrasadas > 0 ? ' t-verm' : '') + '">' +
-      (s.atrasadas > 0 ? '<b class="pu-num">' + f(s.atrasadas) + '</b> estão há mais de ' + A.prazo + ' dias' : 'Nenhuma atrasada') + '</p></div>';
+    var clientes = u.linhas.filter(function(x){ return x.tipo === 'cliente'; })
+      .map(function(x){ return { x: x, nome: x.nome, s: somaTipos(x.porTipo, escolhidos) }; })
+      .filter(function(l){ return l.s.entregue || l.s.recolhido || l.s.hoje || l.x.movimentos.length; })
+      .sort(maisUrgente);
+    var c = { entregue: 0, recolhido: 0, ajustes: 0, hoje: 0 };
+    clientes.forEach(function(l){ Object.keys(c).forEach(function(k){ c[k] += l.s[k]; }); });
+    var enviou = s.paraMatriz + s.paraFornecedor + s.paraOutros;
+    var matriz = '<div class="pu-fx"><h4>' + esc(u.nome) + ' e a Matriz</h4>' +
+      conta2('Recebeu da Matriz', s.deMatriz) +
+      (s.deOutros ? conta2('Recebeu de outros', s.deOutros) : '') +
+      conta2('Enviou', enviou) +
+      (s.paraMatriz ? conta2('para a Matriz', s.paraMatriz, 'menor') : '') +
+      (s.paraFornecedor ? conta2('para o fornecedor', s.paraFornecedor, 'menor') : '') +
+      (s.paraOutros ? conta2('para outros', s.paraOutros, 'menor') : '') +
+      (s.ajustes ? conta2('Ajustes e perdas', s.ajustes) : '') +
+      conta2('Diferença', s.hoje, 'total') +
+      '<p class="pu-fx__nota">' + (s.hoje > 0 ? 'É o que a filial deve: ' + sinal(s.hoje - c.hoje) + ' na filial e ' + sinal(c.hoje) + ' com clientes.' : 'A filial não deve caixas.') + '</p>' +
+      (s.atrasadas > 0 ? '<p class="pu-fx__nota t-verm"><b class="pu-num">' + f(s.atrasadas) + '</b> estão há mais de ' + A.prazo + ' dias.</p>' : '') +
+      '</div>';
+    var cli = '<div class="pu-fx"><h4>' + esc(u.nome) + ' e os clientes</h4>' +
+      conta2('Enviou aos clientes', c.entregue) + conta2('Recebeu dos clientes', c.recolhido) +
+      (c.ajustes ? conta2('Ajustes e outros', c.ajustes) : '') +
+      conta2('Diferença', c.hoje, 'total');
+    if (!clientes.length) cli += '<p class="pu-fx__nota">Nenhuma entrega a cliente foi lançada.</p></div>';
+    else cli += '<div class="pu-ac pu-ac--4"><div class="pu-ac__linha pu-ac__cab"><span>Cliente</span><span>Enviou</span><span>Recebeu</span><span>Diferença</span></div>' +
+      clientes.map(function(l){
+        return '<details class="pu-ac__item"><summary class="pu-ac__linha"><span class="pu-ac__nome">' + esc(l.nome) +
+          (l.s.atrasadas > 0 ? '<small class="t-verm">' + f(l.s.atrasadas) + ' há mais de ' + A.prazo + ' dias</small>' : '') + '</span>' +
+          '<span class="pu-num">' + f(l.s.entregue) + '</span><span class="pu-num">' + f(l.s.recolhido) + '</span>' +
+          '<span class="pu-ac__n pu-num">' + sinal(l.s.hoje) + '</span></summary><div class="pu-ac__dentro">' + movimentosDo(A, l.x, escolhidos) + '</div></details>';
+      }).join('') + '</div></div>';
+    return '<p class="pu-fx__desde">Somado desde ' + br(u.desde) + '</p><div class="pu-fx__par">' + matriz + cli + '</div>';
   }
   function detalhes(A, escolhidos){
     var linhas = A.unidades.map(function(u){ return linhaAcerto(u.nome, 'filial + clientes', somaTipos(u.porTipo, escolhidos)); })
@@ -19490,12 +19505,12 @@
     if (!A.unidades.length && !A.fornecedores.length) return html + '<div class="pu-vazio">Nenhuma caixa em conta.</div>' + nota;
     /* QUEM VÊ UMA FILIAL SÓ abre direto na resposta dela. */
     if (A.unidades.length === 1 && !A.fornecedores.length)
-      return html + manchete(A, A.unidades[0], escolhidos) + ondeEstao(A, A.unidades[0], escolhidos) + detalhes(A, escolhidos) + nota;
+      return html + doisQuadros(A, A.unidades[0], escolhidos) + detalhes(A, escolhidos) + nota;
     var quem = A.unidades.map(function(u){ return { u: u, nome: u.nome, s: somaTipos(u.porTipo, escolhidos) }; })
       .concat(A.fornecedores.map(function(x){ return { nome: x.nome, s: somaTipos(x.porTipo, escolhidos) }; }))
       .sort(maisUrgente);
     return html + listaSimples('Quem deve', A.prazo, quem.map(function(q){
-      return linhaSimples(q.nome, q.u ? '' : 'fornecedor', q.s, q.u ? ondeEstao(A, q.u, escolhidos) : '');
+      return linhaSimples(q.nome, q.u ? '' : 'fornecedor', q.s, q.u ? doisQuadros(A, q.u, escolhidos) : '');
     }).join('')) + detalhes(A, escolhidos) + nota;
   }
 

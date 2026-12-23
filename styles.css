@@ -5175,12 +5175,6 @@ tr.lin-item > td:first-child{padding-left:30px;
 .cad-dobrar{display:flex;justify-content:flex-end;margin:0 0 12px}
 
 /* Acerto de caixas: a resposta primeiro, em tres colunas que cabem no celular. */
-.pu-ac__manchete{padding:14px 16px}
-.pu-ac__manchete p{margin:0;font-size:19px;font-weight:600}
-.pu-ac__manchete b{font-size:24px}
-.pu-ac__manchete small{display:block;color:var(--txt2);margin-top:2px}
-.pu-ac__manchete .pu-ac__alerta{font-size:15px;margin-top:6px}
-.pu-ac__manchete .pu-ac__alerta b{font-size:17px}
 .pu-ac__linha{display:grid;grid-template-columns:minmax(0,1fr) 84px 96px;gap:8px;align-items:center;
   padding:8px 16px;min-height:48px;border-top:1px solid var(--linha)}
 .pu-ac__cab{min-height:0;background:var(--surface-2);color:var(--txt2);font-size:12px;font-weight:600}
@@ -5197,4 +5191,18 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-ac__dentro li{padding:4px 0}
 .pu-ac__aviso{margin:0;padding:10px 16px;font-size:13px;color:var(--txt2);border-top:1px solid var(--linha)}
 .pu-ac__ctl{padding:0 16px;flex-wrap:wrap}
-.pu-ac .t-verm,.pu-ac__manchete .t-verm{color:var(--vermelho)}
+.pu-ac .t-verm,.pu-fx .t-verm{color:var(--vermelho)}
+/* Os dois quadros da filial: com a Matriz e com os clientes. */
+.pu-fx__desde{margin:0;padding:8px 16px 0;font-size:13px;color:var(--txt2)}
+.pu-fx__par{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;padding:8px 12px 12px;align-items:start}
+.pu-fx{border:1px solid var(--linha);border-radius:10px;overflow:hidden;min-width:0}
+.pu-fx h4{margin:0;padding:10px 14px;font-size:15px;background:var(--surface-2)}
+.pu-fx__l{display:flex;justify-content:space-between;gap:10px;padding:7px 14px;font-size:15px}
+.pu-fx__l .pu-num{font-weight:700}
+.pu-fx__l.menor{padding:2px 14px 2px 30px;font-size:13px;color:var(--txt2)}
+.pu-fx__l.menor .pu-num{font-weight:400}
+.pu-fx__l.total{border-top:1px solid var(--linha);margin-top:6px;font-size:19px;font-weight:700;align-items:baseline}
+.pu-fx__l.total .pu-num{font-size:24px}
+.pu-fx__nota{margin:0;padding:2px 14px 8px;font-size:13px;color:var(--txt2)}
+.pu-fx__nota.t-verm{color:var(--vermelho)}
+.pu-fx .pu-ac__linha{grid-template-columns:minmax(0,1fr) 62px 62px 70px;gap:6px;padding:8px 14px}

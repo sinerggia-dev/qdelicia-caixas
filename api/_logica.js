@@ -1064,13 +1064,19 @@ function acertoDeCaixas(movs, locais, tipos, p) {
   });
 
   /* Uma conta é um grupo de locais: entra o que vem de fora, sai o que vai para fora. */
-  function conta(dentro) {
+  /* `rotular` diz em que linha do quadro cada caixa entra, desde o início (sem o corte do
+     período): [nome, sinal]. */
+  function conta(dentro, rotular) {
     var T = {};
     linhas.forEach(function (m) {
       var entra = dentro(m.d, m.o), sai = dentro(m.o, m.d);
       if (entra === sai) return;
       var x = T[m.t] = T[m.t] || { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, lotes: [], abate: 0 };
       var noPeriodo = m.dia >= de;
+      if (rotular) {
+        var rot = rotular(entra, entra ? m.o : m.d);
+        x.g = x.g || {}; x.g[rot[0]] = (x.g[rot[0]] || 0) + rot[1] * m.q;
+      }
       if (entra) {
         x.lotes.push({ dia: m.dia, q: m.q });
         if (noPeriodo) x.entrou += m.q; else x.antes += m.q;
@@ -1090,12 +1096,13 @@ function acertoDeCaixas(movs, locais, tipos, p) {
         { antes: 0, entrou: 0, saiu: 0, matriz: 0, fornecedor: 0, clientes: 0, outros: 0, hoje: 0, atrasadas: 0 };
       ['antes', 'entrou', 'saiu', 'matriz', 'fornecedor', 'clientes', 'outros'].forEach(function (k) { r[k] += x[k]; });
       r.hoje += x.antes + x.entrou - x.saiu;
+      Object.keys(x.g || {}).forEach(function (k) { r[k] = (r[k] || 0) + x.g[k]; });
       r.atrasadas += atrasadas;
     });
     return res;
   }
   function temAlgo(porTipo) {
-    return Object.keys(porTipo).some(function (t) { var x = porTipo[t]; return x.hoje || x.entrou || x.saiu || x.antes; });
+    return Object.keys(porTipo).some(function (t) { var x = porTipo[t]; return x.hoje || x.entrou || x.saiu || x.antes || x.entregue || x.recolhido; });
   }
 
   var filiais = (locais || []).map(function (l) { return String(l.ID); }).filter(function (id) {
@@ -1107,6 +1114,10 @@ function acertoDeCaixas(movs, locais, tipos, p) {
     function meu(c, outro) { return !!(donas[c] && donas[c][f]) && (outro === f || (!ehFilial(outro) && Object.keys(donas[c]).length === 1)); }
     var total = conta(function (id, outro) {
       return id === f || (ehCliente(id) && meu(id, outro));
+    }, function (entra, outro) {
+      if (!outro) return ['ajustes', entra ? 1 : -1];
+      if (entra) return [ehMatriz(outro) ? 'deMatriz' : 'deOutros', 1];
+      return [ehMatriz(outro) ? 'paraMatriz' : ehFornecedor(outro) ? 'paraFornecedor' : 'paraOutros', 1];
     });
     var det = [{ id: f, nome: nomeDe(f), tipo: 'filial', porTipo: conta(function (id) { return id === f; }) }]
       .concat(clientes.map(function (c) {
@@ -1120,9 +1131,14 @@ function acertoDeCaixas(movs, locais, tipos, p) {
                             tipo: mTipos[m.t] || m.t, q: m.q });
         });
         return { id: c, nome: nomeDe(c), tipo: 'cliente', movimentos: movimentos.reverse(),
-          porTipo: conta(function (id, outro) { return id === c && meu(c, outro); }) };
+          porTipo: conta(function (id, outro) { return id === c && meu(c, outro); }, function (entra, outro) {
+            if (outro === f) return [entra ? 'entregue' : 'recolhido', 1];
+            return ['ajustes', entra ? 1 : -1];
+          }) };
       }));
-    return { id: f, nome: nomeDe(f), porTipo: total, linhas: det.filter(function (x) { return temAlgo(x.porTipo); }) };
+    /* O primeiro dia com lançamento: os quadros da filial somam desde ele. */
+    var primeiro = linhas.filter(function (m) { return m.o === f || m.d === f; })[0];
+    return { id: f, nome: nomeDe(f), desde: primeiro ? primeiro.dia : ate, porTipo: total, linhas: det.filter(function (x) { return temAlgo(x.porTipo); }) };
   }).filter(function (u) { return temAlgo(u.porTipo); });
 
   var fornecedores = unidades ? [] : (locais || []).map(function (l) { return String(l.ID); }).filter(ehFornecedor)
