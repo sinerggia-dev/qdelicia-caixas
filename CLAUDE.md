@@ -284,6 +284,8 @@ unidades que ele vê e, sem elas, as de Saída. Clientes (`locais.unidades`) e f
 oferece. Cadastro novo criado com filial escolhida já vem marcado nela.
 Quadro que o filtro esvazia diz por quê e quantos estão sem unidade (`avisarVazioPorUnidade`).
 Clientes e Fornecedores mostram a coluna **Unidade**.
+A janela *Definir unidades* tem busca, caixa *Mostrar* por unidade e *Salvar* no topo; *marcar os sem
+unidade* vale só para o que está à vista.
 
 **Unidade do motorista e do veículo** (22/12/2026): `motoristas.unidades` e `veiculos.unidades` (galpão/filial, pode ser mais de uma).
 No cadastro do usuário as duas listas vêm agrupadas por unidade, com um botão por unidade;

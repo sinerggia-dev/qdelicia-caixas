@@ -17731,22 +17731,35 @@
 
   /* Classificar todos numa tela só, em vez de abrir um cadastro por vez.
      `sugerir` pré-marca quem ainda não tem unidade; só vale depois de Salvar. */
-  function formUnidades(titulo, texto, cadastro, nomeDoItem, acao, sugerir){
+  function formUnidades(titulo, texto, cadastro, nomeDoItem, acao, sugerir, maisBusca){
     var us = unidadesDaCasa();
     var ativos = cadastro.filter(function(x){ return Q.ativo(x.Ativo); }).sort(function(a,b){
       return String(nomeDoItem(a)).localeCompare(String(nomeDoItem(b)),'pt-BR'); });
     modal('<h2>'+titulo+'</h2>'+
       '<p style="font-size:12.5px;color:var(--txt2)">'+texto+'</p>'+
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px">'+
+      '<div style="position:sticky;top:0;z-index:2;background:var(--surface);padding:6px 0 8px;'+
+        'border-bottom:1px solid var(--linha)">'+
+      '<input type="search" id="buscaUn" placeholder="Buscar nesta lista" aria-label="Buscar nesta lista">'+
+      '<select id="verUn" aria-label="Mostrar" style="margin:6px 0">'+
+      [{ ID:'', Nome:'Mostrar todos' }].concat(
+        us.map(function(u){ return { ID:u.ID, Nome:'Só de '+u.Nome }; }),
+        [{ ID:'__sem__', Nome:'Só os sem unidade' }]).map(function(u){
+        return '<option value="'+Q.esc(u.ID)+'">'+Q.esc(u.Nome)+'</option>';
+      }).join('')+'</select>'+
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">'+
+      '<button class="btn" id="fSalvarUn" style="width:auto">Salvar</button>'+
+      '<span id="contaUn" style="font-size:12.5px;color:var(--txt2)"></span></div></div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">'+
       us.map(function(u){
-        return '<button type="button" class="mini acao" data-vazios="'+Q.esc(u.ID)+'">marcar os sem unidade: '+
+        return '<button type="button" class="mini acao" data-vazios="'+Q.esc(u.ID)+'">marcar os sem unidade à vista: '+
           Q.esc(u.Nome)+'</button>';
       }).join('')+'</div>'+
       '<div id="listaUn">'+
       ativos.map(function(x){
         var tem = (x.Unidades||[]).map(String), sugerido = false;
         if (!tem.length && sugerir){ tem = sugerir(x).map(String); sugerido = tem.length > 0; }
-        return '<div data-item="'+Q.esc(x.ID)+'" style="padding:8px 0;border-bottom:1px solid var(--linha)">'+
+        return '<div data-item="'+Q.esc(x.ID)+'" data-busca="'+
+          Q.esc(chato(nomeDoItem(x)+' '+(maisBusca ? maisBusca(x) : '')))+'" style="padding:8px 0;border-bottom:1px solid var(--linha)">'+
           '<b style="font-size:14px">'+Q.esc(nomeDoItem(x))+'</b>'+
           (sugerido?' <span class="tag amarela">sugerido, confira</span>':'')+
           '<div style="display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px">'+
@@ -17755,12 +17768,34 @@
               '<input type="checkbox" value="'+Q.esc(u.ID)+'" style="width:auto;margin:0"'+
               (tem.indexOf(String(u.ID))>=0?' checked':'')+'>'+Q.esc(u.Nome)+'</label>';
           }).join('')+'</div></div>';
-      }).join('')+'</div>'+
-      '<div class="linha-btn"><button class="btn" id="fSalvarUn">Salvar</button></div>');
+      }).join('')+'</div>');
+    var verUn = '';
+    var campo = document.getElementById('buscaUn');
+    /* Só peneira ao digitar ou trocar o botão: marcar uma caixa não faz a linha sumir. */
+    function peneirar(){
+      var termo = chato(campo.value || '').trim(), n = 0, total = 0;
+      document.querySelectorAll('#listaUn [data-item]').forEach(function(div){
+        var marcadas = Array.prototype.map.call(div.querySelectorAll('input:checked'),
+                                                function(c){ return c.value; });
+        var bate = div.getAttribute('data-busca').indexOf(termo) >= 0 &&
+          (!verUn || (verUn === '__sem__' ? !marcadas.length : marcadas.indexOf(verUn) >= 0));
+        div.style.display = bate ? '' : 'none';
+        total++;
+        if (bate) n++;
+      });
+      document.getElementById('contaUn').textContent = 'mostrando ' + n + ' de ' + total;
+    }
+    campo.addEventListener('input', peneirar);
+    document.getElementById('verUn').addEventListener('change', function(){
+      verUn = this.value;
+      peneirar();
+    });
+    peneirar();
     document.querySelectorAll('[data-vazios]').forEach(function(b){
       b.addEventListener('click', function(){
         document.querySelectorAll('#listaUn [data-item]').forEach(function(div){
-          if (div.querySelector('input:checked')) return;
+          /* Só o que está à vista: com a busca aberta, marcar o escondido seria surpresa. */
+          if (div.style.display === 'none' || div.querySelector('input:checked')) return;
           var c = div.querySelector('input[value="'+b.getAttribute('data-vazios')+'"]');
           if (c) c.checked = true;
         });
@@ -17836,6 +17871,10 @@
       function(v){
         var m = MOTORISTAS.filter(function(x){ return String(x.ID)===String(v.MotoristaID); })[0];
         return (m && m.Unidades) || [];
+      },
+      function(v){
+        var m = MOTORISTAS.filter(function(x){ return String(x.ID)===String(v.MotoristaID); })[0];
+        return ((m && m.Nome) || '') + ' ' + (v.Tipo || '');
       });
   }
 
