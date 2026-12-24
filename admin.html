@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=780009e7">
+<link rel="stylesheet" href="styles.css?v=45db7588">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -19371,22 +19371,30 @@
     var L = BASE.ciclosForn || [];
     if (!L.length) return '';
     var dono = BASE.vis.length === 1 ? ' de ' + BASE.vis[0].curto : '';
-    var linhas = L.map(function(x, i){
+    /* O FILTRO DE FORNECEDOR (23/12/2026, a pedido). O índice da cobrança continua sendo o
+       da lista inteira: filtrada, a posição na tela apontaria para a conta de outro. */
+    var ops = L.map(function(x){ return { v: x.fornecedor, t: x.fornecedor }; });
+    var filtro = window.FV ? window.FV.botao('vit_fornecedor', ops, function(){ desenhar(); }, 'Fornecedor') : '';
+    var aviso = window.FV ? window.FV.aviso('vit_fornecedor', ops.length) : '';
+    var linhas = fvFiltra('vit_fornecedor', L, function(x){ return x.fornecedor; }).map(function(x){
+      var i = L.indexOf(x);
       var origens = x.origens || [], destinos = x.destinos || [];
       return '<tr><td><div class="nome">' + esc(x.fornecedor) + '</div>' +
           '<div class="sub">último envio ' + br(x.ultimoEnvio) + '</div>' + botaoCobrar('forn:' + i, 'Enviar cobrança') + '</td>' +
-        '<td class="pu-num" data-r="Enviado por"><div>' + f(somaQ(origens)) + parcelas(origens) + '</div></td>' +
-        '<td class="pu-num" data-r="Voltou para"><div>' + f(somaQ(destinos)) + parcelas(destinos) + '</div></td>' +
-        '<td class="pu-num forte pu-kv' + (x.comEle > 0 ? ' t-ambar' : '') + '" data-r="Ainda com ele">' + sinal(x.comEle) + '</td>' +
+        '<td class="pu-num c-env" data-r="Enviado por"><div>' + f(somaQ(origens)) + parcelas(origens) + '</div></td>' +
+        '<td class="pu-num c-vol" data-r="Voltou para"><div>' + f(somaQ(destinos)) + parcelas(destinos) + '</div></td>' +
+        '<td class="pu-num forte pu-kv' + (x.comEle > 0 ? ' c-pend' : '') + '" data-r="Ainda com ele">' + sinal(x.comEle) + '</td>' +
         '<td class="pu-num" data-r="Última volta">' + (x.ultimaVolta ? br(x.ultimaVolta) : '—') + '</td></tr>';
     }).join('');
     return '<section class="pu-box" data-mod-id="forn" aria-label="Com os fornecedores">' +
       '<div class="pu-box__cab"><div><h3>Com os fornecedores' + esc(dono) + '</h3>' +
         '<span class="s">desde ' + br(BASE.inicio) + ' · quem mandou, para onde voltou e o que ainda está com cada um</span></div>' +
         share('Com os fornecedores') + '</div>' +
+      '<div class="fv-linha">' + filtro + (aviso ? '<span class="fv-aviso">' + esc(aviso) + '</span>' : '') + '</div>' +
+      (!linhas ? '<p class="pu-nota">Nenhum fornecedor marcado no filtro.</p></section>' :
       '<div class="pu-rolar"><table class="pu-tab pu-tab--cartao"><thead><tr><th>Fornecedor</th><th>Enviado por</th>' +
         '<th>Voltou para</th><th>Ainda com ele</th><th>Última volta</th>' +
-        '</tr></thead><tbody>' + linhas + '</tbody></table></div></section>';
+        '</tr></thead><tbody>' + linhas + '</tbody></table></div></section>');
   }
 
   /* ============ A CONTA DE UM SÓ (23/12/2026, a pedido) ============
@@ -19395,14 +19403,17 @@
   function porTipoConta(pares){
     var l = pares.filter(function(p){ return p[1]; });
     if (l.length < 1) return '';
-    return '<p class="pu-fx__sub">Por tipo de caixa</p>' + l.map(function(p){ return conta2(esc(p[0]), p[1]); }).join('');
+    return '<p class="pu-fx__sub">Por tipo de caixa</p>' + l.map(function(p){ return conta2(esc(p[0]) + (p[1] < 0 ? ' · devolvida a mais' : ''), p[1], pend(p[1])); }).join('');
   }
   function registrosConta(titulo, linhas){
     if (!linhas.length) return '';
     return '<p class="pu-fx__sub">' + titulo + '</p><ul class="pu-cob__movs">' + linhas.join('') + '</ul>';
   }
-  function itemConta(m, verbo){
-    return '<li><span class="pu-num">' + (m.dia ? diaSemana(m.dia) + ' ' + br(m.dia) : '') + '</span> ' + verbo +
+  /* Envio em azul, retorno em verde, o que está pendente em vermelho (23/12/2026, a pedido).
+     Saldo negativo não é pendência: voltou mais do que foi. */
+  function pend(v){ return v > 0 ? 'c-pend' : ''; }
+  function itemConta(m, verbo, cor){
+    return '<li class="' + cor + '"><span class="pu-num">' + (m.dia ? diaSemana(m.dia) + ' ' + br(m.dia) : '') + '</span> ' + verbo +
       ' <b class="pu-num">' + f(m.q) + '</b> ' + esc(m.tipo) + ' <small>' + esc(m.registro) + '</small></li>';
   }
   function contaDe(chave){
@@ -19410,12 +19421,13 @@
     if (p[0] === 'forn'){
       var x = (BASE.ciclosForn || [])[+p[1]]; if (!x) return null;
       return { nome: x.fornecedor, sub: 'fornecedor', corpo:
-        x.origens.map(function(o){ return conta2('Enviado por ' + esc(o.nome), o.q); }).join('') +
-        x.destinos.map(function(o){ return conta2('Voltou para ' + esc(o.nome), o.q); }).join('') +
-        conta2('Ainda com você', x.comEle, 'total') +
+        x.origens.map(function(o){ return conta2('Enviado por ' + esc(o.nome), o.q, 'c-env'); }).join('') +
+        x.destinos.map(function(o){ return conta2('Voltou para ' + esc(o.nome), o.q, 'c-vol'); }).join('') +
+        conta2('Ainda com você', x.comEle, 'total ' + pend(x.comEle)) +
         porTipoConta(Object.keys(x.porTipo).map(function(t){ return [t, x.porTipo[t]]; })) +
         registrosConta('Últimos registros', x.movimentos.map(function(m){
-          return itemConta(m, (m.sentido === 'enviou' ? esc(m.casa) + ' enviou' : 'Voltou para ' + esc(m.casa))); })) };
+          return itemConta(m, (m.sentido === 'enviou' ? esc(m.casa) + ' enviou' : 'Voltou para ' + esc(m.casa)),
+            m.sentido === 'enviou' ? 'c-env' : 'c-vol'); })) };
     }
     var u = A && A.unidades.filter(function(y){ return String(y.id) === p[1]; })[0]; if (!u) return null;
     function tiposDe(porTipo){ return Object.keys(porTipo).map(function(t){ return [t, porTipo[t].hoje]; }); }
@@ -19423,26 +19435,27 @@
       var s = somaTipos(u.porTipo, null);
       var VERBO = { recebeu: 'Recebeu', devolveu: 'Devolveu à Matriz', fornecedor: 'Enviou ao fornecedor', outros: 'Enviou a outros' };
       return { nome: u.nome, sub: 'filial · somado desde ' + br(u.desde), corpo:
-        conta2('Recebeu da Matriz', s.deMatriz) + (s.deOutros ? conta2('Recebeu de outros', s.deOutros) : '') +
-        conta2('Devolveu à Matriz', s.paraMatriz) +
-        (s.paraFornecedor ? conta2('Enviou ao fornecedor', s.paraFornecedor) : '') +
-        (s.paraOutros ? conta2('Enviou a outros', s.paraOutros) : '') +
+        conta2('Recebeu da Matriz', s.deMatriz, 'c-env') + (s.deOutros ? conta2('Recebeu de outros', s.deOutros, 'c-env') : '') +
+        conta2('Devolveu à Matriz', s.paraMatriz, 'c-vol') +
+        (s.paraFornecedor ? conta2('Enviou ao fornecedor', s.paraFornecedor, 'c-vol') : '') +
+        (s.paraOutros ? conta2('Enviou a outros', s.paraOutros, 'c-vol') : '') +
         (s.ajustes ? conta2('Ajustes e perdas', s.ajustes) : '') +
-        conta2('Deve hoje', s.hoje, 'total') +
+        conta2('Deve hoje', s.hoje, 'total ' + pend(s.hoje)) +
         (s.atrasadas > 0 ? '<p class="pu-fx__nota t-verm"><b class="pu-num">' + f(s.atrasadas) + '</b> há mais de ' + A.prazo + ' dias.</p>' : '') +
         porTipoConta(tiposDe(u.porTipo)) +
-        registrosConta('Movimentações dos últimos ' + A.periodo + ' dias', u.movimentos.map(function(m){ return itemConta(m, VERBO[m.sentido]); })) };
+        registrosConta('Movimentações dos últimos ' + A.periodo + ' dias', u.movimentos.map(function(m){ return itemConta(m, VERBO[m.sentido], m.sentido === 'recebeu' ? 'c-env' : 'c-vol'); })) };
     }
     var c = u.linhas.filter(function(y){ return y.tipo === 'cliente' && String(y.id) === p[2]; })[0]; if (!c) return null;
     var k = somaTipos(c.porTipo, null);
     return { nome: c.nome, sub: 'cliente de ' + u.nome + ' · somado desde ' + br(u.desde), corpo:
-      conta2('Você recebeu', k.entregue) + conta2('Você devolveu', k.recolhido) +
+      conta2('Você recebeu', k.entregue, 'c-env') + conta2('Você devolveu', k.recolhido, 'c-vol') +
       (k.ajustes ? conta2('Ajustes', k.ajustes) : '') +
-      conta2('Ainda com você', k.hoje, 'total') +
+      conta2('Ainda com você', k.hoje, 'total ' + pend(k.hoje)) +
       (k.atrasadas > 0 ? '<p class="pu-fx__nota t-verm"><b class="pu-num">' + f(k.atrasadas) + '</b> há mais de ' + A.prazo + ' dias.</p>' : '') +
       porTipoConta(tiposDe(c.porTipo)) +
       registrosConta('Movimentações dos últimos ' + A.periodo + ' dias', c.movimentos.map(function(m){
-        return itemConta(m, m.sentido === 'entregou' ? 'Você recebeu' : 'Você devolveu'); })) };
+        return itemConta(m, m.sentido === 'entregou' ? 'Você recebeu' : 'Você devolveu',
+          m.sentido === 'entregou' ? 'c-env' : 'c-vol'); })) };
   }
   function cobrar(btn){
     var d = contaDe(btn.getAttribute('data-pu-cobrar')); if (!d) return;

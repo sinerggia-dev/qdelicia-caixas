@@ -304,6 +304,9 @@ ele. Rota `ciclosFornecedor` → `L.cicloFornecedores`, unidades do cadastro, op
 *Enviado por* e cada destino em *Voltou para* (Matriz primeiro). Um botão de cobrança em cada
 fornecedor, na filial e dentro de cada cliente gera a imagem só daquela conta (`contaDe`/`cobrar`,
 no `admin.html`), completa, sem o filtro de tipo e sem nomes de outros devedores.
+Cores (a pedido): envio azul (`c-env`), retorno verde (`c-vol`), pendência vermelha (`c-pend`);
+saldo negativo fica neutro, como *devolvida a mais*. O quadro tem filtro *Fornecedor* (`FV`,
+`vit_fornecedor`).
 
 ## Backup (03/12/2026, a pedido)
 

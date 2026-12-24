@@ -4976,6 +4976,8 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-per{margin-top:auto;padding-top:6px;font-size:11px;color:var(--txt3)}
 .pu-cobrar{width:auto;margin:6px 12px;white-space:nowrap;font-size:13px}
 .pu-tab .nome ~ .pu-cobrar{margin-left:0}
+.pu-box .c-env{color:var(--marca-txt)} .pu-box .c-vol{color:var(--verde)} .pu-box .c-pend{color:var(--vermelho)}
+.c-env .pu-parc,.c-vol .pu-parc{color:inherit}
 .pu-parc{display:block;font-size:12px;font-weight:400;color:var(--txt2)}
 .pu-cob{position:absolute;left:-10000px;top:0;width:440px}
 .pu-cob__movs{margin:4px 12px 10px;padding:0;list-style:none;font-size:13px}
