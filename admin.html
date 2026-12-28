@@ -17701,6 +17701,7 @@
       /* Vazio quer dizer "todas": a Matriz precisa ver a operação inteira. */
       fUnidades: matriz ? [] : [String(alvo)],
       fAjustes:  [String(alvo)],
+      fAlterarEm: [String(alvo)],
       fSaidas:   [String(alvo)],
       fDestinos: ids(rotas.concat(fornecedores, outras)),
       fRetornos: ids(rotas.concat(matriz ? outras : []))
@@ -17718,7 +17719,7 @@
         return '<button type="button" class="mini acao" data-vincular="'+Q.esc(u.ID)+'">'+Q.esc(u.Nome)+'</button>';
       }).join('')+'</div>'+
       '<p style="font-size:12.5px;color:var(--txt2);margin:0 0 6px">Troca as marcas de unidades '+
-      'vistas, ajustes, saída, destino, retorno, fornecedores, motoristas e veículos pelas da unidade. '+
+      'vistas e alteradas, ajustes, saída, destino, retorno, fornecedores, motoristas e veículos pelas da unidade. '+
       'Confira e salve.</p>'+
       '<p style="font-size:12.5px;color:var(--ambar-forte);margin:0 0 12px" id="fVinculoNota" hidden></p>';
   }
@@ -18567,6 +18568,14 @@
         'Nada marcado = <b>nenhuma</b>: ela só lança. Marcar libera o botão; a <b>senha</b> '+
         'de cada operação continua sendo pedida por cima. Cancelar tira do saldo e deixa '+
         'no histórico; excluir manda para a lixeira.</p>'+
+      caixaLocais('fAlterarEm', 'De quais unidades ela altera os lançamentos',
+                  locaisPorUnidade(Q.ordenarLocais(((DADOS && DADOS.locais) || []).filter(function(l){
+          var tp = String(l.Tipo || '').toUpperCase();
+          return tp === 'GALPAO' || tp === 'FILIAL';
+        }))), u.AlterarEm, 'Nenhuma unidade cadastrada ainda.')+
+      '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
+        'Vale para corrigir, cancelar e excluir. Nada marcado = <b>nenhuma</b>. Só a filial '+
+        'marcada: ela não mexe na remessa que a Matriz enviou. <b>Admin altera todas</b>.</p>'+
       '<i data-bloco="painel" hidden></i>'+
       botoesDeUnidade('fUsuariosVistos', usuariosPorUnidade(), 'usuários', 'Usuários')+
       caixaLocais('fUsuariosVistos', 'De quem ela vê os lançamentos',
@@ -18819,7 +18828,7 @@
       var veLanc = ativo && verLanc.value === 'SIM';
       verLanc.disabled = !ativo;
 
-      var quadros = ['fAbas','fOperacoes','fAcoes','fAjustes','fSaidas','fDestinos','fRetornos',
+      var quadros = ['fAbas','fOperacoes','fAcoes','fAlterarEm','fAjustes','fSaidas','fDestinos','fRetornos',
                      'fTiposCaixa','fMotoristas','fFornecedores','fUsuariosVistos','fUnidades'];
       quadros.forEach(function(q){
         var box = document.getElementById(q);
@@ -19003,6 +19012,7 @@
         AcessoPainel:(document.getElementById('fPainel').value === 'NAO' ? 'NAO' : 'SIM'),
         VerLancamentos:document.getElementById('fVerLanc').value,
         Acoes:lerMarcados('fAcoes'),
+        AlterarEm:lerMarcados('fAlterarEm'),
         UsuariosVistos:lerMarcados('fUsuariosVistos'),
         Saidas:lerMarcados('fSaidas'), Destinos:lerMarcados('fDestinos'),
         Retornos:lerMarcados('fRetornos'),

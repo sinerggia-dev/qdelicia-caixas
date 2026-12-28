@@ -1664,11 +1664,12 @@ function barraAcao(usuarios, quem, id) {
       'administrador, no seu cadastro.' };
 }
 
-/* A FILIAL SÓ CANCELA E EXCLUI O QUE É DA UNIDADE DELA (28/12/2026, a pedido). Vale para quem
- * tem unidades marcadas e nenhuma é a Matriz; ADMIN e Matriz seguem como antes.
- * "Da unidade": o que ela manda a cliente, fornecedor ou rota e o que recebe deles. Entre duas
- * casas nossas, a carga é de quem ENVIOU e lançou: senão a filial apagaria a remessa que a Matriz
- * mandou (e a dívida dela junto). Ajuste e perda, só os que a própria pessoa lançou. */
+/* CADA PESSOA SÓ ALTERA LANÇAMENTOS DAS UNIDADES MARCADAS (28/12/2026, a pedido). Vale para
+ * corrigir, desfazer correção, cancelar e excluir. A lista é `AlterarEm`, no cadastro; nada
+ * marcado = nenhuma; ADMIN pode sempre. Banco sem a coluna (`AlterarEm` ausente) usa as unidades
+ * vistas, e sem elas ou com a Matriz, todas.
+ * Entre duas casas, a carga é de quem ENVIOU e lançou: senão a filial mudaria a remessa que a
+ * Matriz mandou (e a dívida dela junto). Quem tem a Matriz marcada altera o que toca a Matriz. */
 function barraUnidade(dados, mov, quem) {
   var eu = acharUsuario(dados.usuarios, quem);
   if (!mov || !eu || ehAdministrador(eu)) return null;
@@ -1683,22 +1684,35 @@ function barraUnidade(dados, mov, quem) {
     return !!l && (l.Tipo === 'FILIAL' || l.Tipo === 'GALPAO');
   }
   function unidades(u) { return (u && Array.isArray(u.Unidades) ? u.Unidades : []).map(String); }
-  var minhas = unidades(eu);
-  if (!minhas.length || minhas.some(matriz)) return null;
+  var minhas;
+  if (Array.isArray(eu.AlterarEm)) minhas = eu.AlterarEm.map(String);
+  else {
+    var vistas = unidades(eu);
+    if (!vistas.length || vistas.some(matriz)) return null;
+    minhas = vistas;
+  }
+  var temMatriz = minhas.some(matriz);
+  function minha(id) { return minhas.indexOf(id) >= 0; }
   var de = String(mov.OrigemID || ''), para = String(mov.DestinoID || '');
   var proprio = String(mov.UsuarioID) === String(eu.ID);
+  var naMatriz = temMatriz && (matriz(de) || matriz(para));
   var pode;
   if (mov.Tipo === 'AJUSTE' || mov.Tipo === 'PERDA') {
-    pode = proprio && (minhas.indexOf(de) >= 0 || minhas.indexOf(para) >= 0);
-  } else if (minhas.indexOf(de) >= 0) {
+    pode = (minha(de) || minha(para)) && (proprio || temMatriz);
+  } else if (naMatriz) {
+    pode = true;
+  } else if (!casa(de) && !casa(para)) {
+    pode = temMatriz || (proprio && minhas.length > 0);
+  } else if (minha(de)) {
     var autor = unidades(acharUsuario(dados.usuarios, mov.UsuarioID));
     pode = !casa(para) || proprio || (autor.indexOf(de) >= 0 && !autor.some(matriz));
   } else {
-    pode = minhas.indexOf(para) >= 0 && !casa(de);
+    pode = minha(para) && !casa(de);
   }
   if (pode) return null;
   return { ok: false, semPermissao: true,
-    erro: 'Este lançamento não é da sua unidade. Quem cancela ou exclui é quem enviou a carga ou a Matriz.' };
+    erro: 'Este lançamento não é de uma unidade que você pode alterar. Quem altera é quem ' +
+      'enviou a carga ou a Matriz.' };
 }
 
 /* Os dois nomes de antes, que o resto do codigo e os testes ja' usam. */
@@ -5017,6 +5031,7 @@ function usuariosPublicos(usuarios) {
       Operacoes: Array.isArray(u.Operacoes) ? u.Operacoes : [],
       Ajustes: Array.isArray(u.Ajustes) ? u.Ajustes : [],
       Unidades: Array.isArray(u.Unidades) ? u.Unidades : [],
+      AlterarEm: Array.isArray(u.AlterarEm) ? u.AlterarEm : [],
       Abas: Array.isArray(u.Abas) ? u.Abas : []
     };
   });

@@ -5037,7 +5037,7 @@ console.log('\n== ciclo da carga: Enviada, Parcial, Devolvida ==');
       Saidas: ['a'], Destinos: ['b'], Retornos: ['r'],
       TiposCaixa: ['c'], Motoristas: ['d'],
       Veiculos: ['V1'], Fornecedores: ['F1'],
-      Operacoes: ['SAIDA'], Abas: ['pgPainel'], Ajustes: ['L1'], Unidades: ['L1'],
+      Operacoes: ['SAIDA'], Abas: ['pgPainel'], Ajustes: ['L1'], Unidades: ['L1'], AlterarEm: ['L1'],
       Acoes: ['corrigir'],
       SoProprios: true
     }])[0];
@@ -8561,6 +8561,14 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok(!pode('ed', 'N', 'K', 'mz') && !pode('ed', 'M', 'N', 'mz'), 'outra unidade: não');
   ok(!pode('ed', '', 'C', 'mz', 'AJUSTE') && pode('ed', '', 'C', 'ed', 'AJUSTE'), 'ajuste: só o próprio');
   ok(pode('mz', 'M', 'C', 'mz') && pode('sem', 'M', 'N', 'mz') && pode('ad', 'M', 'N', 'mz'), 'Matriz, sem unidade e Admin seguem como antes');
+  dados.usuarios.push({ ID: 'cf', Perfil: 'Gerente', Unidades: ['C'], AlterarEm: [] },
+    { ID: 'mc', Perfil: 'Gerente', Unidades: ['C'], AlterarEm: ['M', 'C', 'N'] },
+    { ID: 'so', Perfil: 'Gerente', Unidades: [], AlterarEm: ['C'] },
+    { ID: 'm1', Perfil: 'Gerente', Unidades: [], AlterarEm: ['M'] });
+  ok(!pode('cf', 'C', 'K', 'cf'), 'nada marcado em alterar: nada, nem o próprio');
+  ok(pode('mc', 'M', 'C', 'mz') && pode('mc', 'N', 'K', 'mz'), 'todas marcadas: altera todas');
+  ok(!pode('so', 'M', 'C', 'mz') && pode('so', 'C', 'K', 'mz') && !pode('so', 'N', 'K', 'mz'), 'só o Ceasa marcado, mesmo vendo tudo: só o que é dele');
+  ok(pode('m1', 'M', 'C', 'mz') && !pode('m1', 'C', 'K', 'mz'), 'só a Matriz: não mexe no cliente da filial');
   const semQuem = await POST({ acao: 'cancelarRegistro', registro: 'R-nao-existe', motivo: 'x' });
   ok(!semQuem.ok, 'registro inexistente não cancela nada', semQuem);
 }
