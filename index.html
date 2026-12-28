@@ -2955,7 +2955,7 @@
         return '<div class="item">'+
           '<span>'+Q.esc(l.caixa)+' <small>declarado '+Q.num(l.declarado)+'</small></span>'+
           '<input type="number" inputmode="numeric" min="0" step="1" '+
-            'id="cf_'+i+'_'+j+'" value="'+Q.num(l.declarado)+'" '+
+            'id="cf_'+i+'_'+j+'" value="'+(Number(l.declarado)||0)+'" '+
             'aria-label="Contado de '+Q.esc(l.caixa)+'">'+
           '</div>';
       }).join('');
