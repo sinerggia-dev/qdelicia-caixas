@@ -1842,3 +1842,5 @@ Além dos marcados no cadastro, a tela soma os motoristas e placas das cargas do
 entre a Matriz e a filial escolhida, ida ou volta (`L.trajetoDaMatriz`, em `saldoLocais.trajeto`;
 `trajetoNaDevolucao` no app). É uma exceção ao *marcar é conceder*, só nessa tela. Motorista que
 nunca fez o trajeto ainda precisa de marca. Só na tela.
+A carga lançada numa **rota ligada à filial** em *Definir unidades* (a rota Recife para o Ceasa) também
+conta. Rota sem unidade não conta.

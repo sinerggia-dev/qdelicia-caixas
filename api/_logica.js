@@ -1026,20 +1026,29 @@ function trajetoDaMatriz(locais, movs, agora) {
   var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
   function matriz(l) { return !!l && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || '')); }
   function filial(l) { return !!l && l.Tipo === 'FILIAL' && !matriz(l); }
+  /* A rota ligada à filial em Definir unidades vale como a filial: a carga para o Ceasa
+   * também é lançada na rota Recife. */
+  function casasDe(l) {
+    if (filial(l)) return [String(l.ID)];
+    if (!l || l.Tipo !== 'ROTA') return [];
+    return [].concat(l.Unidades || []).map(String).filter(function (id) { return filial(porId[id]); });
+  }
   var desde = (agora || new Date()).getTime() - DIAS_DO_TRAJETO * 86400000;
   var saida = {}, visto = {};
   naoCancelados(movs).forEach(function (m) {
     if (m.Declaracao || m.ExcluidoEm || !m.DataRef || data(m.DataRef).getTime() < desde) return;
     var de = porId[String(m.OrigemID)], para = porId[String(m.DestinoID)];
-    var f = matriz(de) && filial(para) ? para : filial(de) && matriz(para) ? de : null;
+    var casas = matriz(de) ? casasDe(para) : matriz(para) ? casasDe(de) : [];
     var nome = String(m.Motorista || '').trim();
-    if (!f || !nome) return;
+    if (!casas.length || !nome) return;
     var placa = String(m.Veiculo || '').trim();
-    var chave = [f.ID, nome, placa].join('|');
-    if (visto[chave]) return;
-    visto[chave] = true;
-    (saida[f.ID] = saida[f.ID] || []).push({ motorista: nome,
-      completo: String(m.MotoristaNome || '').trim(), veiculo: placa });
+    casas.forEach(function (id) {
+      var chave = [id, nome, placa].join('|');
+      if (visto[chave]) return;
+      visto[chave] = true;
+      (saida[id] = saida[id] || []).push({ motorista: nome,
+        completo: String(m.MotoristaNome || '').trim(), veiculo: placa });
+    });
   });
   return saida;
 }

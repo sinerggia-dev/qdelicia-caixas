@@ -659,6 +659,12 @@ async function main() {
       em('M', 'F', 'Antigo', 'DDD', '2026-08-01')], new Date('2026-12-28T12:00:00Z'));
     ok(Object.keys(t).join() === 'F' && t.F.map((x) => x.motorista + '/' + x.veiculo).join() === 'Ida/AAA,Volta/',
       'entram os da ida e da volta, sem repetir; cliente, cancelado e antigo ficam de fora', t);
+    const comRota = ls.concat([{ ID: 'R', Tipo: 'ROTA', Nome: 'Recife', Unidades: ['F'] },
+                               { ID: 'S', Tipo: 'ROTA', Nome: 'Solta' }]);
+    const tr = La.trajetoDaMatriz(comRota, [em('M', 'R', 'PelaRota', 'EEE', '2026-12-22'),
+      em('M', 'S', 'DeOutra', 'FFF', '2026-12-22')], new Date('2026-12-28T12:00:00Z'));
+    ok(Object.keys(tr).join() === 'F' && tr.F.map((x) => x.motorista).join() === 'PelaRota',
+      'carga na rota ligada a filial conta como a filial; rota sem unidade nao conta', tr);
   }
   ok(La.acoesDe({ PodeCorrigir: true }).join() === 'corrigir,corrigirCarga,restaurar' &&
      La.acoesDe({ PodeCorrigir: false }).length === 0 &&
