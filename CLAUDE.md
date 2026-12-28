@@ -1800,3 +1800,13 @@ a soma até ele e **substitui** as quantidades. Só com dado recém-buscado. O `
 perna filial → Matriz, `L.avisosDevolucao` avisa devolução da mesma filial nas últimas 24h ainda não
 conferida (com quem lançou) e quantidade acima do saldo. Alerta, nunca tranca; sem rede não há aviso.
 A resposta não é reaproveitada no toque seguinte, e **Preencher** busca os pendentes de novo.
+
+## Suspeitos de duplicidade (28/12/2026, a pedido)
+
+Botão **Suspeitos (N)** em *Lançamentos*, só para quem tem a operação **Revisar duplicados**
+(`DUPLICADOS`; ADMIN sempre). `L.suspeitosDuplicidade`: mesma origem, destino, data e quantidades
+por tipo, nos últimos 30 dias, seja Saída ou Retorno, com ou sem fornecedor. Mesmo motorista e até
+30 min = *muito suspeito*. **Aponta, não afirma.** *Cancelar* usa a rota e a marca de sempre;
+*Não é duplicado* (`liberarDuplicado`) grava quem e quando na `config` (chave `dup:R1|R2`, sem
+migração, fora do `dados` público). Quem lançou um dos dois não libera (ADMIN libera).
+

@@ -4005,6 +4005,17 @@ a.chip{text-decoration:none;display:inline-flex;align-items:center}
   background:var(--surface);color:var(--txt);font:inherit;font-weight:600;cursor:pointer}
 .filtro-un__b.ativa{background:var(--brand);border-color:var(--brand);color:var(--sobre-brand)}
 
+.btn-susp{min-height:44px;padding:8px 16px;margin:0 0 10px;border-radius:999px;border:1px solid var(--linha);
+  background:var(--surface);color:var(--txt);font:inherit;font-weight:700;cursor:pointer}
+.btn-susp.tem{border-color:var(--ambar);color:var(--ambar)}
+.susp{border:1px solid var(--linha);border-left:5px solid var(--ambar);border-radius:10px;padding:12px;margin:0 0 12px}
+.susp.muito{border-left-color:var(--vermelho)}
+.susp.muito .susp-cab b{color:var(--vermelho)}
+.susp-cab{margin-bottom:8px}
+.susp-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px}
+.susp-lado{background:var(--surface-2);border-radius:8px;padding:10px}
+.susp-lado small{display:block;color:var(--txt2)}
+.susp .susp-lado button.btn,.susp>button.btn{width:auto;margin:8px 0 0;font-size:13px}
 .pend-envio{margin-bottom:12px}
 .pend-envio h3{margin:0 0 8px;font-size:15px}
 .pend-dia{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--linha)}

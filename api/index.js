@@ -212,6 +212,12 @@ async function rotaGet(p) {
                    L.acharUsuario(d.usuarios, p.quem)).movimentos,
                  d.locais, d.tipos, d.usuarios,
                  Object.assign({}, p, { inicio: inicio })) };
+    /* Falha fechada: sem a marca, lista vazia. Calculado sobre o livro dela INTEIRO (o par pode
+       ter sido lançado por quem ela não vê), recortado pelas unidades que ela vê. */
+    case 'suspeitos':
+      var euDup = L.acharUsuario(d.usuarios, p.quem);
+      if (!L.podeRevisarDuplicados(euDup)) return { ok: true, pode: false, pares: [] };
+      return { ok: true, pode: true, pares: suspeitosDe(d, euDup) };
     case 'saldoLocais':
       var dSaldo = L.recorteTeste(d, p.teste);
       var p2 = L.painel(dSaldo, null, { de: p.de, ate: p.ate });
@@ -507,6 +513,7 @@ async function rotaPost(p) {
   if (acao === 'documento') return await documento(p);
   if (acao === 'backup') return await backup(p);
   if (acao === 'cancelar') return await cancelar(p);
+  if (acao === 'liberarDuplicado') return await liberarDuplicado(p);
   if (acao === 'descancelar') return await descancelar(p);
   if (acao === 'corrigir') return await corrigir(p);
   if (acao === 'restaurarCorrecao') return await restaurarCorrecao(p);
@@ -1681,6 +1688,30 @@ async function descancelar(p) {
   return { ok: true, descancelado: true };
 }
 
+function suspeitosDe(d, eu) {
+  var admin = String((eu || {}).Perfil || '').trim().toUpperCase() === 'ADMIN';
+  var casas = (admin ? [] : (eu.Unidades || [])).map(String);
+  return L.suspeitosDuplicidade(Object.assign({}, d, { movimentos: L.recorteBases(d, eu).movimentos }), d.config)
+    .filter(function (x) {
+      return !casas.length || casas.indexOf(x.a.origemId) >= 0 || casas.indexOf(x.a.destinoId) >= 0;
+    });
+}
+
+/* "Não é duplicado": fica gravado quem liberou e quando. Quem lançou não libera o próprio. */
+async function liberarDuplicado(p) {
+  var d = await db.carregarTudo();
+  var eu = L.acharUsuario(d.usuarios, p.usuarioId);
+  if (!L.podeRevisarDuplicados(eu)) return { ok: false, erro: 'Seu cadastro não revisa duplicados.' };
+  var par = suspeitosDe(d, eu).filter(function (x) { return x.chave === String(p.chave || ''); })[0];
+  if (!par) return { ok: false, erro: 'Este aviso já não existe. Atualize a tela.' };
+  var admin = String(eu.Perfil || '').trim().toUpperCase() === 'ADMIN';
+  if (!admin && (par.a.quemId === String(eu.ID) || par.b.quemId === String(eu.ID))) {
+    return { ok: false, erro: 'Você lançou um dos dois. Peça a outra pessoa para liberar.' };
+  }
+  await db.salvarConfig(par.chave, JSON.stringify({ por: String(eu.ID), em: new Date().toISOString() }));
+  return { ok: true };
+}
+
 async function cancelar(p) {
   var d = await db.carregarTudo();
   var mov = d.movimentos.filter(function (m) { return String(m.ID) === String(p.id || ''); })[0];
@@ -2145,7 +2176,7 @@ function senhaDeOperacoesTrocada(config) {
 function configPublica(config) {
   var fora = {};
   Object.keys(config || {}).forEach(function (k) {
-    if (/senha|token|chave|secret/i.test(k)) return;
+    if (/senha|token|chave|secret|^dup:/i.test(k)) return;
     fora[k] = config[k];
   });
   return fora;

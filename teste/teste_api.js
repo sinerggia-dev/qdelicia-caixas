@@ -4034,8 +4034,8 @@ console.log('\n== quem lanca saida, quem lanca retorno ==');
 
   /* A lista de operações mora num lugar só: o formulário do cadastro, as abas e a recusa
      na gravação leem a MESMA. Duas cópias divergiriam no primeiro nome novo. */
-  ok(F.OPERACOES.length === 5 &&
-     F.OPERACOES.map((o) => o.ID).join(',') === 'SAIDA,RETORNO,DEVOLVER,ENTRADA,FORN_FILIAL',
+  ok(F.OPERACOES.length === 6 &&
+     F.OPERACOES.map((o) => o.ID).join(',') === 'SAIDA,RETORNO,DEVOLVER,ENTRADA,DUPLICADOS,FORN_FILIAL',
     'a lista servida ao formulário é a mesma que a regra usa', F.OPERACOES);
 }
 
@@ -8503,6 +8503,31 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
     'caixa reusada em nova entrega: o pendente não passa do saldo, cortando o mais antigo', r);
   const g = await GET({ acao: 'saldoLocais' });
   ok(g.ok && typeof g.painel.pendentes === 'object', 'saldoLocais manda os pendentes');
+}
+
+{
+  console.log('\n== suspeitos de duplicidade ==');
+  const Ls = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const agora = new Date('2026-12-28T18:00:00Z');
+  const mv = (id, reg, mais) => Object.assign({ ID: id, Registro: reg, Tipo: 'DEVOLUCAO', OrigemID: 'F', DestinoID: 'M',
+    TipoCaixaID: 'P', Qtd: 292, Motorista: 'Luciano', UsuarioID: 'u', DataRef: new Date('2026-12-26T12:00:00Z'),
+    DataHora: new Date('2026-12-26T20:32:00Z') }, mais || {});
+  const roda = (movs, lib) => Ls.suspeitosDuplicidade({ movimentos: movs, locais: [{ ID: 'F', Nome: 'Ceasa' }, { ID: 'M', Nome: 'Matriz' }],
+    tipos: [{ ID: 'P', Nome: 'CX P' }], usuarios: [{ ID: 'u', Nome: 'Breno' }] }, lib || {}, 30, agora);
+  let r = roda([mv('1', 'R1', { Fornecedor: 'Adilson' }), mv('2', 'R2', { Tipo: 'SAIDA' })]);
+  ok(r.length === 1 && r[0].nivel === 'muito', 'mesma carga, um com fornecedor e outro como saída: muito suspeito', r);
+  ok(roda([mv('1', 'R1'), mv('2', 'R2', { Motorista: 'Outro' })])[0].nivel === 'conferir', 'outro motorista: só conferir');
+  ok(roda([mv('1', 'R1'), mv('2', 'R2', { Qtd: 290 })]).length === 0, 'quantidade diferente não marca');
+  ok(roda([mv('1', 'R1'), mv('2', 'R2', { DataRef: new Date('2026-12-27T12:00:00Z') })]).length === 0, 'outro dia não marca');
+  ok(roda([mv('1', 'R1'), mv('2', 'R2', { Cancelado: true })]).length === 0, 'cancelado não marca');
+  ok(roda([mv('1', 'R1'), mv('2', 'R1')]).length === 0, 'linhas do mesmo registro não são par');
+  ok(roda([mv('1', 'R1'), mv('2', 'R2')], { 'dup:R1|R2': '{}' }).length === 0, 'liberado some');
+  ok(!Ls.podeRevisarDuplicados({ Perfil: 'Gerente', Operacoes: ['ENTRADA'] }) &&
+     Ls.podeRevisarDuplicados({ Perfil: 'Gestor', Operacoes: ['DUPLICADOS'] }), 'vale a marca, não o cargo');
+  const semMarca = await GET({ acao: 'suspeitos', quem: 'ninguem' });
+  ok(semMarca.ok && semMarca.pode === false && !semMarca.pares.length, 'sem a marca não recebe nada', semMarca);
+  const nao = await POST({ acao: 'liberarDuplicado', chave: 'dup:x|y', usuarioId: 'ninguem' });
+  ok(!nao.ok, 'sem a marca não libera', nao);
 }
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');

@@ -115,6 +115,8 @@ var OPERACOES = [
   { ID: 'DEVOLVER', Nome: 'Devolver à Matriz (precisa de Saída)', Tipos: [] },
   /* Sem tipos: nao lanca carga, so' confere a que chegou. */
   { ID: 'ENTRADA', Nome: 'Entrada (conferir a chegada)', Tipos: [] },
+  /* Sem tipos: e' um botao de Lancamentos. */
+  { ID: 'DUPLICADOS', Nome: 'Revisar duplicados (lançamentos repetidos)', Tipos: [] },
   /* Sem tipos: e' um campo da Saida e do Retorno, nao um lancamento. */
   { ID: 'FORN_FILIAL', Nome: 'Fornecedor Filial (informar de quem é a carga)', Tipos: [] }
 ];
@@ -1055,6 +1057,63 @@ function pendentesDevolucao(locais, movs) {
     if (lista.length) saida[f] = lista;
   });
   return saida;
+}
+
+/* SUSPEITOS DE DUPLICIDADE (28/12/2026, a pedido). Dois registros com a mesma origem, o
+ * mesmo destino, a mesma data e as mesmas quantidades por tipo, seja Saída ou Retorno, com ou
+ * sem fornecedor. APONTA, não afirma: duas cargas iguais no dia existem. 'muito' = mesmo
+ * motorista e lançados com até 30 minutos. `liberados` é a config: a chave 'dup:A|B' é o par
+ * que alguém conferiu e disse que não é repetido. */
+function podeRevisarDuplicados(u) {
+  if (!u) return false;
+  if (String(u.Perfil || '').trim().toUpperCase() === 'ADMIN') return true;
+  return Array.isArray(u.Operacoes) && u.Operacoes.map(String).indexOf('DUPLICADOS') >= 0;
+}
+function chaveDuplicado(a, b) { return 'dup:' + [String(a), String(b)].sort().join('|'); }
+function suspeitosDuplicidade(dados, liberados, dias, agora) {
+  var desde = String(iso(new Date((agora || new Date()).getTime() - (dias || 30) * 864e5))).slice(0, 10);
+  var locais = mapaNomes(dados.locais || []), tipos = mapaNomes(dados.tipos || []);
+  var gente = mapaNomes(dados.usuarios || []);
+  var cargas = {};
+  naoCancelados(dados.movimentos || []).forEach(function (m) {
+    if (m.Teste || m.Declaracao || !sentidoDoMovimento(m.Tipo) || !m.DataRef) return;
+    var dia = String(iso(data(m.DataRef))).slice(0, 10);
+    if (dia < desde) return;
+    var reg = String(m.Registro || loteDo(m));
+    var k = [reg, m.OrigemID, m.DestinoID, dia].join('~');
+    var c = cargas[k] = cargas[k] || { registro: reg, ids: [], origemId: String(m.OrigemID),
+      destinoId: String(m.DestinoID), origem: nome(locais, m.OrigemID), destino: nome(locais, m.DestinoID),
+      dia: dia, hora: new Date(m.DataHora || m.DataRef).getTime(), sentido: sentidoDoMovimento(m.Tipo),
+      motorista: String(m.Motorista || '').trim(), quemId: String(m.UsuarioID || ''),
+      quem: nome(gente, m.UsuarioID), fornecedor: String(m.Fornecedor || '').trim(), porTipo: {}, total: 0 };
+    var t = nome(tipos, m.TipoCaixaID);
+    c.ids.push(String(m.ID));
+    c.porTipo[t] = (c.porTipo[t] || 0) + (Number(m.Qtd) || 0);
+    c.total += Number(m.Qtd) || 0;
+  });
+  var grupos = {};
+  Object.keys(cargas).forEach(function (k) {
+    var c = cargas[k];
+    var igual = [c.origemId, c.destinoId, c.dia].concat(Object.keys(c.porTipo).sort().map(function (t) {
+      return t + ':' + c.porTipo[t];
+    })).join('~');
+    (grupos[igual] = grupos[igual] || []).push(c);
+  });
+  var pares = [];
+  Object.keys(grupos).forEach(function (g) {
+    var v = grupos[g].sort(function (a, b) { return a.hora - b.hora; });
+    for (var i = 0; i < v.length; i++) {
+      for (var j = i + 1; j < v.length; j++) {
+        var a = v[i], b = v[j], chave = chaveDuplicado(a.registro, b.registro);
+        if (a.registro === b.registro || (liberados || {})[chave]) continue;
+        var muito = !!a.motorista && a.motorista === b.motorista && Math.abs(b.hora - a.hora) <= 30 * 6e4;
+        pares.push({ chave: chave, nivel: muito ? 'muito' : 'conferir', a: a, b: b });
+      }
+    }
+  });
+  return pares.sort(function (x, y) {
+    return (x.nivel === y.nivel ? 0 : x.nivel === 'muito' ? -1 : 1) || y.b.hora - x.b.hora;
+  });
 }
 
 /* O CICLO COM CADA FORNECEDOR, visto de uma unidade (07/12/2026, a pedido).
@@ -4961,6 +5020,7 @@ module.exports = {
   ABAS: ABAS, podeAba: podeAba,
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
-  avisosDuplicidade: avisosDuplicidade, avisosDevolucao: avisosDevolucao, pendentesDevolucao: pendentesDevolucao, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
+  avisosDuplicidade: avisosDuplicidade, avisosDevolucao: avisosDevolucao, pendentesDevolucao: pendentesDevolucao,
+  podeRevisarDuplicados: podeRevisarDuplicados, suspeitosDuplicidade: suspeitosDuplicidade, chaveDuplicado: chaveDuplicado, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
   cargasIncomuns: cargasIncomuns
 };
