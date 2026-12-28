@@ -1547,7 +1547,11 @@
     };
   }
   function podeDevolver(){
-    if (!DADOS || operacoesDe(Q.sessao()).indexOf('SAIDA') < 0) return false;
+    var s = Q.sessao() || {};
+    var ops = operacoesDe(s);
+    /* Grava uma Saida (o servidor cobra essa marca) e tem a sua propria (28/12/2026). */
+    if (!DADOS || ops.indexOf('SAIDA') < 0) return false;
+    if (String(s.perfil || '').trim().toUpperCase() !== 'ADMIN' && ops.indexOf('DEVOLVER') < 0) return false;
     var c = casasDaDevolucao();
     return c.origens.length > 0 && c.destinos.length > 0;
   }

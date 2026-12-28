@@ -232,7 +232,8 @@ tela (`pgSaida`, botão com `data-devolver`), com origem só nas filiais marcada
 destino só na Matriz marcada em *Destino*; sem as duas o item não aparece. **Grava o mesmo
 lançamento**, então a Entrada da Matriz e os avisos não mudam. Para quem tem o item, a Matriz sai
 dos destinos da Saída comum: um caminho só. Motorista e veículo continuam vindo das listas do
-usuário.
+usuário. **Marca própria** (28/12/2026, a pedido: o item aparecia no app e não no cadastro):
+operação `DEVOLVER`, que precisa também de *Saída*; o ADMIN não precisa da marca.
 
 ## A conferência da filial começa na primeira saída (23/12/2026, a pedido)
 

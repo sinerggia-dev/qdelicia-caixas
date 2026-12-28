@@ -1210,5 +1210,17 @@ module.exports = [
          "and (u.operacoes ? 'SAIDA' or u.operacoes ? 'RETORNO') " +
          "and not u.operacoes ? 'FORN_FILIAL' " +
          "and exists (select 1 from public.locais l where l.nome ilike 'matriz%' and u.saidas ? l.id::text);"
+  },
+  {
+    id: '2026-12-28-devolver-por-usuario',
+    nota: 'usuarios.operacoes: Devolver à Matriz passa a ser marca; nasce em quem já via o item',
+    /* Via o item quem tem Saida, uma filial em Saída e a Matriz em Destino. ADMIN pode sempre. */
+    sql: "update public.usuarios u set operacoes = u.operacoes || '[\"DEVOLVER\"]'::jsonb " +
+         "where upper(trim(coalesce(u.perfil,''))) <> 'ADMIN' " +
+         "and u.operacoes ? 'SAIDA' and not u.operacoes ? 'DEVOLVER' " +
+         "and exists (select 1 from public.locais l where upper(l.tipo) = 'FILIAL' " +
+         "and l.nome not ilike 'matriz%' and u.saidas ? l.id::text) " +
+         "and exists (select 1 from public.locais m where (upper(m.tipo) = 'GALPAO' " +
+         "or m.nome ilike 'matriz%') and u.destinos ? m.id::text);"
   }
 ];

@@ -111,6 +111,8 @@ function detalharTipos(porTipo) {
 var OPERACOES = [
   { ID: 'SAIDA', Nome: 'Saída', Tipos: ['SAIDA', 'TRANSFERENCIA'] },
   { ID: 'RETORNO', Nome: 'Retorno', Tipos: ['DEVOLUCAO'] },
+  /* Sem tipos: e' um item do app que grava uma Saida, e por isso precisa dela tambem. */
+  { ID: 'DEVOLVER', Nome: 'Devolver à Matriz (precisa de Saída)', Tipos: [] },
   /* Sem tipos: nao lanca carga, so' confere a que chegou. */
   { ID: 'ENTRADA', Nome: 'Entrada (conferir a chegada)', Tipos: [] },
   /* Sem tipos: e' um campo da Saida e do Retorno, nao um lancamento. */

@@ -18187,14 +18187,26 @@
       var a = [];
       if (avisa && !ops.length) a.push('não lança nada no app');
       if (avisa && move && !caixas.length) a.push('nenhum tipo de caixa');
-      escrever('lanca', [ops.length ? lista(ops.map(function(x){
-          return { nome: x.nome.split(' (')[0] }; })) : 'nenhuma operação',
+      if (avisa && tem('DEVOLVER') && !sai) a.push('Devolver à Matriz precisa de Saída');
+      /* Todas pelo nome: um "+1" esconde justamente a que se procura. */
+      escrever('lanca', [ops.length ? ops.map(function(x){ return x.nome.split(' (')[0]; }).join(', ')
+          : 'nenhuma operação',
         caixas.length ? lista(caixas) : 'nenhuma caixa'], a);
 
       a = [];
       if (avisa && move && !saidas.length) a.push('sem local em Saída');
       if (avisa && sai && !destinos.length && !temCliente) a.push('sem Destino');
       if (avisa && ret && !retornos.length && !temCliente) a.push('sem local em Retorno');
+      if (avisa && sai && tem('DEVOLVER')) {
+        var ehMatriz = function(l){
+          return String(l.Tipo).toUpperCase() === 'GALPAO' || /^matriz/i.test(l.Nome || ''); };
+        var marcado = function(quadro, serve){ return quadro.some(function(x){
+          return locais.some(function(l){ return String(l.ID) === x.id && serve(l); }); }); };
+        var deFilial = marcado(saidas, function(l){
+          return String(l.Tipo).toUpperCase() === 'FILIAL' && !ehMatriz(l); });
+        if (!deFilial || !marcado(destinos, ehMatriz))
+          a.push('Devolver à Matriz não aparece: marque a filial em Saída e a Matriz em Destino');
+      }
       escrever('onde', [saidas.length ? 'sai de ' + lista(saidas) : 'nenhuma saída',
         destinos.length ? 'vai para ' + lista(destinos) : 'nenhum destino',
         retornos.length ? 'retorno de ' + lista(retornos) : ''], a);
@@ -18572,7 +18584,8 @@
         'aba que sobrar '+
         'some do app. <b>Entrada</b> é a conferência do que chegou, e vale qualquer que '+
         'seja o cargo; o Admin já a tem. Quem transporta as caixas não deveria '+
-        'conferi-las. <b>Fornecedor Filial</b> mostra, na Saída e no Retorno que envolvem '+
+        'conferi-las. <b>Devolver à Matriz</b> é o item da filial para mandar caixa de volta: '+
+        'precisa de Saída, da filial em <i>Saída</i> e da Matriz em <i>Destino</i>. <b>Fornecedor Filial</b> mostra, na Saída e no Retorno que envolvem '+
         'filial ou Matriz, o campo de quem é a carga; desmarcado, o campo não aparece.</p>'+
       '<i data-bloco="onde" hidden></i>'+
       '<h3 style="margin-top:20px">Onde ele pode lançar</h3>'+

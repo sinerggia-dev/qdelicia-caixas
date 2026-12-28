@@ -4034,8 +4034,8 @@ console.log('\n== quem lanca saida, quem lanca retorno ==');
 
   /* A lista de operações mora num lugar só: o formulário do cadastro, as abas e a recusa
      na gravação leem a MESMA. Duas cópias divergiriam no primeiro nome novo. */
-  ok(F.OPERACOES.length === 4 &&
-     F.OPERACOES.map((o) => o.ID).join(',') === 'SAIDA,RETORNO,ENTRADA,FORN_FILIAL',
+  ok(F.OPERACOES.length === 5 &&
+     F.OPERACOES.map((o) => o.ID).join(',') === 'SAIDA,RETORNO,DEVOLVER,ENTRADA,FORN_FILIAL',
     'a lista servida ao formulário é a mesma que a regra usa', F.OPERACOES);
 }
 
