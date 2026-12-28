@@ -1657,7 +1657,7 @@ console.log('\n== o fornecedor e o motorista ==');
        de la' e a prova passaria verde sem este cadastro existir. */
     var FORNS_T = [{ ID: 'F1', Nome: 'Roberto Cavalcanti', Apelido: 'Bráulio',
                      Ativo: true }];
-    function listaMot(pontas, fornecedores) {
+    function listaMot(pontas, fornecedores, sessao) {
       var sel = { value: '', innerHTML: '', title: '', attrs: {},
                   getAttribute: function (k) { return this.attrs[k] || null; },
                   setAttribute: function (k, v) { this.attrs[k] = v; } };
@@ -1676,6 +1676,7 @@ console.log('\n== o fornecedor e o motorista ==');
         { esc: function (x) { return String(x); },
           ativo: function (v) { return v !== false; },
           comoChamar: function (m) { return m.Apelido || m.Nome; },
+          sessao: function () { return sessao || { perfil: 'Admin', fornecedores: [] }; },
           atendeNoSentido: function () { return true; } },
         { locais: LOCF,
           fornecedores: fornecedores === undefined ? FORNS_T : fornecedores },
@@ -1683,6 +1684,15 @@ console.log('\n== o fornecedor e o motorista ==');
         function () { return MOTS_F.map(function (m) { return m.Apelido || m.Nome; }); });
       return sel;
     }
+    /* A LISTA POR PESSOA (28/12/2026): so' os marcados no cadastro dela. */
+    var DOIS = FORNS_T.concat([{ ID: 'F2', Nome: 'Engenho Cepo', Apelido: '', Ativo: true }]);
+    var soUm = listaMot(['L001', 'L009'], DOIS, { perfil: 'Gerente', fornecedores: ['F2'] }).innerHTML;
+    ok(soUm.indexOf('Engenho Cepo') >= 0 && soUm.indexOf('Bráulio') < 0,
+      'quem tem um fornecedor marcado só vê esse', soUm);
+    var nenhum = listaMot(['L001', 'L009'], DOIS, { perfil: 'Gerente', fornecedores: [] }).innerHTML;
+    ok(nenhum.indexOf('Engenho Cepo') < 0 && nenhum.indexOf('Bráulio') < 0,
+      'e sem marca nenhuma não vê nenhum', nenhum);
+
     var pelaRotaForn = listaMot(['L001', 'L009']).innerHTML;
     ok(pelaRotaForn.indexOf('Bráulio') >= 0 && pelaRotaForn.indexOf('Dinho') < 0,
       'pela rota de fornecedor, a lista vem do CADASTRO DE FORNECEDORES — e por isso o ' +
@@ -1792,6 +1802,7 @@ console.log('\n== o fornecedor e o motorista ==');
         { esc: function (x) { return String(x); },
           ativo: function (v) { return v !== false; },
           comoChamar: function (m) { return m.Apelido || m.Nome; },
+          sessao: function () { return { perfil: 'Admin', fornecedores: [] }; },
           atendeNoSentido: function () { return true; } },
         { locais: LOCF, fornecedores: [{ ID: 'F1', Nome: 'Bráulio', Ativo: true }] },
         function () { return MOTS_F; },

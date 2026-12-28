@@ -307,7 +307,7 @@ var USUARIO = {
       Saidas: lista(r.saidas), Destinos: lista(r.destinos),
       Retornos: lista(r.retornos),
       TiposCaixa: lista(r.tipos_caixa), Motoristas: lista(r.motoristas),
-      Veiculos: lista(r.veiculos),
+      Veiculos: lista(r.veiculos), Fornecedores: lista(r.fornecedores),
       Operacoes: lista(r.operacoes), Abas: lista(r.abas),
       Ajustes: lista(r.ajustes), Unidades: lista(r.unidades)
     };
@@ -348,6 +348,7 @@ var USUARIO = {
     if (o.TiposCaixa !== undefined) r.tipos_caixa = lista(o.TiposCaixa);
     if (o.Motoristas !== undefined) r.motoristas = lista(o.Motoristas);
     if (o.Veiculos !== undefined) r.veiculos = lista(o.Veiculos);
+    if (o.Fornecedores !== undefined) r.fornecedores = lista(o.Fornecedores);
     if (o.Operacoes !== undefined) r.operacoes = lista(o.Operacoes);
     if (o.Abas !== undefined) r.abas = lista(o.Abas);
     if (o.Ajustes !== undefined) r.ajustes = lista(o.Ajustes);

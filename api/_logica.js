@@ -1923,6 +1923,7 @@ function sessaoDe(u) {
     tiposCaixa: Array.isArray(u.TiposCaixa) ? u.TiposCaixa : [],
     motoristas: Array.isArray(u.Motoristas) ? u.Motoristas : [],
     veiculos: Array.isArray(u.Veiculos) ? u.Veiculos : [],
+    fornecedores: Array.isArray(u.Fornecedores) ? u.Fornecedores : [],
     // Idem: vazia = todas. E o celular esconde a aba que nao esta aqui.
     operacoes: Array.isArray(u.Operacoes) ? u.Operacoes : [],
     /* Em quais locais ela ajusta. Esquecido aqui, a tela do painel ofereceria todos
@@ -4767,6 +4768,7 @@ function usuariosPublicos(usuarios) {
       TiposCaixa: Array.isArray(u.TiposCaixa) ? u.TiposCaixa : [],
       Motoristas: Array.isArray(u.Motoristas) ? u.Motoristas : [],
       Veiculos: Array.isArray(u.Veiculos) ? u.Veiculos : [],
+      Fornecedores: Array.isArray(u.Fornecedores) ? u.Fornecedores : [],
       Operacoes: Array.isArray(u.Operacoes) ? u.Operacoes : [],
       Ajustes: Array.isArray(u.Ajustes) ? u.Ajustes : [],
       Unidades: Array.isArray(u.Unidades) ? u.Unidades : [],

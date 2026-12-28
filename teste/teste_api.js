@@ -5023,7 +5023,7 @@ console.log('\n== ciclo da carga: Enviada, Parcial, Devolvida ==');
       ID: 'U1', Nome: 'A', Perfil: 'Gestor',
       Saidas: ['a'], Destinos: ['b'], Retornos: ['r'],
       TiposCaixa: ['c'], Motoristas: ['d'],
-      Veiculos: ['V1'],
+      Veiculos: ['V1'], Fornecedores: ['F1'],
       Operacoes: ['SAIDA'], Abas: ['pgPainel'], Ajustes: ['L1'], Unidades: ['L1'],
       Acoes: ['corrigir'],
       SoProprios: true
@@ -6063,7 +6063,7 @@ console.log('\n== o filtro de apagar conhece todos os campos do de listar ==');
    * `de()` tem de ler de volta. */
   const LISTAS_PERM = [
     ['Saidas', 'saidas'], ['Destinos', 'destinos'], ['TiposCaixa', 'tipos_caixa'],
-    ['Motoristas', 'motoristas'], ['Veiculos', 'veiculos']
+    ['Motoristas', 'motoristas'], ['Veiculos', 'veiculos'], ['Fornecedores', 'fornecedores']
   ];
   LISTAS_PERM.forEach(([chave, coluna]) => {
     const entra = {}; entra[chave] = ['X1', 'X2'];

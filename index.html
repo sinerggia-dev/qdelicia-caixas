@@ -1910,14 +1910,21 @@
       ? '<option value="">\u2014 nenhum \u2014</option>' + lista.map(function(n){
           return '<option value="' + Q.esc(n) + '">' + Q.esc(n) + '</option>';
         }).join('')
-      : '<option value="">\u2014 nenhum fornecedor cadastrado \u2014</option>';
+      : '<option value="">\u2014 nenhum fornecedor liberado \u2014</option>';
     sel.value = lista.indexOf(antes) >= 0 ? antes : '';
     wrap.style.display = 'block';
   }
 
   function fornecedoresParaEscolher(){
+    /* So' os marcados no cadastro da pessoa (28/12/2026, a pedido). O ADMIN sem marca ve
+       todos; sessao de antes do campo tambem, ate a releitura trazer a lista. */
+    var s = Q.sessao() || {};
+    var ids = s.fornecedores;
+    var semRecorte = !ids ||
+      (!ids.length && String(s.perfil || '').trim().toUpperCase() === 'ADMIN');
     return ((DADOS||{}).fornecedores || [])
       .filter(function(f){ return Q.ativo(f.Ativo); })
+      .filter(function(f){ return semRecorte || ids.map(String).indexOf(String(f.ID)) >= 0; })
       .map(Q.comoChamar)
       .filter(function(n){ return !!n; })
       .sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); });
@@ -1969,11 +1976,15 @@
       var lista = fornecedoresParaEscolher();
       if (!lista.length) {
         var quantos = ((DADOS||{}).fornecedores || []).length;
+        /* Ha ativo e a lista veio vazia: falta a marca no cadastro da pessoa. */
+        var haAtivo = ((DADOS||{}).fornecedores || []).some(function(f){ return Q.ativo(f.Ativo); });
         sel.innerHTML = '<option value="">'+
-          (quantos
+          (haAtivo ? '— nenhum fornecedor liberado para você —' : quantos
             ? '— ' + quantos + ' cadastrados, nenhum ativo —'
             : '— nenhum fornecedor cadastrado —')+'</option>';
-        sel.title = quantos
+        sel.title = haAtivo
+          ? 'Peça ao administrador para marcar os fornecedores no seu cadastro.'
+          : quantos
           ? 'Há ' + quantos + ' fornecedores no cadastro, e nenhum está ativo. ' +
             'Reative-os em Cadastros → Fornecedores.'
           : 'Cadastre o fornecedor em Cadastros → Fornecedores.';

@@ -2607,7 +2607,7 @@
       saidas: lista(u.Saidas), destinos: lista(u.Destinos),
       retornos: lista(u.Retornos),
       tiposCaixa: lista(u.TiposCaixa), motoristas: lista(u.Motoristas),
-      veiculos: lista(u.Veiculos),
+      veiculos: lista(u.Veiculos), fornecedores: lista(u.Fornecedores),
       operacoes: lista(u.Operacoes), abas: lista(u.Abas),
       /* `TemPin` e o que a `equipe` manda: o SIM ou NAO, nunca o PIN. */
       temPin: u.TemPin === true,
@@ -13758,6 +13758,7 @@
         '<option value="NAO"'+(Q.ativo(f.Ativo)?'':' selected')+'>não</option></select>'+
       '<p class="sub" style="margin:8px 0 0">Inativo some da escolha nos lançamentos '+
       'novos, e continua escrito nos antigos.</p>'+
+      avisoItemNovo(f.ID, 'este fornecedor', 'Usuários')+
       '<div class="linha-btn"><button class="btn" id="fSalvar">Salvar</button></div>');
     document.getElementById('fSalvar').addEventListener('click', function(){
       var reg = { ID:f.ID||'', Nome:document.getElementById('fNome').value.trim(),
@@ -17631,6 +17632,16 @@
     return itens.sort(function(a,b){ return posicao(a.Grupo) - posicao(b.Grupo); });
   }
 
+  function fornecedoresDoUsuario(jaMarcados){
+    var marcado = {};
+    (jaMarcados||[]).forEach(function(id){ marcado[String(id)] = true; });
+    return agruparPorUnidade(Q.ordenarPorNome(((DADOS && DADOS.fornecedores) || []).filter(function(f){
+      return Q.ativo(f.Ativo) || marcado[String(f.ID)];
+    })).map(function(f){
+      return { ID:f.ID, Nome:Q.comoChamar(f), Ativo:f.Ativo, Unidades:f.Unidades };
+    }));
+  }
+
   function motoristasEscolhiveis(jaMarcados){
     var marcado = {};
     (jaMarcados||[]).forEach(function(id){ marcado[String(id)] = true; });
@@ -17700,7 +17711,7 @@
         return '<button type="button" class="mini acao" data-vincular="'+Q.esc(u.ID)+'">'+Q.esc(u.Nome)+'</button>';
       }).join('')+'</div>'+
       '<p style="font-size:12.5px;color:var(--txt2);margin:0 0 6px">Troca as marcas de unidades '+
-      'vistas, ajustes, saída, destino, retorno, motoristas e veículos pelas da unidade. '+
+      'vistas, ajustes, saída, destino, retorno, fornecedores, motoristas e veículos pelas da unidade. '+
       'Confira e salve.</p>'+
       '<p style="font-size:12.5px;color:var(--ambar-forte);margin:0 0 12px" id="fVinculoNota" hidden></p>';
   }
@@ -17708,7 +17719,7 @@
     var locais = (DADOS && DADOS.locais) || [];
     var marcas = marcasDaUnidade(alvo, locais);
     var nome = nomesDasUnidades([alvo]);
-    Object.keys(marcas).concat(['fMotoristas','fVeiculos']).forEach(function(quadro){
+    Object.keys(marcas).concat(['fMotoristas','fVeiculos','fFornecedores']).forEach(function(quadro){
       document.querySelectorAll('#'+quadro+' input[type=checkbox]:not(:disabled)').forEach(function(c){
         if (marcas[quadro]) c.checked = marcas[quadro].indexOf(String(c.value)) >= 0;
         else c.checked = String(c.getAttribute('data-un') || '').split(',').indexOf(String(alvo)) >= 0;
@@ -17725,7 +17736,8 @@
         var tp = String(l.Tipo || '').toUpperCase(); return tp === 'ROTA' || tp === 'FORNECEDOR'; }),
        'rota(s) ou fornecedor(es)'],
       [semUnidade(MOTORISTAS, todos), 'motorista(s)'],
-      [semUnidade(VEICULOS, todos), 'veículo(s)']
+      [semUnidade(VEICULOS, todos), 'veículo(s)'],
+      [semUnidade((DADOS && DADOS.fornecedores) || [], todos), 'fornecedor(es) do cadastro']
     ].filter(function(f){ return f[0]; }).map(function(f){ return f[0]+' '+f[1]; });
     var nota = document.getElementById('fVinculoNota');
     if (nota){
@@ -18207,9 +18219,15 @@
         if (!deFilial || !marcado(destinos, ehMatriz))
           a.push('Devolver à Matriz não aparece: marque a filial em Saída e a Matriz em Destino');
       }
+      var fornec = marcados('fFornecedores');
+      var pedeForn = saidas.concat(destinos, retornos).some(function(x){
+        return locais.some(function(l){ return String(l.ID) === x.id && !!l.PedeFornecedor; }); });
+      if (avisa && move && pedeForn && !fornec.length &&
+          ((DADOS && DADOS.fornecedores) || []).length) a.push('nenhum fornecedor para escolher');
       escrever('onde', [saidas.length ? 'sai de ' + lista(saidas) : 'nenhuma saída',
         destinos.length ? 'vai para ' + lista(destinos) : 'nenhum destino',
-        retornos.length ? 'retorno de ' + lista(retornos) : ''], a);
+        retornos.length ? 'retorno de ' + lista(retornos) : '',
+        fornec.length ? plural(fornec.length, 'fornecedor', 'fornecedores') : ''], a);
 
       /* Sem veículo ela ainda lança, digitando a placa; sem motorista, não. */
       a = [];
@@ -18637,6 +18655,13 @@
         'Vale tamb\u00e9m como <b>onde a devolu\u00e7\u00e3o chega</b>: o campo Destino do '+
         'Retorno aceita o que estiver marcado aqui <b>ou</b> em Sa\u00edda. Marcar numa das '+
         'duas basta.</p>'+
+      botoesDeUnidade('fFornecedores', (DADOS && DADOS.fornecedores) || [], 'fornecedores', 'Fornecedores')+
+      caixaLocais('fFornecedores', 'Fornecedores — quais nomes ela pode escolher',
+                  fornecedoresDoUsuario(u.Fornecedores), u.Fornecedores,
+                  'Nenhum fornecedor cadastrado ainda.')+
+      '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
+        'Os nomes que aparecem no app quando ela escolhe o local de fornecedor (que precisa '+
+        'estar em <b>Destino</b>). Nada marcado = nenhum; o Admin sem marca vê todos.</p>'+
       botoesDeUnidade('fRetornos', locaisPorUnidade((DADOS && DADOS.locais) || []), 'retorno', 'Locais e rotas')+
       caixaLocais('fRetornos', 'Retorno — de onde as caixas voltam',
                   locaisPorUnidade(locaisEscolhiveis(['GALPAO','FILIAL','ROTA'], u.Retornos)), u.Retornos)+
@@ -18788,7 +18813,7 @@
       verLanc.disabled = !ativo;
 
       var quadros = ['fAbas','fOperacoes','fAcoes','fAjustes','fSaidas','fDestinos','fRetornos',
-                     'fTiposCaixa','fMotoristas','fUsuariosVistos','fUnidades'];
+                     'fTiposCaixa','fMotoristas','fFornecedores','fUsuariosVistos','fUnidades'];
       quadros.forEach(function(q){
         var box = document.getElementById(q);
         if (!box) return;
@@ -18976,6 +19001,7 @@
         Retornos:lerMarcados('fRetornos'),
         TiposCaixa:lerMarcados('fTiposCaixa'), Motoristas:lerMarcados('fMotoristas'),
         Veiculos:lerMarcados('fVeiculos'),
+        Fornecedores:lerMarcados('fFornecedores'),
         Operacoes:lerMarcados('fOperacoes'), Abas:lerMarcados('fAbas'),
         Ajustes:lerMarcados('fAjustes'),
         Unidades:lerMarcados('fUnidades'),

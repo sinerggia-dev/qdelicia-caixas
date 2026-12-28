@@ -1222,5 +1222,15 @@ module.exports = [
          "and l.nome not ilike 'matriz%' and u.saidas ? l.id::text) " +
          "and exists (select 1 from public.locais m where (upper(m.tipo) = 'GALPAO' " +
          "or m.nome ilike 'matriz%') and u.destinos ? m.id::text);"
+  },
+  {
+    id: '2026-12-28-fornecedores-por-usuario',
+    nota: 'usuarios.fornecedores: quais fornecedores cada pessoa pode escolher; quem já existe começa com todos',
+    /* O ADMIN fica vazio: vazio nele quer dizer todos. */
+    sql: [
+      "alter table public.usuarios add column if not exists fornecedores jsonb not null default '[]'::jsonb;",
+      "update public.usuarios set fornecedores = (select coalesce(jsonb_agg(f.id::text), '[]'::jsonb) from public.fornecedores f) " +
+        "where upper(trim(coalesce(perfil,''))) <> 'ADMIN' and fornecedores = '[]'::jsonb;"
+    ].join('\n')
   }
 ];

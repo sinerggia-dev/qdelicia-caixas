@@ -1779,3 +1779,10 @@ foram consertados e não estão mais quebrados.
 
 Para continuar este projeto em outra ferramenta, o mapa de entrega é `PARA-O-CLAUDE-DESKTOP.md`:
 o que levar, o que fica de fora por segurança, e qual parte do ciclo de trabalho roda de cada lado.
+
+## Fornecedores por pessoa (28/12/2026, a pedido)
+
+`usuarios.fornecedores` (ids): só os marcados aparecem no app, tanto no local que pede fornecedor
+quanto em *Fornecedor Filial*. Nada marcado = nenhum; ADMIN sem marca vê todos. O local de
+fornecedor continua precisando estar em *Destino*. A migração marcou todos em quem já existia;
+fornecedor novo nasce negado. Só na tela.
