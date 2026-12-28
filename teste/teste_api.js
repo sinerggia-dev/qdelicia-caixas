@@ -8454,6 +8454,29 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok(!!casa && typeof casa.porTipo === 'object', 'saldoLocais manda o saldo das casas, filial inclusive', Object.keys(r.painel));
 }
 
+{
+  console.log('\n== avisos da devolução à Matriz ==');
+  const Ld = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const agora = new Date('2026-12-28T14:00:00Z');
+  const locais = [{ ID: 'M', Tipo: 'FILIAL', Nome: 'Matriz' }, { ID: 'F', Tipo: 'FILIAL', Nome: 'Filial Ceasa' }];
+  const mv = (mais) => Object.assign({ ID: 'm1', Registro: 'R1', Tipo: 'TRANSFERENCIA', OrigemID: 'F', DestinoID: 'M',
+    TipoCaixaID: 'T', Qtd: 70, UsuarioID: 'u', DataRef: new Date('2026-12-28T12:00:00Z'), DataHora: new Date('2026-12-28T13:40:00Z') }, mais || {});
+  const ent = mv({ ID: 'm0', Registro: 'R0', OrigemID: 'M', DestinoID: 'F', Qtd: 100 });
+  const dados = (movs) => ({ locais, movimentos: movs, usuarios: [{ ID: 'u', Nome: 'Ana' }], tipos: [{ ID: 'T', Nome: 'CX P' }] });
+  const c = (q, extra) => Object.assign({ tipo: 'TRANSFERENCIA', origemId: 'F', destinoId: 'M', itens: [{ tipoCaixaId: 'T', qtd: q }] }, extra || {});
+  const roda = (movs, cand) => Ld.avisosDevolucao(dados(movs), cand, null, agora);
+  const a = roda([ent, mv()], c(30));
+  ok(a.length === 1 && a[0].tipo === 'duplicada' && /Ana já lançou 70 caixas.*28\/12 10:40/.test(a[0].texto), 'avisa quem já devolveu e a hora daqui', a);
+  ok(roda([ent, mv({ ChegadaConferidaEm: agora })], c(30)).length === 0, 'conferida na Matriz não avisa');
+  ok(roda([ent, mv({ Cancelado: true })], c(30)).length === 0, 'cancelada não avisa');
+  const s = roda([ent], c(120));
+  ok(s.length === 1 && s[0].tipo === 'saldo' && /120 lançadas, o sistema mostra 100/.test(s[0].texto), 'avisa acima do saldo', s);
+  ok(roda([ent], c(100)).length === 0, 'no limite do saldo não avisa');
+  ok(roda([ent, mv()], c(999, { origemId: 'M', destinoId: 'F' })).length === 0, 'a ida da Matriz não é devolução');
+  const r = await GET({ acao: 'avaliarLancamento', tipo: 'TRANSFERENCIA', origemId: 'L002', destinoId: 'L001', itens: 'lixo' });
+  ok(r.ok && Array.isArray(r.avisos), 'itens quebrados não derrubam a pergunta', r);
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }

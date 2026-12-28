@@ -1793,3 +1793,8 @@ Retorno do cliente e devolução à Matriz continuam dois lançamentos (a caixa 
 filial). Para o segundo ser rápido, a tela mostra *no sistema: N* por tipo e o botão **Preencher com
 este saldo**, que só enche campo vazio. Só com saldo recém-buscado: sem rede, ou logo depois de
 gravar, ele some. O saldo das casas vem em `saldoLocais` → `galpoes` (antes a rota não as mandava).
+
+**Vários usuários devolvendo** (28/12/2026, a pedido): `avaliarLancamento` recebe os itens e, só na
+perna filial → Matriz, `L.avisosDevolucao` avisa devolução da mesma filial nas últimas 24h ainda não
+conferida (com quem lançou) e quantidade acima do saldo. Alerta, nunca tranca; sem rede não há aviso.
+A resposta não é reaproveitada no toque seguinte, e **Preencher** busca o saldo de novo.

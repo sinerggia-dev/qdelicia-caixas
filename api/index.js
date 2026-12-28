@@ -308,8 +308,12 @@ async function rotaGet(p) {
       var cand = { tipo: p.tipo, origemId: p.origemId, destinoId: p.destinoId };
       L.trocarRotaPelaFilial(cand, (L.acharUsuario(d.usuarios, p.quem) || {}).Perfil || p.perfil, d.locais);
       cand.motorista = p.motorista;
+      var itensCand = [];
+      try { itensCand = JSON.parse(p.itens || '[]'); } catch (e) { /* sem itens, sem aviso de saldo */ }
+      var devol = L.avisosDevolucao(d, { tipo: cand.tipo, origemId: cand.origemId, destinoId: cand.destinoId,
+        itens: Array.isArray(itensCand) ? itensCand : [] }, L.recorteTeste(d, p.teste).movimentos);
       /* A CARGA REPETIDA vem primeiro: é o aviso que, ignorado, já erra o saldo. */
-      return { ok: true, avisos: L.avisosDuplicidade(d.movimentos, cand, d.locais)
+      return { ok: true, avisos: devol.concat(L.avisosDuplicidade(d.movimentos, cand, d.locais))
                  .concat(L.avisosIncomuns(L.contarHistorico(d.movimentos), cand, d.locais)) };
     /* O CICLO COM OS FORNECEDORES da unidade de quem pergunta — ver `L.cicloFornecedores`.
        As unidades saem do CADASTRO, e nunca do pedido. Sem unidade marcada, nada. */

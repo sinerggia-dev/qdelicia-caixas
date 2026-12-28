@@ -957,6 +957,51 @@ function avisosDuplicidade(movs, c, locais, agora) {
   });
 }
 
+/* DEVOLUÇÃO DA FILIAL À MATRIZ, medida antes de gravar (28/12/2026, a pedido). Duas pessoas
+ * com a tela aberta veem o mesmo saldo e mandam as mesmas caixas. Avisa: (1) devolução da
+ * mesma filial lançada nas últimas 24h e ainda não conferida na Entrada, com quem lançou;
+ * (2) quantidade acima do saldo, por tipo. Alerta, nunca tranca: duas viagens no dia existem. */
+function avisosDevolucao(dados, c, movsDoSaldo, agora) {
+  var locais = dados.locais || [];
+  function matriz(l) { return !!l && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || '')); }
+  function local(id) { return locais.filter(function (l) { return String(l.ID) === String(id); })[0]; }
+  var de = local(c.origemId), para = local(c.destinoId);
+  if (String(c.tipo || '').toUpperCase() === 'DEVOLUCAO' || !de || de.Tipo !== 'FILIAL' ||
+      matriz(de) || !matriz(para)) return [];
+  agora = agora || new Date();
+  var desde = agora.getTime() - 864e5;
+  var nomes = mapaNomes(dados.usuarios || []);
+  var cargas = {};
+  naoCancelados(dados.movimentos).forEach(function (m) {
+    if (m.Teste || m.Declaracao || m.ExcluidoEm || m.ChegadaConferidaEm) return;
+    if (String(m.Tipo).toUpperCase() === 'DEVOLUCAO') return;
+    if (String(m.OrigemID) !== String(c.origemId) || String(m.DestinoID) !== String(c.destinoId)) return;
+    if (!m.DataHora || new Date(m.DataHora).getTime() < desde) return;
+    var k = m.Registro || loteDo(m);
+    if (!cargas[k]) cargas[k] = { reg: m.Registro || m.ID, quem: m.UsuarioID, hora: new Date(m.DataHora), qtd: 0 };
+    cargas[k].qtd += Number(m.Qtd) || 0;
+  });
+  var avisos = Object.keys(cargas).map(function (k) {
+    var x = cargas[k];
+    var quando = x.hora.toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit',
+      month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+    return { tipo: 'duplicada', registro: x.reg, texto: (nome(nomes, x.quem) || 'Alguém') +
+      ' já lançou ' + x.qtd + ' caixas de ' + de.Nome + ' para a Matriz (' + x.reg + ', ' + quando +
+      ') e a Matriz ainda não conferiu. Só registre se for outra carga.' };
+  });
+  var saldo = saldos(movsDoSaldo || dados.movimentos)[String(c.origemId)] || {};
+  var nomesTipos = mapaNomes(dados.tipos || []);
+  var acima = (c.itens || []).filter(function (i) {
+    return Number(i.qtd) > Math.max(0, saldo[i.tipoCaixaId] || 0);
+  }).map(function (i) {
+    return nome(nomesTipos, i.tipoCaixaId) + ': ' + Number(i.qtd) + ' lançadas, o sistema mostra ' +
+      (saldo[i.tipoCaixaId] || 0);
+  });
+  if (acima.length) avisos.push({ tipo: 'saldo', texto: 'Acima do saldo de ' + de.Nome + ' — ' +
+    acima.join('; ') + '.' });
+  return avisos;
+}
+
 /* O CICLO COM CADA FORNECEDOR, visto de uma unidade (07/12/2026, a pedido).
  * A filial manda caixa ao fornecedor e, muitas vezes, o fornecedor devolve DIRETO à
  * Matriz. O saldo de cada casa está certo assim (a caixa não está na filial), mas a filial
@@ -4861,6 +4906,6 @@ module.exports = {
   ABAS: ABAS, podeAba: podeAba,
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
-  avisosDuplicidade: avisosDuplicidade, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
+  avisosDuplicidade: avisosDuplicidade, avisosDevolucao: avisosDevolucao, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
   cargasIncomuns: cargasIncomuns
 };

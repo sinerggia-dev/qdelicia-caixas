@@ -780,7 +780,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=34262188"></script>
+<script src="app.js?v=c62c4965"></script>
 <script>
 (function(){
   'use strict';
@@ -1632,6 +1632,12 @@
     if (b) b.addEventListener('click', usarSaldoDaDevolucao);
   }
   function usarSaldoDaDevolucao(){
+    var b = document.getElementById('btnUsarSaldo');
+    if (b){ b.disabled = true; b.textContent = 'Buscando o saldo…'; }
+    SALDO_FRESCO = false;             // só preenche com o que voltar agora
+    carregarPainel().then(preencherComOSaldo);
+  }
+  function preencherComOSaldo(){
     var saldo = saldoNaOrigem();
     if (!saldo) return;
     Array.prototype.forEach.call(document.getElementById('sdItens').querySelectorAll('input'), function(i){
@@ -2378,14 +2384,19 @@
     var dizBase = baseSd && baseSd !== 'reais' ? ' na ' + NOME_BASE[baseSd] : '';
     var destinoTipo = (DADOS.locais.filter(function(l){return String(l.ID)===destino;})[0]||{}).Tipo;
     /* O CAMINHO INCOMUM entra na mesma confirmação — ver `Q.avisoIncomum`. */
+    /* A resposta vale só para este toque: outra pessoa pode lançar no minuto seguinte. */
+    var botaoSd = this;
     var incSd = Q.avisoIncomum(this, { tipo: destinoTipo === 'FILIAL' ? 'TRANSFERENCIA' : 'SAIDA',
       origemId: origem, destinoId: destino,
       motorista: nomeCompletoDoMotorista(document.getElementById('sdMotorista').value) ||
-                 document.getElementById('sdMotorista').value.trim() });
+                 document.getElementById('sdMotorista').value.trim(),
+      itens: itens });
     if (incSd.esperar) return;
     if (Q.precisaConfirmarCaixa(this, 'Confirmar ' + (DEVOLVENDO ? 'devolução à Matriz' : 'saída') + ' de ' + total + ' caixa(s)' +
         dizBase + '?' + Q.textoIncomum(incSd.avisos),
-        incSd.avisos.length ? 'Registrar mesmo assim' : 'Registrar')) return;
+        incSd.avisos.length ? 'Registrar mesmo assim' : 'Registrar',
+        function(){ botaoSd._incSig = null; })) return;
+    botaoSd._incSig = null;
 
     if (!placaOk('sdVeiculo')) return;
     var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
@@ -4218,7 +4229,7 @@
        do que o saldo", e o saldo de um lugar e de todo mundo que mexeu nas caixas dele.
        Pelo `painel`, que obedece ao recorte de quem pergunta, o numero viria menor que a
        realidade e o aviso dispararia em toda devolucao legitima. */
-    Q.get({acao:'saldoLocais'}).then(function(r){
+    return Q.get({acao:'saldoLocais'}).then(function(r){
       if (!r.ok) throw new Error(r.erro);
       PAINEL = r.painel;
       SALDO_FRESCO = true;

@@ -32580,5 +32580,13 @@ console.log('\n== saldo na tela Devolver à Matriz (28/12/2026) ==');
   ok(/SALDO_FRESCO = false;\s+\/\/ o saldo de antes/.test(idxD), 'depois de gravar, o saldo antigo não é oferecido');
 }
 
+console.log('\n== devolução: avisos na hora de registrar (28/12/2026) ==');
+{
+  var idxW = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  ok(/itens: itens \}\);\s+if \(incSd\.esperar\)/.test(idxW), 'a pergunta leva as quantidades');
+  ok(/function\(\)\{ botaoSd\._incSig = null; \}\)\) return;\s+botaoSd\._incSig = null;/.test(idxW), 'a resposta não é reaproveitada no toque seguinte');
+  ok(/SALDO_FRESCO = false;.*\n\s+carregarPainel\(\)\.then\(preencherComOSaldo\)/.test(idxW), 'Preencher busca o saldo de novo');
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
 process.exit(falhas ? 1 : 0);

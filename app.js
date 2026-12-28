@@ -1287,7 +1287,8 @@
    * SEM REDE, OU DEMORANDO MAIS DE 3,5s, SEGUE SEM AVISO. O app é usado no galpão, às
    * vezes sem sinal, e um alerta não pode segurar o lançamento que a fila guardaria. */
   function avisoIncomum(botao, c) {
-    var sig = [c.tipo, c.origemId, c.destinoId, c.motorista].join('|');
+    var itens = c.itens ? JSON.stringify(c.itens) : '';
+    var sig = [c.tipo, c.origemId, c.destinoId, c.motorista, itens].join('|');
     if (botao._incSig === sig) {
       if (botao._incPronto) return { esperar: false, avisos: botao._incAvisos || [] };
       return { esperar: true };
@@ -1304,7 +1305,7 @@
     }
     setTimeout(function () { fim([]); }, 3500);
     get(lendo({ acao: 'avaliarLancamento', tipo: c.tipo, origemId: c.origemId,
-                destinoId: c.destinoId, motorista: c.motorista || '' }))
+                destinoId: c.destinoId, motorista: c.motorista || '', itens: itens }))
       .then(function (r) { fim(r && r.ok ? r.avisos : []); }, function () { fim([]); });
     return { esperar: true };
   }
@@ -1312,12 +1313,13 @@
   function textoIncomum(avisos) {
     if (!avisos || !avisos.length) return '';
     var dup = avisos.some(function (a) { return a.tipo === 'duplicada'; });
-    return (dup ? ' ⚠ PODE SER CARGA REPETIDA: ' : ' ⚠ LANÇAMENTO INCOMUM: ') +
+    var soSaldo = avisos.every(function (a) { return a.tipo === 'saldo'; });
+    return (dup ? ' ⚠ PODE SER CARGA REPETIDA: ' : soSaldo ? ' ⚠ CONFIRA A QUANTIDADE: ' : ' ⚠ LANÇAMENTO INCOMUM: ') +
       avisos.map(function (a) { return a.texto; }).join(' ') +
-      (dup ? '' : ' Confira a origem, o destino e o motorista.');
+      (dup || soSaldo ? '' : ' Confira a origem, o destino e o motorista.');
   }
 
-  function precisaConfirmarCaixa(botao, texto, rotuloSim) {
+  function precisaConfirmarCaixa(botao, texto, rotuloSim, aoDesistir) {
     if (marcado(botao)) return false;
 
     var fundo = document.createElement('div');
@@ -1337,10 +1339,11 @@
     fundo.appendChild(cx);
 
     function fechar() { if (fundo.parentNode) fundo.parentNode.removeChild(fundo); }
-    nao.addEventListener('click', fechar);
-    fundo.addEventListener('click', function (e) { if (e.target === fundo) fechar(); });
+    function desistir() { fechar(); if (aoDesistir) aoDesistir(); }
+    nao.addEventListener('click', desistir);
+    fundo.addEventListener('click', function (e) { if (e.target === fundo) desistir(); });
     document.addEventListener('keydown', function esc(e) {
-      if (e.key === 'Escape') { fechar(); document.removeEventListener('keydown', esc); }
+      if (e.key === 'Escape') { desistir(); document.removeEventListener('keydown', esc); }
     });
     sim.addEventListener('click', function () { fechar(); refazer(botao); });
     document.body.appendChild(fundo);
