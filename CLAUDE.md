@@ -234,6 +234,8 @@ lançamento**, então a Entrada da Matriz e os avisos não mudam. Para quem tem 
 dos destinos da Saída comum: um caminho só. Motorista e veículo continuam vindo das listas do
 usuário. **Marca própria** (28/12/2026, a pedido: o item aparecia no app e não no cadastro):
 operação `DEVOLVER`, que precisa também de *Saída*; o ADMIN não precisa da marca.
+Para quem tem o item, a própria filial **sai da origem do Retorno** (28/12/2026, a pedido:
+`semAPropriaFilial`), menos para o ADMIN e para quem também tem a Matriz em *Saída*. Só na tela.
 
 ## A conferência da filial começa na primeira saída (23/12/2026, a pedido)
 

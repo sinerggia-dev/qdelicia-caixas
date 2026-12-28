@@ -1560,6 +1560,18 @@
     var c = casasDaDevolucao();
     return c.origens.length > 0 && c.destinos.length > 0;
   }
+  /* Quem tem o Devolver à Matriz manda por lá: a própria filial sai da origem do Retorno,
+     senão são dois caminhos para a mesma carga (28/12/2026). Ficam com ela o ADMIN e quem
+     também despacha da Matriz, que lançam o Retorno quando a filial não lançou. */
+  function semAPropriaFilial(lista){
+    var s = Q.sessao() || {};
+    if (String(s.perfil || '').trim().toUpperCase() === 'ADMIN' || !podeDevolver()) return lista;
+    var daMatriz = permitidos(locaisPor(['GALPAO','FILIAL']), 'saidas')
+      .some(function(l){ return !atendeCliente(l.ID); });
+    if (daMatriz) return lista;
+    var minhas = casasDaDevolucao().origens.map(function(l){ return String(l.ID); });
+    return lista.filter(function(l){ return minhas.indexOf(String(l.ID)) < 0; });
+  }
   function mostrarDevolver(){
     var b = document.querySelector('#abas button[data-devolver]');
     if (b) b.style.display = podeDevolver() ? '' : 'none';
@@ -2178,6 +2190,7 @@
     minhasOrigensDv.forEach(function(l){ jaNaOrigem[String(l.ID)] = true; });
     minhasOrigensDv = minhasOrigensDv.concat(
       clientesDaCasa().filter(function(l){ return !jaNaOrigem[String(l.ID)]; }));
+    minhasOrigensDv = semAPropriaFilial(minhasOrigensDv);
     document.getElementById('sdOrigem').innerHTML = opcoes(minhasSaidas);
     document.getElementById('dvOrigem').innerHTML = opcoes(minhasOrigensDv);
     // Um local só não é escolha: já vem posto, e a pessoa economiza um toque por lançamento.
