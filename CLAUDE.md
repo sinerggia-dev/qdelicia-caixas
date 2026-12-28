@@ -1786,3 +1786,10 @@ o que levar, o que fica de fora por segurança, e qual parte do ciclo de trabalh
 quanto em *Fornecedor Filial*. Nada marcado = nenhum; ADMIN sem marca vê todos. O local de
 fornecedor continua precisando estar em *Destino*. A migração marcou todos em quem já existia;
 fornecedor novo nasce negado. Só na tela.
+
+## Saldo na tela Devolver à Matriz (28/12/2026, a pedido)
+
+Retorno do cliente e devolução à Matriz continuam dois lançamentos (a caixa espera o caminhão na
+filial). Para o segundo ser rápido, a tela mostra *no sistema: N* por tipo e o botão **Preencher com
+este saldo**, que só enche campo vazio. Só com saldo recém-buscado: sem rede, ou logo depois de
+gravar, ele some. O saldo das casas vem em `saldoLocais` → `galpoes` (antes a rota não as mandava).

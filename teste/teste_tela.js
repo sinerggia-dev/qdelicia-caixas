@@ -32571,5 +32571,14 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
     'vincular à Matriz: vê tudo, manda e recebe das filiais e das rotas dela');
 })();
 
+console.log('\n== saldo na tela Devolver à Matriz (28/12/2026) ==');
+{
+  var idxD = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  ok(/PAINEL\.galpoes\|\|\[\]/.test(idxD), 'o saldo da filial vem das casas, e não dos clientes');
+  ok(/!DEVOLVENDO \|\| !SALDO_FRESCO/.test(idxD), 'só na devolução e só com saldo recém-buscado');
+  ok(/n > 0 && !String\(i\.value\)\.trim\(\)/.test(idxD), 'o botão só enche campo vazio e saldo positivo');
+  ok(/SALDO_FRESCO = false;\s+\/\/ o saldo de antes/.test(idxD), 'depois de gravar, o saldo antigo não é oferecido');
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');
 process.exit(falhas ? 1 : 0);

@@ -495,6 +495,7 @@
       <p class="legenda-obrig">Campos com <span class="obrig">*</span> são obrigatórios.</p>
 
       <h3>Quantas caixas<span class="obrig">*</span></h3>
+      <div id="sdSaldoFilial"></div>
       <div class="itens" id="sdItens"></div>
 
       <label for="sdObs">Observação (opcional)</label>
@@ -1583,10 +1584,61 @@
     limparSaida(false);
     preencherSozinho('sdOrigem', origens);
     ajustarCamposSaida();
+    if (devolver){ SALDO_FRESCO = false; carregarPainel(); }
   }
   Array.prototype.forEach.call(document.querySelectorAll('#abas button[data-pagina="pgSaida"]'), function(b){
     b.addEventListener('click', function(){ modoDaSaida(b.dataset.devolver === '1'); });
   });
+
+  /* ================= O QUE ESTÁ NA FILIAL (28/12/2026, a pedido) =================
+     Só em *Devolver à Matriz*, e só com saldo recém-buscado: número de cache ou de antes
+     do último lançamento faria a pessoa devolver o que já saiu. O botão preenche os campos
+     VAZIOS — o que já foi contado não é trocado. */
+  var SALDO_FRESCO = false;
+  function saldoNaOrigem(){
+    if (!DEVOLVENDO || !SALDO_FRESCO || !PAINEL) return null;
+    var id = document.getElementById('sdOrigem').value;
+    var l = (PAINEL.galpoes||[]).filter(function(x){ return String(x.id)===String(id); })[0];
+    return l ? (l.porTipo || {}) : null;
+  }
+  function pintarSaldoDaDevolucao(){
+    var caixa = document.getElementById('sdSaldoFilial');
+    var itens = document.getElementById('sdItens');
+    Array.prototype.forEach.call(itens.querySelectorAll('.no-saldo'), function(e){ e.parentNode.removeChild(e); });
+    caixa.innerHTML = '';
+    if (!DEVOLVENDO || !document.getElementById('sdOrigem').value) return;
+    var saldo = saldoNaOrigem();
+    if (!saldo){
+      caixa.innerHTML = '<p class="legenda-obrig">Saldo da filial indisponível agora. Conte e digite.</p>';
+      return;
+    }
+    var haSaldo = false;
+    Array.prototype.forEach.call(itens.querySelectorAll('input'), function(i){
+      var n = Number(saldo[i.getAttribute('data-tipo')] || 0);
+      if (n > 0) haSaldo = true;
+      var e = document.createElement('small');
+      e.className = 'no-saldo';
+      e.textContent = 'no sistema: ' + Q.num(n);
+      i.closest('.item').querySelector('.nome').appendChild(e);
+    });
+    var html = '';
+    if (Q.fila().length) html += '<div class="aviso-box atencao">⚠ Há lançamento na fila, ainda não enviado. O saldo abaixo pode estar desatualizado.</div>';
+    html += haSaldo
+      ? '<button type="button" class="btn neutro" id="btnUsarSaldo">Preencher com este saldo</button>' +
+        '<p class="legenda-obrig">Preenche só os campos vazios. Conte a carga antes de registrar.</p>'
+      : '<p class="legenda-obrig">O sistema não mostra caixa nesta filial.</p>';
+    caixa.innerHTML = html;
+    var b = document.getElementById('btnUsarSaldo');
+    if (b) b.addEventListener('click', usarSaldoDaDevolucao);
+  }
+  function usarSaldoDaDevolucao(){
+    var saldo = saldoNaOrigem();
+    if (!saldo) return;
+    Array.prototype.forEach.call(document.getElementById('sdItens').querySelectorAll('input'), function(i){
+      var n = Number(saldo[i.getAttribute('data-tipo')] || 0);
+      if (n > 0 && !String(i.value).trim()) i.value = n;
+    });
+  }
 
   function saiDeGalpao(){
     var id = document.getElementById('sdOrigem').value;
@@ -1803,6 +1855,7 @@
        SAINDO dele (ele na origem). O destino acabou de ser remontado acima, e
        `pontasDaSaida` le o mesmo campo que `alvo` — o valor que FICOU nele. */
     atualizarFornecedorSaida();
+    pintarSaldoDaDevolucao();
   }
 
   /* Refeito toda vez que a rota muda. A rota decide a ORDEM, não quem pode aparecer:
@@ -2125,6 +2178,7 @@
     document.getElementById('dvItens').innerHTML = itensHTML('dv_');
     ligarSteppers(document.getElementById('sdItens'));
     ligarSteppers(document.getElementById('dvItens'));
+    pintarSaldoDaDevolucao();
     /* A CASA DA CONFERENCIA se liga aqui, junto com as outras: ela nasce do mesmo
        `DADOS`, e um bloco a parte ficaria para tras no dia em que a montagem mudasse. */
     montarCasasDaConferencia();
@@ -2360,6 +2414,8 @@
       document.getElementById('sdAviso').innerHTML = '<div class="aviso-box '+av.classe+'">'+av.html+'</div>';
       Q.toast(av.toast || devolvendo ? 'Devolução registrada!' : 'Saída registrada!', r.naoGravado ? 'erro' : 'ok');
       limparSaida(true);
+      SALDO_FRESCO = false;            // o saldo de antes já não vale
+      pintarSaldoDaDevolucao();
       if (!r.offline) carregarPainel();
     }).catch(function(e){
       btn.disabled = false; btn.textContent = rotuloDaSaida();
@@ -4165,11 +4221,15 @@
     Q.get({acao:'saldoLocais'}).then(function(r){
       if (!r.ok) throw new Error(r.erro);
       PAINEL = r.painel;
+      SALDO_FRESCO = true;
       Q.cache('painel', PAINEL);
       mostrarSaldoDoOrigem('dv');
+      pintarSaldoDaDevolucao();
     }).catch(function(){
+      SALDO_FRESCO = false;
       PAINEL = Q.cache('painel');
       if (PAINEL) mostrarSaldoDoOrigem('dv');
+      pintarSaldoDaDevolucao();
     });
   }
 

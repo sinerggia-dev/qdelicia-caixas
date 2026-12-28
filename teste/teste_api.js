@@ -8446,6 +8446,14 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok(sl.ok && tabelas.locais.filter((l) => l.id === sl.id)[0].conferir_primeira_saida === true, 'a marca grava no cadastro', sl);
 }
 
+{
+  console.log('\n== saldo da filial para Devolver à Matriz ==');
+  const r = await GET({ acao: 'saldoLocais' });
+  const fil = tabelas.locais.filter((l) => l.tipo === 'FILIAL')[0];
+  const casa = (r.painel.galpoes || []).filter((g) => g.id === fil.id)[0];
+  ok(!!casa && typeof casa.porTipo === 'object', 'saldoLocais manda o saldo das casas, filial inclusive', Object.keys(r.painel));
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }
