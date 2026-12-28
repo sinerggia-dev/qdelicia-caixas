@@ -1018,6 +1018,32 @@ function avisosDevolucao(dados, c, movsDoSaldo, agora) {
   return avisos;
 }
 
+/* QUEM FAZ O TRAJETO ENTRE A MATRIZ E CADA FILIAL (28/12/2026, a pedido). São os motoristas e
+ * placas das cargas dos últimos 60 dias, na ida ou na volta. A tela Devolver à Matriz os soma
+ * aos marcados no cadastro, para a filial não precisar marcar um a um os da Matriz. */
+var DIAS_DO_TRAJETO = 60;
+function trajetoDaMatriz(locais, movs, agora) {
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  function matriz(l) { return !!l && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || '')); }
+  function filial(l) { return !!l && l.Tipo === 'FILIAL' && !matriz(l); }
+  var desde = (agora || new Date()).getTime() - DIAS_DO_TRAJETO * 86400000;
+  var saida = {}, visto = {};
+  naoCancelados(movs).forEach(function (m) {
+    if (m.Declaracao || m.ExcluidoEm || !m.DataRef || data(m.DataRef).getTime() < desde) return;
+    var de = porId[String(m.OrigemID)], para = porId[String(m.DestinoID)];
+    var f = matriz(de) && filial(para) ? para : filial(de) && matriz(para) ? de : null;
+    var nome = String(m.Motorista || '').trim();
+    if (!f || !nome) return;
+    var placa = String(m.Veiculo || '').trim();
+    var chave = [f.ID, nome, placa].join('|');
+    if (visto[chave]) return;
+    visto[chave] = true;
+    (saida[f.ID] = saida[f.ID] || []).push({ motorista: nome,
+      completo: String(m.MotoristaNome || '').trim(), veiculo: placa });
+  });
+  return saida;
+}
+
 /* PENDENTE DE ENVIO À MATRIZ, por dia e por tipo (28/12/2026, a pedido). Conta o que os
  * CLIENTES devolveram à filial e ela ainda não mandou. Não é o saldo: o saldo inclui caixa
  * cheia que veio da Matriz e nem foi entregue. O que sai para a Matriz ou direto ao
@@ -5035,6 +5061,7 @@ module.exports = {
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
   avisosDuplicidade: avisosDuplicidade, avisosDevolucao: avisosDevolucao, pendentesDevolucao: pendentesDevolucao,
+  trajetoDaMatriz: trajetoDaMatriz,
   podeRevisarDuplicados: podeRevisarDuplicados, suspeitosDuplicidade: suspeitosDuplicidade, chaveDuplicado: chaveDuplicado, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
   cargasIncomuns: cargasIncomuns
 };

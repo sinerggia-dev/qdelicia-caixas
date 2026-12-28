@@ -1159,7 +1159,27 @@
      seria dois lugares para lembrar, e o esquecido ofereceria motorista que a pessoa não
      pode escolher — o lançamento seria aceito e só o cadastro saberia que está errado. */
   function meusMotoristas(){
-    return permitidos((DADOS||{}).motoristas || [], 'motoristas');
+    var meus = permitidos((DADOS||{}).motoristas || [], 'motoristas');
+    var t = typeof trajetoNaDevolucao === 'function' ? trajetoNaDevolucao() : null;
+    if (!t) return meus;
+    return meus.concat(((DADOS||{}).motoristas || []).filter(function(m){
+      return meus.indexOf(m) < 0 && fazOTrajeto(t, m);
+    }));
+  }
+
+  /* Na Devolver à Matriz entram também os motoristas e placas que fazem o trajeto entre a
+     Matriz e a filial escolhida (28/12/2026, a pedido). Só nessa tela: nas outras, e fora
+     dela, vale só o que está marcado no cadastro. */
+  function trajetoNaDevolucao(){
+    if (typeof DEVOLVENDO === 'undefined' || !DEVOLVENDO) return null;
+    var pg = document.getElementById('pgSaida'), origem = document.getElementById('sdOrigem');
+    if (!pg || !pg.classList.contains('ativa') || !origem) return null;
+    var t = ((typeof PAINEL !== 'undefined' && PAINEL && PAINEL.trajeto) || {})[origem.value];
+    return t && t.length ? t : null;
+  }
+  function fazOTrajeto(t, m){
+    var curto = Q.comoChamar(m), nome = String(m.Nome || '').trim();
+    return t.some(function(x){ return x.motorista === curto || (!!nome && x.completo === nome); });
   }
 
   /* A LISTA MOSTRA O APELIDO. Quem lanca procura 'Isaque' numa lista de treze nomes, e
@@ -1192,7 +1212,16 @@
   /* A FROTA QUE ESTA PESSOA PODE ESCOLHER, pela mesma peneira dos motoristas: nada
      marcado no cadastro = NENHUM. */
   function meusVeiculos(){
-    return permitidos((DADOS||{}).veiculos || [], 'veiculos');
+    var meus = permitidos((DADOS||{}).veiculos || [], 'veiculos');
+    var t = typeof trajetoNaDevolucao === 'function' ? trajetoNaDevolucao() : null;
+    if (!t) return meus;
+    var donos = {}, placas = {};
+    ((DADOS||{}).motoristas || []).forEach(function(m){
+      if (fazOTrajeto(t, m)) donos[String(m.ID)] = true; });
+    t.forEach(function(x){ if (x.veiculo) placas[x.veiculo] = true; });
+    return meus.concat(((DADOS||{}).veiculos || []).filter(function(v){
+      return meus.indexOf(v) < 0 && (placas[v.Placa] || donos[String(v.MotoristaID||'')]);
+    }));
   }
 
   /* A PLACA É O VALOR, e não o id. O movimento guarda a placa como TEXTO, pela mesma
@@ -2116,6 +2145,19 @@
       outros = todosNomes.filter(function(m){ return daRota.indexOf(m) < 0; });
     }
 
+    /* Na devolução, quem faz o trajeto da Matriz vem em cima. */
+    var t = typeof trajetoNaDevolucao === 'function' ? trajetoNaDevolucao() : null;
+    var rotulos = null;
+    if (t && (idMotorista || 'sdMotorista') === 'sdMotorista') {
+      var doTrajeto = meusMotoristas().filter(function(m){ return fazOTrajeto(t, m); })
+        .map(Q.comoChamar);
+      if (doTrajeto.length) {
+        outros = daRota.concat(outros).filter(function(m){ return doTrajeto.indexOf(m) < 0; });
+        daRota = doTrajeto;
+        rotulos = ['Fazem o trajeto da Matriz', 'Outros motoristas'];
+      }
+    }
+
     function itens(lista){
       return lista.map(function(m){
         return '<option value="'+Q.esc(m)+'"'+(m===escolhido?' selected':'')+'>'+Q.esc(m)+'</option>';
@@ -2130,7 +2172,7 @@
     sel.title = '';
     sel.innerHTML = '<option value="">Selecione…</option>' +
       (outros.length
-        ? grupo(ehCliente ? 'Motorista do cliente' : 'Motorista da rota', daRota) + grupo('Outros motoristas', outros)
+        ? grupo(rotulos ? rotulos[0] : ehCliente ? 'Motorista do cliente' : 'Motorista da rota', daRota) + grupo('Outros motoristas', outros)
         : itens(daRota));
 
     if (rota !== rotaAnterior){
@@ -4389,6 +4431,8 @@
       Q.cache('painel', PAINEL);
       mostrarSaldoDoOrigem('dv');
       pintarSaldoDaDevolucao();
+      /* O trajeto chega com o saldo: refaz motorista e veículo, mantendo o escolhido. */
+      if (typeof DEVOLVENDO !== 'undefined' && DEVOLVENDO) atualizarFornecedorSaida();
     }).catch(function(){
       SALDO_FRESCO = false;
       PAINEL = Q.cache('painel');

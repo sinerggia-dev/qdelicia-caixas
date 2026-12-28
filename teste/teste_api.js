@@ -645,6 +645,21 @@ async function main() {
   /* ANTES DA COLUNA EXISTIR, vale o que valia: e' o que impede o deploy de tirar o
      conserto de todo mundo ate' a migracao rodar. */
   const La = require(path.join(__dirname, '..', 'api', '_logica.js'));
+
+  console.log('\n== motoristas do trajeto entre a Matriz e a filial ==');
+  {
+    const ls = [{ ID: 'M', Tipo: 'FILIAL', Nome: 'Matriz X' }, { ID: 'F', Tipo: 'FILIAL', Nome: 'Filial Y' },
+                { ID: 'C', Tipo: 'CLIENTE', Nome: 'Cliente Z' }];
+    const em = (o, d, mot, placa, dia, extra) => Object.assign({ OrigemID: o, DestinoID: d, Motorista: mot,
+      Veiculo: placa, DataRef: dia, Qtd: 1 }, extra || {});
+    const t = La.trajetoDaMatriz(ls, [
+      em('M', 'F', 'Ida', 'AAA', '2026-12-20'), em('M', 'F', 'Ida', 'AAA', '2026-12-21'),
+      em('F', 'M', 'Volta', '', '2026-12-22'), em('F', 'C', 'SoCliente', 'BBB', '2026-12-22'),
+      em('M', 'F', 'Cancelado', 'CCC', '2026-12-22', { Cancelado: true }),
+      em('M', 'F', 'Antigo', 'DDD', '2026-08-01')], new Date('2026-12-28T12:00:00Z'));
+    ok(Object.keys(t).join() === 'F' && t.F.map((x) => x.motorista + '/' + x.veiculo).join() === 'Ida/AAA,Volta/',
+      'entram os da ida e da volta, sem repetir; cliente, cancelado e antigo ficam de fora', t);
+  }
   ok(La.acoesDe({ PodeCorrigir: true }).join() === 'corrigir,corrigirCarga,restaurar' &&
      La.acoesDe({ PodeCorrigir: false }).length === 0 &&
      La.acoesDe({ PodeCancelar: true }).indexOf('cancelar') >= 0,

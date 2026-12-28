@@ -1835,3 +1835,10 @@ Corrigir, corrigir a carga e desfazer correção deixaram a senha do escritório
 ou a senha do painel **da própria pessoa** (`L.senhaDoUsuario`). A marca do cadastro continua sendo
 conferida antes, e a janela livre de 10 minutos segue igual. Excluir, apagar filtro, excluir
 cadastro, documento e backup continuam com as senhas do escritório. Sem migração.
+
+## Devolver à Matriz oferece quem faz o trajeto (28/12/2026, a pedido)
+
+Além dos marcados no cadastro, a tela soma os motoristas e placas das cargas dos últimos 60 dias
+entre a Matriz e a filial escolhida, ida ou volta (`L.trajetoDaMatriz`, em `saldoLocais.trajeto`;
+`trajetoNaDevolucao` no app). É uma exceção ao *marcar é conceder*, só nessa tela. Motorista que
+nunca fez o trajeto ainda precisa de marca. Só na tela.

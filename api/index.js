@@ -222,7 +222,8 @@ async function rotaGet(p) {
       var dSaldo = L.recorteTeste(d, p.teste);
       var p2 = L.painel(dSaldo, null, { de: p.de, ate: p.ate });
       return { ok: true, painel: { locais: p2.locais, rotas: p2.rotas, galpoes: p2.galpoes,
-               pendentes: L.pendentesDevolucao(d.locais, dSaldo.movimentos) } };
+               pendentes: L.pendentesDevolucao(d.locais, dSaldo.movimentos),
+               trajeto: L.trajetoDaMatriz(d.locais, dSaldo.movimentos) } };
     case 'pendentes':
       /* PENDENTES TAMBEM E LANCAMENTO. Ela ficou de fora do recorte desde que nasceu,
          e por sorte nenhuma tela a chama hoje — mas uma rota que devolve movimento sem
