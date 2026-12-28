@@ -1858,3 +1858,7 @@ mudam de nome. Matriz e quem não tem unidade veem *Saída* e *Retorno*. Só o n
 ## Busca de Lançamentos acha o registro (28/12/2026, a pedido)
 
 A busca do app de campo passou a procurar também no registro (R…) e no código do item. O painel já fazia.
+
+## Retorno Cliente chega só na filial (28/12/2026, a pedido)
+
+Quem tem unidades marcadas e nenhuma é a Matriz vê só a(s) filial(is) no Destino do Retorno, já preenchido quando é uma, inclusive depois de Limpar. A caixa segue à Matriz pelo *Devolver à Matriz*. Só na tela.

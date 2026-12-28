@@ -1775,6 +1775,13 @@
        O EFEITO NA TELA: quem tem um unico local em Saida ja' encontra este campo
        preenchido, e nao mais o galpao inteiro para escolher. */
     var todos = permitidosEm(locaisPor(TIPOS_RETORNO), ['saidas', 'destinos']);
+    /* Quem é só de filial recebe o retorno na própria filial (28/12/2026, a pedido): para a
+       Matriz a caixa vai depois, pelo Devolver à Matriz. Mesma régua do nome "Retorno Cliente". */
+    var un = ((Q.sessao() || {}).unidades || []).map(String);
+    var casas = todos.filter(function(l){ return atendeCliente(l.ID); });
+    var temMatriz = ((DADOS && DADOS.locais) || []).some(function(l){
+      return un.indexOf(String(l.ID)) >= 0 && !atendeCliente(l.ID); });
+    if (un.length && !temMatriz && casas.length) todos = casas;
     /* A propria origem sai da lista — mas so se sobrar alguem. Com um unico local marcado
        em Destino, tirar a origem esvaziava o campo e o lancamento ficava impossivel, sem
        nada na tela dizendo por que. Oferecer origem igual a destino e um erro que o
@@ -3110,6 +3117,8 @@
       document.getElementById('dvDestino').value = '';
       document.getElementById('dvAviso').innerHTML = '';
       mostrarSaldoDoOrigem('dv');
+      // Com um destino só, ele volta preenchido.
+      ajustarDestinoRetorno();
       // Sem rota nao ha grupo: a lista volta a ser simples, com a equipe inteira.
       montarMotoristas('dvMotorista', 'dvOrigem', 'entrada', pontasDoRetorno());
       montarVeiculos('dvVeiculo', 'dvMotorista', pontasDoRetorno());
