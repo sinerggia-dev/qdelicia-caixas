@@ -1849,3 +1849,8 @@ conta. Rota sem unidade não conta.
 
 Devolução, Saída ou Retorno com destino na Matriz escondem e limpam o campo, mesmo para o ADMIN.
 O fornecedor continua sendo escolhido como **destino** quando a filial manda direto para ele. Só na tela.
+
+## Saída Cliente e Retorno Cliente na filial (28/12/2026, a pedido)
+
+Mesma régua da *Entrada Matriz* (unidades marcadas e nenhuma é a Matriz): o menu e o título da página
+mudam de nome. Matriz e quem não tem unidade veem *Saída* e *Retorno*. Só o nome.

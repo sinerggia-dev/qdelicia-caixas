@@ -854,7 +854,18 @@
       var l = ((DADOS && DADOS.locais) || []).filter(function(x){ return String(x.ID) === String(id); })[0];
       return !!l && (/^GALPAO$/i.test(l.Tipo) || /^matriz/i.test(l.Nome || ''));
     };
-    var nome = un.length && !un.some(matriz) ? 'Entrada Matriz' : 'Entrada Filiais';
+    var deFilial = !!un.length && !un.some(matriz);
+    var nome = deFilial ? 'Entrada Matriz' : 'Entrada Filiais';
+    /* Na filial, a Saída e o Retorno são os do cliente (28/12/2026, a pedido). A Matriz usa a
+       mesma tela para mandar às filiais, e ali os nomes ficam como eram. */
+    [['pgSaida', ':not([data-devolver])', deFilial ? 'Saída Cliente' : 'Saída'],
+     ['pgDevolucao', '', deFilial ? 'Retorno Cliente' : 'Retorno']].forEach(function(x){
+      var botao = '#abas button[data-pagina="' + x[0] + '"]' + x[1];
+      var rotulo = document.querySelector(botao + ' .nav-rotulo');
+      if (rotulo) rotulo.textContent = x[2];
+      var titulo = document.getElementById('tituloPagina');
+      if (titulo && document.querySelector(botao + '.ativa')) titulo.textContent = x[2];
+    });
     var r = document.querySelector('#abas button[data-pagina="pgEntrada"] .nav-rotulo');
     if (r) r.textContent = nome;
     var h = document.getElementById('tituloEntrada');
@@ -1622,7 +1633,8 @@
   function modoDaSaida(devolver){
     if (!DADOS || devolver === DEVOLVENDO) return;
     DEVOLVENDO = devolver;
-    var titulo = devolver ? 'Devolver à Matriz' : 'Saída';
+    var daSaida = document.querySelector('#abas button[data-pagina="pgSaida"]:not([data-devolver]) .nav-rotulo');
+    var titulo = devolver ? 'Devolver à Matriz' : (daSaida ? daSaida.textContent : 'Saída');
     document.getElementById('sdTitulo').textContent = devolver ? 'Devolução à Matriz' : 'Saída de caixas';
     document.getElementById('sdSub').textContent = devolver
       ? 'Caixas saindo da filial de volta para a Matriz. A Matriz confere na chegada.'
