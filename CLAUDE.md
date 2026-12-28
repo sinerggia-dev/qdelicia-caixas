@@ -251,6 +251,12 @@ operação **Entrada** (`ENTRADA` em `usuarios.operacoes`) no cadastro; o ADMIN 
 `2026-12-23-entrada-por-usuario` marcou Gerentes e Conferentes, então ninguém perdeu. Cadastro
 novo nasce sem. O sistema já não impede que um motorista confira: é escolha de quem marca.
 
+## Número e busca no cadastro de usuário (28/12/2026, a pedido)
+
+`ligarBuscaDeCampos()` numera os campos na abertura (contados na tela, então campo novo no meio
+renumera os seguintes: não cite o número em manual nem em código) e prende uma busca no alto, que
+olha o título e as opções. Ela leva ao campo; não esconde nenhum.
+
 ## Fornecedor Filial: marca por pessoa (28/12/2026, a pedido)
 
 O campo abre quando a ponta de longe é tipo FILIAL — e a Matriz é, então aparecia em toda

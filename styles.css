@@ -2023,6 +2023,20 @@ tr.par-linhas > td{background:var(--campo);padding:0}
 @media (max-height:700px){ .fone__corpo{height:66vh} }
 .modal h2{margin-top:0}
 
+/* Busca e número dos campos do cadastro de usuário. O `top` negativo desconta o respiro
+   de 18px da caixa: sem ele o texto passaria por uma fresta acima da busca. */
+.busca-campos{position:sticky;top:-18px;z-index:5;margin:0 -18px 8px;padding:10px 18px;
+  background:var(--surface);border-bottom:1px solid var(--linha)}
+.busca-campos__lista{max-height:38vh;overflow:auto;margin-top:6px}
+.busca-campos__lista button{display:block;width:100%;text-align:left;padding:10px 8px;
+  min-height:44px;background:var(--surface-2);color:var(--txt);border:0;
+  border-bottom:1px solid var(--linha);cursor:pointer;font:inherit;font-size:13.5px}
+.busca-campos__lista small{display:block;color:var(--txt2);font-size:12px}
+.busca-campos__lista p{margin:4px 0;font-size:12.5px;color:var(--txt2)}
+.campo-num{display:inline-block;min-width:22px;margin-right:7px;padding:0 5px;border-radius:6px;
+  background:var(--neutro);color:var(--txt);font-size:11.5px;font-weight:700;text-align:center}
+.campo-achado{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
+
 /* ===================== TELA DE ENTRADA =====================
    UMA PORTA SO. Antes eram duas telas quase iguais — "Area do Usuario" e "Area
    Admin" — e cada uma mandava a pessoa para a outra por um link no rodape. Quem

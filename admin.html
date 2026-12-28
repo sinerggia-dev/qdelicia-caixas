@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=45db7588">
+<link rel="stylesheet" href="styles.css?v=a3dd29ac">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -18089,6 +18089,98 @@
     return c;
   }
 
+  /* ================= NÚMERO E BUSCA NOS CAMPOS =================
+   * O cadastro de usuário ficou comprido demais para achar um campo rolando. Cada campo
+   * ganha um número, para dizer "marque o 14", e uma busca fica presa no alto. A busca
+   * procura no título e nas opções do campo, e só LEVA até ele: não esconde nada, para
+   * ninguém salvar achando que o resto do cadastro sumiu. */
+  function ligarBuscaDeCampos(){
+    var box = document.getElementById('modalBox');
+    var titulo = box.querySelector('h2');
+    if (!titulo) return;
+    function limpo(t){
+      return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+    var campos = [];
+    Array.prototype.forEach.call(
+      box.querySelectorAll(':scope > label, :scope > .marca-topo > label'), function(rot){
+        var no = rot.parentNode === box ? rot : rot.parentNode;
+        var c = { n: campos.length + 1, rot: rot, nome: rot.textContent.trim(), opcoes: [] };
+        /* As opções são o que vem depois do título, até o próximo título. */
+        for (var x = no.nextElementSibling; x; x = x.nextElementSibling){
+          if (x.matches('label, .marca-topo, h3')) break;
+          if (x.matches('.marcalista'))
+            Array.prototype.push.apply(c.opcoes, x.querySelectorAll('label.marca'));
+          if (x.matches('select')) Array.prototype.push.apply(c.opcoes, x.options);
+        }
+        var num = document.createElement('span');
+        num.className = 'campo-num';
+        num.textContent = c.n;
+        rot.insertBefore(num, rot.firstChild);
+        campos.push(c);
+      });
+
+    var barra = document.createElement('div');
+    barra.className = 'busca-campos';
+    barra.innerHTML = '<input type="search" id="buscaCampo" autocomplete="off" '+
+      'placeholder="Buscar campo, opção ou número" aria-label="Buscar campo, opção ou número">'+
+      '<div class="busca-campos__lista" id="buscaCampoLista" hidden></div>';
+    titulo.parentNode.insertBefore(barra, titulo.nextSibling);
+    var entrada = barra.querySelector('input');
+    var lista = barra.querySelector('.busca-campos__lista');
+    var achados = [];
+
+    function ir(a){
+      lista.hidden = true;
+      Array.prototype.forEach.call(box.querySelectorAll('.campo-achado'), function(e){
+        e.classList.remove('campo-achado'); });
+      var alvo = a.opcao && a.opcao.tagName === 'LABEL' ? a.opcao : a.campo.rot;
+      alvo.classList.add('campo-achado');
+      alvo.scrollIntoView({ block: 'center' });
+    }
+    /* Sem a explicação miúda das ações: "fornecedor" caía primeiro em "Excluir cadastro",
+       só porque a explicação dela cita a palavra. */
+    function nomeDaOpcao(o){
+      var c = o.cloneNode(true);
+      Array.prototype.forEach.call(c.querySelectorAll('small'), function(x){ x.remove(); });
+      return c.textContent.trim();
+    }
+    function procurar(){
+      var q = limpo(entrada.value);
+      achados = [];
+      if (q){
+        campos.forEach(function(c){
+          if (/^\d+$/.test(q)){
+            if (String(c.n) === q) achados.push({ campo: c });
+            return;
+          }
+          if (limpo(c.nome).indexOf(q) >= 0){ achados.push({ campo: c }); return; }
+          var op = c.opcoes.filter(function(o){ return limpo(nomeDaOpcao(o)).indexOf(q) >= 0; })[0];
+          if (op) achados.push({ campo: c, opcao: op });
+        });
+        /* Quem tem a palavra no título vem antes de quem só a tem numa opção. */
+        achados.sort(function(a, b){
+          return (a.opcao ? 1 : 0) - (b.opcao ? 1 : 0) || a.campo.n - b.campo.n; });
+      }
+      lista.hidden = !q;
+      lista.innerHTML = achados.length ? achados.map(function(a, i){
+          return '<button type="button" data-achado="'+i+'"><span class="campo-num">'+a.campo.n+
+            '</span>'+Q.esc(a.campo.nome)+
+            (a.opcao ? '<small>opção: '+Q.esc(nomeDaOpcao(a.opcao))+'</small>' : '')+
+            '</button>';
+        }).join('') : '<p>Nenhum campo com esse nome.</p>';
+    }
+    entrada.addEventListener('input', procurar);
+    entrada.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' && achados.length){ e.preventDefault(); ir(achados[0]); }
+    });
+    lista.addEventListener('click', function(e){
+      var b = e.target.closest('[data-achado]');
+      if (b) ir(achados[+b.getAttribute('data-achado')]);
+    });
+  }
+
   function formUsuario(u){
     // O PIN nunca volta preenchido: campo em branco quer dizer "mantenha o que está lá".
     u = u || {};
@@ -18432,6 +18524,7 @@
         '<option value="NAO"'+(Q.ativo(u.Ativo)?'':' selected')+'>não</option></select>'+
       '<div class="linha-btn"><button class="btn" id="fSalvar">Salvar</button></div>');
     if (u.LocalPadrao) document.getElementById('fLocal').value = u.LocalPadrao;
+    ligarBuscaDeCampos();
 
     /* Usuário novo nasce SEM acesso ao painel, dito aqui em voz alta. Antes isso só
        funcionava porque `u.AcessoPainel` vinha `undefined` e caía no ramo do "não" — uma
