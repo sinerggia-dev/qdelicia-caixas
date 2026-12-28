@@ -296,9 +296,19 @@ async function rotaGet(p) {
         : L.semDeclaracao(baseMeus, p.quem);
       /* TETO COM TOTAL: a lista vem cortada em `limit`, e o `total` diz quantas o filtro
          casou — a tela avisa quando mostra so' uma parte, em vez de somar calada. */
-      return comTeto(L.listaMovimentos(dMeus.movimentos, d.locais,
-                 d.tipos, d.usuarios, semLimite(p),
-                 { motoristas: d.motoristas, fornecedores: d.fornecedores }), p, 400);
+      var minhasLinhas = L.listaMovimentos(dMeus.movimentos, d.locais, d.tipos, d.usuarios,
+        semLimite(p), { motoristas: d.motoristas, fornecedores: d.fornecedores });
+      /* O botão "cancelar a carga" só aparece onde o servidor vai aceitar. */
+      if (!L.barraCancelamento(d.usuarios, p.quem)) {
+        var porLinha = {};
+        d.movimentos.forEach(function (m) { porLinha[String(m.ID)] = m; });
+        minhasLinhas.forEach(function (x) {
+          var m = porLinha[String(x.id)];
+          x.podeCancelarAqui = !!m && !m.Cancelado &&
+            !L.barraDeclaracao(m, d.usuarios, p.quem) && !L.barraUnidade(d, m, p.quem);
+        });
+      }
+      return comTeto(minhasLinhas, p, 400);
     /* A PORTA UNICA DA DECLARACAO — a tela Motorista/Conferente, e nada mais.
        Ela traz os DOIS lados do par: a declaracao do motorista e a contagem do
        conferente, que vivem em livros diferentes. Pedindo so o livro de declaracao,
@@ -514,6 +524,7 @@ async function rotaPost(p) {
   if (acao === 'documento') return await documento(p);
   if (acao === 'backup') return await backup(p);
   if (acao === 'cancelar') return await cancelar(p);
+  if (acao === 'cancelarRegistro') return await cancelarRegistro(p);
   if (acao === 'liberarDuplicado') return await liberarDuplicado(p);
   if (acao === 'descancelar') return await descancelar(p);
   if (acao === 'corrigir') return await corrigir(p);
@@ -1538,6 +1549,15 @@ async function limparMovimentos(p) {
                               { motoristas: d.motoristas, fornecedores: d.fornecedores })
     .map(function (m) { return m.id; });
 
+  /* A filial não apaga em lote o que não é da unidade dela (ver `L.barraUnidade`). */
+  if (!contando) {
+    var noFiltro = {};
+    ids.forEach(function (id) { noFiltro[String(id)] = true; });
+    var alheio = d.movimentos.filter(function (m) { return noFiltro[String(m.ID)]; })
+      .map(function (m) { return L.barraUnidade(d, m, quemPede); }).filter(Boolean)[0];
+    if (alheio) return alheio;
+  }
+
   /* A CONTA SAI AQUI, do mesmo `ids` que seria apagado logo abaixo. Contada antes do
      filtro ou por outra funcao, ela voltaria a ser uma segunda resposta para a mesma
      pergunta — que e' o defeito que esta rota acabou de ter.
@@ -1630,6 +1650,8 @@ async function excluirMovimento(p) {
   /* A MARCA DO CADASTRO antes da senha: sem ela, a senha nao abre. */
   var semMarca = L.barraAcao(d.usuarios, p.usuarioId, 'excluir');
   if (semMarca) return semMarca;
+  var barraU = L.barraUnidade(d, mov, p.usuarioId);
+  if (barraU) return barraU;
   /* ATE AQUI NAO PEDIA SENHA NENHUMA. Ele manda para a LIXEIRA, e foi por isso que
      nasceu aberto: nada se perde, e restaurar e' uma porta ao lado. Mas o escritorio
      pediu as senhas separadas, e uma linha que some da tabela some do olho de quem
@@ -1657,6 +1679,8 @@ async function restaurarMovimento(p) {
      decidiu tirar. */
   var semMarca = L.barraAcao(d.usuarios, p.usuarioId, 'excluir');
   if (semMarca) return semMarca;
+  var barraU = L.barraUnidade(d, mov, p.usuarioId);
+  if (barraU) return barraU;
   var r = L.montarRestauracao(mov, p, new Date());
   if (!r.ok) return r;
   var patch = db.MOV.para(r.patch);
@@ -1681,6 +1705,8 @@ async function descancelar(p) {
      antes porque a recusa dela e' a mais especifica; as duas valem juntas. */
   var barraC = L.barraCancelamento(d.usuarios, p.usuarioId);
   if (barraC) return barraC;
+  var barraU = L.barraUnidade(d, mov, p.usuarioId);
+  if (barraU) return barraU;
   var r = L.montarDescancelamento(mov, p, new Date());
   if (!r.ok) return r;
   var patch = db.MOV.para(r.patch);
@@ -1722,12 +1748,38 @@ async function cancelar(p) {
      antes porque a recusa dela e' a mais especifica; as duas valem juntas. */
   var barraC = L.barraCancelamento(d.usuarios, p.usuarioId);
   if (barraC) return barraC;
+  var barraU = L.barraUnidade(d, mov, p.usuarioId);
+  if (barraU) return barraU;
   var r = L.montarCancelamento(mov, p, new Date());
   if (!r.ok) return r;
   var patch = db.MOV.para(r.patch);
   patch.historico = r.historico;
   await db.update('movimentos', mov.ID, patch);
   return { ok: true };
+}
+
+/* A carga inteira (28/12/2026, a pedido): confere TODAS as linhas antes de gravar a primeira. */
+async function cancelarRegistro(p) {
+  var d = await db.carregarTudo();
+  var linhas = L.linhasDoRegistro(d.movimentos, p.registro);
+  if (!linhas.length) return { ok: false, erro: 'Não há nada para cancelar neste registro.' };
+  var barraC = L.barraCancelamento(d.usuarios, p.usuarioId);
+  if (barraC) return barraC;
+  var prontas = [];
+  for (var i = 0; i < linhas.length; i++) {
+    var barra = L.barraDeclaracao(linhas[i], d.usuarios, p.usuarioId) ||
+                L.barraUnidade(d, linhas[i], p.usuarioId);
+    if (barra) return barra;
+    var r = L.montarCancelamento(linhas[i], p, new Date());
+    if (!r.ok) return r;
+    prontas.push({ id: linhas[i].ID, r: r });
+  }
+  for (var j = 0; j < prontas.length; j++) {
+    var patch = db.MOV.para(prontas[j].r.patch);
+    patch.historico = prontas[j].r.historico;
+    await db.update('movimentos', prontas[j].id, patch);
+  }
+  return { ok: true, canceladas: prontas.length };
 }
 
 /** A senha chega em texto do formulário e só existe em memória: o que vai ao banco é o hash. */

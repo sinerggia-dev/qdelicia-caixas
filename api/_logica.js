@@ -1664,6 +1664,43 @@ function barraAcao(usuarios, quem, id) {
       'administrador, no seu cadastro.' };
 }
 
+/* A FILIAL SÓ CANCELA E EXCLUI O QUE É DA UNIDADE DELA (28/12/2026, a pedido). Vale para quem
+ * tem unidades marcadas e nenhuma é a Matriz; ADMIN e Matriz seguem como antes.
+ * "Da unidade": o que ela manda a cliente, fornecedor ou rota e o que recebe deles. Entre duas
+ * casas nossas, a carga é de quem ENVIOU e lançou: senão a filial apagaria a remessa que a Matriz
+ * mandou (e a dívida dela junto). Ajuste e perda, só os que a própria pessoa lançou. */
+function barraUnidade(dados, mov, quem) {
+  var eu = acharUsuario(dados.usuarios, quem);
+  if (!mov || !eu || ehAdministrador(eu)) return null;
+  var porId = {};
+  (dados.locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  function matriz(id) {
+    var l = porId[String(id)];
+    return !!l && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || ''));
+  }
+  function casa(id) {
+    var l = porId[String(id)];
+    return !!l && (l.Tipo === 'FILIAL' || l.Tipo === 'GALPAO');
+  }
+  function unidades(u) { return (u && Array.isArray(u.Unidades) ? u.Unidades : []).map(String); }
+  var minhas = unidades(eu);
+  if (!minhas.length || minhas.some(matriz)) return null;
+  var de = String(mov.OrigemID || ''), para = String(mov.DestinoID || '');
+  var proprio = String(mov.UsuarioID) === String(eu.ID);
+  var pode;
+  if (mov.Tipo === 'AJUSTE' || mov.Tipo === 'PERDA') {
+    pode = proprio && (minhas.indexOf(de) >= 0 || minhas.indexOf(para) >= 0);
+  } else if (minhas.indexOf(de) >= 0) {
+    var autor = unidades(acharUsuario(dados.usuarios, mov.UsuarioID));
+    pode = !casa(para) || proprio || (autor.indexOf(de) >= 0 && !autor.some(matriz));
+  } else {
+    pode = minhas.indexOf(para) >= 0 && !casa(de);
+  }
+  if (pode) return null;
+  return { ok: false, semPermissao: true,
+    erro: 'Este lançamento não é da sua unidade. Quem cancela ou exclui é quem enviou a carga ou a Matriz.' };
+}
+
 /* Os dois nomes de antes, que o resto do codigo e os testes ja' usam. */
 function podeCancelarLancamento(u) { return podeAcao(u, 'cancelar'); }
 function barraCancelamento(usuarios, quem) { return barraAcao(usuarios, quem, 'cancelar'); }
@@ -4996,6 +5033,7 @@ module.exports = {
   rotuloTipo: rotuloTipo, mapaTipos: mapaTipos,
   comoChamar: comoChamar, nomeESobrenome: nomeESobrenome,
   linhasDoRegistro: linhasDoRegistro,
+  barraUnidade: barraUnidade,
   placa: placa,
   motoristasPublicos: motoristasPublicos,
   sentidoDaRota: sentidoDaRota, atendeNoSentido: atendeNoSentido,

@@ -3458,6 +3458,26 @@
       (v === null ? '<span class="fraco">vários</span>' : Q.esc(v || '—'))+'</td>';
   }
 
+  /* Cancelar a carga (28/12/2026, a pedido). O servidor diz linha a linha onde pode; o botão
+     só aparece quando pode em todas. */
+  function botaoCancelarCarga(registro, linhas){
+    if (!registro || !linhas.length ||
+        !linhas.every(function(m){ return m.podeCancelarAqui === true; })) return '';
+    return ' <button class="mini perigo" data-cancelar-carga="'+Q.esc(registro)+'">cancelar a carga</button>';
+  }
+  function cancelarCarga(registro){
+    var motivo = window.prompt('Cancelar a carga ' + registro + ' inteira? Ela sai da conta e fica ' +
+      'no histórico.\nMotivo:');
+    if (motivo === null) return;
+    if (!String(motivo).trim()) { Q.toast('Escreva o motivo do cancelamento.', 'erro'); return; }
+    Q.post({ acao:'cancelarRegistro', registro:registro, motivo:motivo, usuarioId:Q.sessao().id })
+      .then(function(r){
+        if (!r.ok) throw new Error(r.erro);
+        Q.toast('Carga ' + registro + ' cancelada.', 'ok');
+        carregarLanc();
+      }).catch(function(e){ Q.toast(e.message, 'erro'); });
+  }
+
   function tabelaLanc(lista, s){
     var cols = colunasLanc();
     /* O REGISTRO VEM PRIMEIRO porque é o que se procura: é ele que a pessoa dita ao
@@ -3546,7 +3566,12 @@
       if (!filhos.length) return;
       /* CARGA DE UMA LINHA SÓ NÃO É CARGA. A seta abriria uma cópia exata da linha
          fechada, e a tela ficaria cheia de setas que não mostram nada novo. */
-      if (filhos.length === 1) { fora.push(linhaLanc(filhos[0], cols, s, '')); return; }
+      if (filhos.length === 1) {
+        var so = linhaLanc(filhos[0], cols, s, '');
+        var botao = botaoCancelarCarga(g.registro, filhos);
+        fora.push(botao ? so.replace(/<\/td><\/tr>$/, botao + '</td></tr>') : so);
+        return;
+      }
 
       var aberta = LC_ABERTOS[g.lote] === true;
       var saida = 0, retorno = 0, mexido = null;
@@ -3604,7 +3629,7 @@
            uma seta de distância, para o caso de uma linha só estar errada. */
         '<td>'+(g.registro && Q.podeAcao(s, 'corrigirCarga') && Q.podeCorrigir(s, filhos[0])
           ? '<button class="mini acao" data-corrigir="'+Q.esc(g.lote)+'">corrigir a carga</button>'
-          : '')+'</td></tr>');
+          : '')+botaoCancelarCarga(g.registro, filhos)+'</td></tr>');
       filhos.forEach(function(m){
         fora.push(linhaLanc(m, cols, s, 'lin-item', !aberta));
       });
@@ -3827,12 +3852,17 @@
         (Q.podeCorrigir(s, g)
           ? '<button class="mini acao" data-corrigir="'+Q.esc(g.lote)+'">corrigir</button>'
           : '')+
+        botaoCancelarCarga(g.registro,
+          LANC.filter(function(x){ return Q.chaveDoLote(x) === String(g.lote); }))+
       '</div></article></li>';
   }
 
   /* O MESMO botão nas duas formas: na tabela ele carrega o id da linha, no cartão o lote
      da remessa. Quem resolve qual é qual é esta função, e não duas cópias do conserto. */
   function ligarCorrigir(box){
+    box.querySelectorAll('button[data-cancelar-carga]').forEach(function(b){
+      b.addEventListener('click', function(){ cancelarCarga(b.dataset.cancelarCarga); });
+    });
     box.querySelectorAll('button[data-corrigir]').forEach(function(b){
       b.addEventListener('click', function(){
         var chave = b.dataset.corrigir;

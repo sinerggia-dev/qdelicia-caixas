@@ -8543,6 +8543,28 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok(!nao.ok, 'sem a marca não libera', nao);
 }
 
+{
+  console.log('\n== a filial só cancela e exclui o que é da unidade dela ==');
+  const Lu = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const dados = {
+    locais: [{ ID: 'M', Nome: 'Matriz', Tipo: 'FILIAL' }, { ID: 'C', Nome: 'Filial Ceasa', Tipo: 'FILIAL' },
+             { ID: 'N', Nome: 'Filial Natal', Tipo: 'FILIAL' }, { ID: 'K', Nome: 'Cliente', Tipo: 'CLIENTE' }],
+    usuarios: [{ ID: 'ed', Perfil: 'Gerente', Unidades: ['C'] }, { ID: 'jo', Perfil: 'Conferente', Unidades: ['C'] },
+               { ID: 'mz', Perfil: 'Gerente', Unidades: ['M'] }, { ID: 'sem', Perfil: 'Gerente', Unidades: [] },
+               { ID: 'ad', Perfil: 'Admin', Unidades: ['C'] }] };
+  const pode = (quem, de, para, autor, tipo) => Lu.barraUnidade(dados,
+    { OrigemID: de, DestinoID: para, UsuarioID: autor, Tipo: tipo || 'SAIDA' }, quem) === null;
+  ok(pode('ed', 'C', 'K', 'mz') && pode('ed', 'K', 'C', 'mz', 'DEVOLUCAO'), 'cliente da unidade: pode');
+  ok(pode('ed', 'C', 'M', 'ed') && pode('ed', 'C', 'M', 'jo'), 'o que a unidade enviou à Matriz: pode');
+  ok(!pode('ed', 'M', 'C', 'mz'), 'remessa da Matriz para a filial: não');
+  ok(!pode('ed', 'C', 'M', 'mz', 'DEVOLUCAO'), 'retorno que a Matriz lançou em nome da filial: não');
+  ok(!pode('ed', 'N', 'K', 'mz') && !pode('ed', 'M', 'N', 'mz'), 'outra unidade: não');
+  ok(!pode('ed', '', 'C', 'mz', 'AJUSTE') && pode('ed', '', 'C', 'ed', 'AJUSTE'), 'ajuste: só o próprio');
+  ok(pode('mz', 'M', 'C', 'mz') && pode('sem', 'M', 'N', 'mz') && pode('ad', 'M', 'N', 'mz'), 'Matriz, sem unidade e Admin seguem como antes');
+  const semQuem = await POST({ acao: 'cancelarRegistro', registro: 'R-nao-existe', motivo: 'x' });
+  ok(!semQuem.ok, 'registro inexistente não cancela nada', semQuem);
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }

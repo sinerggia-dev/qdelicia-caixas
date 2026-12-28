@@ -1862,3 +1862,12 @@ A busca do app de campo passou a procurar também no registro (R…) e no códig
 ## Retorno Cliente chega só na filial (28/12/2026, a pedido)
 
 Quem tem unidades marcadas e nenhuma é a Matriz vê só a(s) filial(is) no Destino do Retorno, já preenchido quando é uma, inclusive depois de Limpar. A caixa segue à Matriz pelo *Devolver à Matriz*. Só na tela.
+
+## A filial só cancela e exclui o que é da unidade dela (28/12/2026, a pedido)
+
+`L.barraUnidade`, cobrada em cancelar, desfazer cancelamento, excluir, tirar da lixeira, apagar filtro
+e `cancelarRegistro`. Vale para quem tem unidades e nenhuma é a Matriz. Pode: o que a unidade manda ou
+recebe de cliente, fornecedor e rota. Entre duas casas, só o que a unidade enviou **e** lançou (senão a
+filial apagaria a remessa da Matriz). Ajuste e perda, só os próprios. **Corrigir não tem essa trava.**
+Em Lançamentos há **cancelar a carga** (confere todas as linhas antes de gravar); o botão segue o
+`podeCancelarAqui` que o servidor manda por linha. Como toda a API, confia no `usuarioId` enviado.
