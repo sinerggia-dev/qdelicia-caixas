@@ -1825,3 +1825,6 @@ copiava a origem da primeira linha para todas.
 No formulário, o **destino segue a origem** (28/12/2026, a pedido): origem cliente oferece só a
 filial (as da pessoa; sem nenhuma, todas); origem que não é filial não oferece cliente. Gravar
 recusa o par errado só quando as pontas mudam. Só na tela, e só no app de campo.
+As listas de origem e destino da correção são **as do cadastro** (28/12/2026, a pedido), pelo tipo da
+carga: Retorno usa a mesma origem da tela de Retorno (`origensDoRetorno`); Saída usa *Saída* e
+*Destino*. O ADMIN vê todos; o valor já gravado aparece mesmo fora das marcas.

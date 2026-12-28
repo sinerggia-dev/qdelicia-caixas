@@ -1572,6 +1572,13 @@
     var minhas = casasDaDevolucao().origens.map(function(l){ return String(l.ID); });
     return lista.filter(function(l){ return minhas.indexOf(String(l.ID)) < 0; });
   }
+  /* A origem que a tela de Retorno oferece, lida do próprio campo: uma lista só, sem cópia. */
+  function origensDoRetorno(){
+    var ids = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#dvOrigem option'), function(o){
+      if (o.value) ids[o.value] = true; });
+    return Q.ordenarLocais((DADOS.locais||[]).filter(function(l){ return ids[String(l.ID)]; }));
+  }
   function mostrarDevolver(){
     var b = document.querySelector('#abas button[data-devolver]');
     if (b) b.style.display = podeDevolver() ? '' : 'none';
@@ -3836,19 +3843,47 @@
     var livre = Q.correcaoLivre(Q.sessao(), m) &&
       linhas.every(function(x){ return Q.correcaoLivre(Q.sessao(), x); });
 
-    /* O destino segue a origem, como no lançamento: o que volta de cliente só chega em
-       filial (a da pessoa, quando ela tem uma), e cliente só recebe de filial. */
+    /* A CORREÇÃO OFERECE O MESMO QUE O LANÇAMENTO: as marcas do cadastro, pelo tipo da carga
+       (28/12/2026). O ADMIN vê tudo. E o destino segue a origem: o que volta de cliente só
+       chega em filial, e cliente só recebe de filial. */
+    var tipoDaCarga = comumDe(function(x){ return String(x.tipo||''); });
+    var ehAdmin = String((Q.sessao()||{}).perfil||'').trim().toUpperCase() === 'ADMIN';
+    var todosLocais = function(){ return Q.ordenarLocais((DADOS.locais||[])); };
+    var daSaida = function(){ return permitidos(locaisPor(['GALPAO','FILIAL','ROTA','FORNECEDOR']), 'saidas'); };
+    var juntar = function(a, b){
+      var ja = {};
+      a.forEach(function(l){ ja[String(l.ID)] = true; });
+      return a.concat(b.filter(function(l){ return !ja[String(l.ID)]; }));
+    };
+    function origensCorrecao(){
+      if (ehAdmin) return todosLocais();
+      if (tipoDaCarga === 'DEVOLUCAO') return origensDoRetorno();
+      if (tipoDaCarga === 'SAIDA') return daSaida();
+      return juntar(daSaida(), origensDoRetorno());
+    }
     function destinosPara(origem){
-      var todos = Q.ordenarLocais((DADOS.locais||[]));
+      var lista;
+      if (ehAdmin) lista = todosLocais();
+      else {
+        var naSaida = permitidos(locaisPor(['ROTA','GALPAO','FILIAL','CLIENTE','FORNECEDOR']), 'destinos');
+        var noRetorno = permitidosEm(locaisPor(TIPOS_RETORNO), ['saidas', 'destinos']);
+        lista = tipoDaCarga === 'DEVOLUCAO' ? noRetorno : juntar(naSaida, clientesDaCasa());
+        if (tipoDaCarga !== 'DEVOLUCAO' && tipoDaCarga !== 'SAIDA') lista = juntar(lista, noRetorno);
+      }
       if (ehTipoDoLocal(origem, ['CLIENTE'])) {
-        var filiais = todos.filter(function(l){ return Q.ativo(l.Ativo) && atendeCliente(l.ID); });
+        var filiais = todosLocais().filter(function(l){ return Q.ativo(l.Ativo) && atendeCliente(l.ID); });
         var minhas = permitidosEm(filiais, ['saidas','destinos']);
         return minhas.length ? minhas : filiais;
       }
       if (origem && !atendeCliente(origem)) {
-        return todos.filter(function(l){ return String(l.Tipo).toUpperCase() !== 'CLIENTE'; });
+        lista = lista.filter(function(l){ return String(l.Tipo).toUpperCase() !== 'CLIENTE'; });
       }
-      return todos;
+      return lista;
+    }
+    /* O valor que a carga já tem aparece mesmo fora das marcas: sumido, o campo mentiria. */
+    function comOAtual(lista, id){
+      if (!id || lista.some(function(l){ return String(l.ID) === String(id); })) return lista;
+      return (DADOS.locais||[]).filter(function(l){ return String(l.ID) === String(id); }).concat(lista);
     }
     function opcoesLocal(campo, lista, escolhido){
       var atual = escolhido === undefined ? (antes[campo] || '') : escolhido;
@@ -3913,9 +3948,11 @@
         '<div><label for="crData">Data do movimento</label>'+
           '<input type="date" id="crData" value="'+Q.esc(antes.DataRef||'')+'"></div>'+
         '<div><label for="crOrigem">Origem</label>'+
-          '<select id="crOrigem">'+opcoesLocal('OrigemID')+'</select></div>'+
+          '<select id="crOrigem">'+opcoesLocal('OrigemID', comOAtual(origensCorrecao(), antes.OrigemID))+
+          '</select></div>'+
         '<div><label for="crDestino">Destino</label>'+
-          '<select id="crDestino">'+opcoesLocal('DestinoID', destinosPara(antes.OrigemID))+'</select></div>'+
+          '<select id="crDestino">'+opcoesLocal('DestinoID',
+            comOAtual(destinosPara(antes.OrigemID), antes.DestinoID))+'</select></div>'+
         (umaCaixa
           ? '<div><label for="crCaixa">Caixa</label><select id="crCaixa">'+
               Q.ordenarPorNome(DADOS.tipos||[]).map(function(t){
