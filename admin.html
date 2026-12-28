@@ -997,6 +997,8 @@
            O MESMO nó nas duas larguras, e não duas cópias: dois conjuntos dos mesmos
            campos seriam dois ids repetidos, e `getElementById` passaria a ler sempre o
            primeiro — a tela filtraria pelo que a outra cópia tem. -->
+      <button class="btn-susp" id="btnSuspeitos" type="button" aria-expanded="false" hidden></button>
+      <div id="lcSuspeitos" hidden></div>
       <div id="mvAplicados" class="aplicados so-celular" hidden></div>
 
       <!-- A GRADE DE DUAS COLUNAS, só no computador: a lista à esquerda, os filtros num
@@ -2101,7 +2103,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=c62c4965"></script>
+<script src="app.js?v=6feba1e3"></script>
 <script>
 (function(){
   'use strict';
@@ -10575,10 +10577,14 @@
     var r = document.getElementById('caixaRapidaMov');
     if (r) r.addEventListener('change', function(){ espelharCaixa(true); carregarMovimentos(); });
   })();
+  var carregarSuspeitos = Q.suspeitos(document.getElementById('btnSuspeitos'),
+    document.getElementById('lcSuspeitos'), function(){ carregarMovimentos(); });
+
   function carregarMovimentos(){
     /* Toda leitura começa pondo o botão da barra igual à gaveta: Limpar, mudança na
        gaveta e escolha guardada passam todas por aqui. */
     espelharCaixa(false);
+    carregarSuspeitos();
     var box = document.getElementById('tabelaMov');
     box.innerHTML = '<div class="vazio">Carregando…</div>';
     var f = filtroExclusao();   // o mesmo recorte que a lista, o CSV e o apagar usam

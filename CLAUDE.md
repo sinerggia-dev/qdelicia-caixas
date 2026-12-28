@@ -1810,3 +1810,5 @@ por tipo, nos últimos 30 dias, seja Saída ou Retorno, com ou sem fornecedor. M
 *Não é duplicado* (`liberarDuplicado`) grava quem e quando na `config` (chave `dup:R1|R2`, sem
 migração, fora do `dados` público). Quem lançou um dos dois não libera (ADMIN libera).
 
+
+O botão também está em **Movimentos Gerais** no painel (a pedido): a mesma peça, `Q.suspeitos` no `app.js`.

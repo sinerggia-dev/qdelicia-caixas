@@ -784,7 +784,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=c62c4965"></script>
+<script src="app.js?v=6feba1e3"></script>
 <script>
 (function(){
   'use strict';
@@ -4080,100 +4080,8 @@
      so diz QUEM pergunta — pelo `Q.lendo()`. */
 
 
-  /* ---------- suspeitos de duplicidade ---------- */
-  var SUSPEITOS = [];
-  function carregarSuspeitos(){
-    var botao = document.getElementById('btnSuspeitos');
-    var s = Q.sessao() || {};
-    return Q.get({ acao:'suspeitos', quem:s.id }).then(function(r){
-      SUSPEITOS = (r.ok && r.pares) || [];
-      botao.hidden = !(r.ok && r.pode);
-      desenharSuspeitos();
-    }).catch(function(){ botao.hidden = true; document.getElementById('lcSuspeitos').hidden = true; });
-  }
-  function desenharSuspeitos(){
-    var botao = document.getElementById('btnSuspeitos');
-    var box = document.getElementById('lcSuspeitos');
-    botao.textContent = SUSPEITOS.length ? '⚠ Suspeitos (' + Q.num(SUSPEITOS.length) + ')' : 'Suspeitos (0)';
-    botao.classList.toggle('tem', !!SUSPEITOS.length);
-    var aberto = botao.getAttribute('aria-expanded') === 'true' && !botao.hidden;
-    box.hidden = !aberto;
-    if (!aberto) return;
-    if (!SUSPEITOS.length){
-      box.innerHTML = '<p class="legenda-obrig">Nenhum lançamento repetido nos últimos 30 dias.</p>';
-      return;
-    }
-    var s = Q.sessao() || {};
-    var admin = String(s.perfil || '').trim().toUpperCase() === 'ADMIN';
-    var podeCancelar = admin || (s.acoes || []).indexOf('cancelar') >= 0;
-    function lado(c, qual, n){
-      var tipos = Object.keys(c.porTipo).sort().map(function(t){
-        return Q.esc(t) + ': <b>' + Q.num(c.porTipo[t]) + '</b>';
-      }).join(' · ');
-      var hora = new Date(c.hora).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
-      return '<div class="susp-lado"><strong>' + Q.esc(c.registro) + ' · ' + hora + ' · ' +
-        Q.num(c.total) + ' caixas</strong><small>' + tipos + '</small>' +
-        '<small>Motorista: ' + Q.esc(c.motorista || '—') + '</small>' +
-        '<small>Lançou: ' + Q.esc(c.quem || '—') + '</small>' +
-        '<small>Fornecedor: ' + Q.esc(c.fornecedor || '—') + '</small>' +
-        (podeCancelar ? '<button type="button" class="btn neutro" data-susp-cancelar="' + n +
-          '" data-lado="' + qual + '">Cancelar ' + Q.esc(c.registro) + '</button>' : '') + '</div>';
-    }
-    box.innerHTML = SUSPEITOS.map(function(x, n){
-      var meu = !admin && (x.a.quemId === String(s.id) || x.b.quemId === String(s.id));
-      return '<div class="susp ' + x.nivel + '"><div class="susp-cab"><b>' +
-        (x.nivel === 'muito' ? 'Muito suspeito' : 'Conferir') + '</b> · ' +
-        x.a.dia.split('-').reverse().join('/') + ' · ' + Q.esc(x.a.origem) + ' → ' + Q.esc(x.a.destino) +
-        '</div><div class="susp-par">' + lado(x.a, 'a', n) + lado(x.b, 'b', n) + '</div>' +
-        (meu ? '<p class="legenda-obrig">Você lançou um dos dois: outra pessoa precisa liberar.</p>'
-             : '<button type="button" class="btn sec" data-susp-liberar="' + n + '">Não é duplicado</button>') +
-        '</div>';
-    }).join('') + (podeCancelar ? '' : '<p class="legenda-obrig">Seu cadastro não cancela lançamentos.</p>');
-  }
-  function depoisDoSuspeito(erro, ok){
-    Q.toast(erro || ok, erro ? 'erro' : 'ok');
-    carregarLanc();
-  }
-  function cancelarSuspeito(c, outro){
-    var motivo = window.prompt('Cancelar ' + c.registro + ' (' + c.total + ' caixas)? Ele sai da conta ' +
-      'e fica no histórico.\nMotivo:', 'Duplicado de ' + outro.registro);
-    if (motivo === null) return;
-    var s = Q.sessao() || {};
-    var erro = null, feitas = 0;
-    c.ids.reduce(function(fila, id){
-      return fila.then(function(){
-        if (erro) return null;
-        return Q.post({ acao:'cancelar', id:id, motivo:motivo, usuarioId:s.id }).then(function(r){
-          if (r.ok) feitas++; else erro = r.erro;
-        });
-      });
-    }, Promise.resolve()).then(function(){
-      depoisDoSuspeito(erro && (feitas ? feitas + ' item(ns) cancelado(s), e então: ' + erro : erro),
-        c.registro + ' cancelado.');
-    }).catch(function(){
-      depoisDoSuspeito('Sem conexão. Confira o ' + c.registro + ': pode ter cancelado só parte.');
-    });
-  }
-  document.getElementById('btnSuspeitos').addEventListener('click', function(){
-    this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
-    desenharSuspeitos();
-  });
-  document.getElementById('lcSuspeitos').addEventListener('click', function(e){
-    var c = e.target.closest('[data-susp-cancelar]');
-    if (c){
-      var par = SUSPEITOS[Number(c.getAttribute('data-susp-cancelar'))];
-      var qual = c.getAttribute('data-lado');
-      return cancelarSuspeito(par[qual], par[qual === 'a' ? 'b' : 'a']);
-    }
-    var l = e.target.closest('[data-susp-liberar]');
-    if (!l) return;
-    l.disabled = true;
-    var s = Q.sessao() || {};
-    Q.post({ acao:'liberarDuplicado', chave:SUSPEITOS[Number(l.getAttribute('data-susp-liberar'))].chave,
-             usuarioId:s.id }).then(function(r){
-      depoisDoSuspeito(r.ok ? null : r.erro, 'Liberado: não é duplicado.');
-    }).catch(function(){ l.disabled = false; Q.toast('Sem conexão. Tente de novo.', 'erro'); });
-  });
+  var carregarSuspeitos = Q.suspeitos(document.getElementById('btnSuspeitos'),
+    document.getElementById('lcSuspeitos'), function(){ carregarLanc(); });
 
   function carregarLanc(){
     carregarSuspeitos();
