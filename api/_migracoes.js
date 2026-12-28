@@ -1200,5 +1200,15 @@ module.exports = [
     sql: "update public.usuarios set operacoes = coalesce(operacoes, '[]'::jsonb) || '[\"ENTRADA\"]'::jsonb " +
          "where upper(trim(coalesce(perfil,''))) in ('GERENTE','CONFERENTE') " +
          "and not coalesce(operacoes, '[]'::jsonb) ? 'ENTRADA';"
+  },
+  {
+    id: '2026-12-28-fornecedor-filial-por-usuario',
+    nota: 'usuarios.operacoes: o campo Fornecedor Filial passa a ser marca; nasce em quem lança pela Matriz',
+    /* Quem cuida só de filial fica sem. O ADMIN fica de fora: pode sempre. */
+    sql: "update public.usuarios u set operacoes = u.operacoes || '[\"FORN_FILIAL\"]'::jsonb " +
+         "where upper(trim(coalesce(u.perfil,''))) <> 'ADMIN' " +
+         "and (u.operacoes ? 'SAIDA' or u.operacoes ? 'RETORNO') " +
+         "and not u.operacoes ? 'FORN_FILIAL' " +
+         "and exists (select 1 from public.locais l where l.nome ilike 'matriz%' and u.saidas ? l.id::text);"
   }
 ];

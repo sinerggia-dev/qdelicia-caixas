@@ -1880,11 +1880,19 @@
    *
    * A ESCOLHA DE ANTES FICA quando o campo continua a vista: trocar a filial de Maceio
    * para Joao Pessoa nao apaga de quem e' a carga. */
+  function podeFornFilial(){
+    var s = Q.sessao() || {};
+    return String(s.perfil || '').trim().toUpperCase() === 'ADMIN' ||
+           operacoesDe(s).indexOf('FORN_FILIAL') >= 0;
+  }
+
   function montarFornFilial(idWrap, idSel, ponta){
     var wrap = document.getElementById(idWrap);
     var sel = document.getElementById(idSel);
     if (!wrap || !sel) return;
-    if (!ehFilial(ponta)) {
+    /* Marca por pessoa (28/12/2026, a pedido): a Matriz e' tipo FILIAL, e o campo abria
+       em toda devolucao a ela. */
+    if (!podeFornFilial() || !ehFilial(ponta)) {
       wrap.style.display = 'none';
       sel.innerHTML = '';
       sel.value = '';

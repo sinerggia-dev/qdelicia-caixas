@@ -251,6 +251,13 @@ operação **Entrada** (`ENTRADA` em `usuarios.operacoes`) no cadastro; o ADMIN 
 `2026-12-23-entrada-por-usuario` marcou Gerentes e Conferentes, então ninguém perdeu. Cadastro
 novo nasce sem. O sistema já não impede que um motorista confira: é escolha de quem marca.
 
+## Fornecedor Filial: marca por pessoa (28/12/2026, a pedido)
+
+O campo abre quando a ponta de longe é tipo FILIAL — e a Matriz é, então aparecia em toda
+*Devolver à Matriz*. Agora só para quem tem a operação **Fornecedor Filial** (`FORN_FILIAL`); o
+ADMIN sempre. A migração marcou quem tem a Matriz em *Saída*; quem cuida só de filial ficou sem.
+Só na tela. Em perna entre duas casas nossas o nome é informação: não entra na conta do fornecedor.
+
 ## Período na Entrada (23/12/2026, a pedido)
 
 *Data da carga: de / até* filtra a fila de Entrada (Matriz e filiais) pela data do movimento, na

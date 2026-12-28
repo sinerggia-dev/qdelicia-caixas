@@ -31457,14 +31457,25 @@ console.log('\n== o campo Fornecedor Filial ==');
               { ID: 'L003', Nome: 'Recife', Tipo: 'CLIENTE' }];
   var wrap = { style: { display: '' } };
   var sel = { innerHTML: '', value: '' };
+  var SESSAO = { perfil: 'Carga e Descarga', operacoes: ['SAIDA', 'FORN_FILIAL'] };
   var api = new Function('document', 'DADOS', 'Q', 'fornecedoresParaEscolher',
-    corpoF('ehFilial') + '\n' + corpoF('montarFornFilial') +
+    corpoF('ehFilial') + '\n' + corpoF('operacoesDe') + '\n' + corpoF('podeFornFilial') + '\n' +
+    corpoF('montarFornFilial') +
     '\n return { filial: ehFilial, montar: montarFornFilial };')(
     { getElementById: function (id) {
         return id === 'w' ? wrap : (id === 's' ? sel : null); } },
     { locais: LOCS },
-    { esc: function (x) { return String(x); } },
+    { esc: function (x) { return String(x); }, sessao: function () { return SESSAO; } },
     function () { return ['Geraldo Fonseca', 'Mundinho']; });
+
+  SESSAO.operacoes = ['SAIDA'];
+  api.montar('w', 's', 'L002');
+  ok(wrap.style.display === 'none' && sel.value === '',
+    'sem a marca Fornecedor Filial o campo não aparece, nem para filial', wrap.style.display);
+  SESSAO.perfil = 'Admin';
+  api.montar('w', 's', 'L002');
+  ok(wrap.style.display === 'block', 'e o ADMIN tem o campo sempre', wrap.style.display);
+  SESSAO = Object.assign(SESSAO, { perfil: 'Carga e Descarga', operacoes: ['SAIDA', 'FORN_FILIAL'] });
 
   ok(api.filial('L002') === true && api.filial('L001') === false &&
      api.filial('L003') === false && api.filial('') === false,

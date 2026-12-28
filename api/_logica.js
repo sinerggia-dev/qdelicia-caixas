@@ -112,7 +112,9 @@ var OPERACOES = [
   { ID: 'SAIDA', Nome: 'Saída', Tipos: ['SAIDA', 'TRANSFERENCIA'] },
   { ID: 'RETORNO', Nome: 'Retorno', Tipos: ['DEVOLUCAO'] },
   /* Sem tipos: nao lanca carga, so' confere a que chegou. */
-  { ID: 'ENTRADA', Nome: 'Entrada (conferir a chegada)', Tipos: [] }
+  { ID: 'ENTRADA', Nome: 'Entrada (conferir a chegada)', Tipos: [] },
+  /* Sem tipos: e' um campo da Saida e do Retorno, nao um lancamento. */
+  { ID: 'FORN_FILIAL', Nome: 'Fornecedor Filial (informar de quem é a carga)', Tipos: [] }
 ];
 
 /* As abas do painel do escritorio. Como em OPERACOES, a lista mora num lugar so: o
