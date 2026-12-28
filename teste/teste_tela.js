@@ -28773,7 +28773,8 @@ console.log('\n== a lista do app de campo, agrupada pelo registro ==');
        aprovaria uma tabela que afirma a hora da primeira linha para as quatro. */
     horaBR: function (c) { return String(c || '').slice(11, 16); },
     agruparLancamentos: agrupar,
-    podeCorrigir: function () { return true; }
+    podeCorrigir: function () { return true; },
+    podeAcao: function (ses, acao) { return (ses.acoes || []).indexOf(acao) >= 0; }
   };
   var ABERTOS = {};
   /* A REGRA DA QUANTIDADE E O BALAO DELA ENTRAM NO RECORTE, de verdade: a soma
@@ -28829,6 +28830,13 @@ console.log('\n== a lista do app de campo, agrupada pelo registro ==');
   }
   var h = F.corpoLanc(lista, COLS, {});
   var trs = linhasDe(h);
+  ok(h.indexOf('corrigir a carga') < 0,
+    'sem a marca de corrigir a carga, a linha da carga não oferece o botão');
+  var comMarca = linhasDe(F.corpoLanc(lista, COLS, { acoes: ['corrigirCarga'] }))
+    .filter(function (x) { return x.indexOf('corrigir a carga') > 0; });
+  ok(comMarca.length === 1 && comMarca[0].indexOf('lin-reg') > 0 &&
+     comMarca[0].indexOf('data-corrigir="L47"') > 0,
+    'com a marca, o botão aparece na linha da carga e leva o lote dela', comMarca.length);
   ok(trs.length === 1 + 4 + 1 + 2,
     'as sete linhas viram uma carga com as quatro dentro, mais três linhas soltas — ' +
     'nenhuma some no agrupamento, e nenhuma aparece duas vezes', trs.length);

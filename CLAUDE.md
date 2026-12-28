@@ -1812,3 +1812,10 @@ migração, fora do `dados` público). Quem lançou um dos dois não libera (ADM
 
 
 O botão também está em **Movimentos Gerais** no painel (a pedido): a mesma peça, `Q.suspeitos` no `app.js`.
+
+## Corrigir a carga em Lançamentos (28/12/2026, a pedido)
+
+A linha da carga na tabela ganhou **corrigir a carga** (marca `corrigirCarga`), com o mesmo formulário
+do cartão do celular, que vai pela rota `corrigirRegistro` (tudo ou nada). Onde as linhas discordam, o
+campo abre em *vários* e só muda se a pessoa escolher; **só o campo mudado viaja** — antes, gravar
+copiava a origem da primeira linha para todas.
