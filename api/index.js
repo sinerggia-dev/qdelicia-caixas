@@ -911,7 +911,7 @@ async function corrigir(p) {
      nenhuma. `conferida` quer dizer "alguem digitou a senha certa", que e' o que a
      troca de BASE exige mesmo dentro da janela livre. Com uma variavel so', mudar o
      livro de um lancamento recem-feito passaria sem senha. */
-  var conferida = mandou && conferirSenhaDe('corrigir', p.senha, d.config);
+  var conferida = mandou && L.senhaDoUsuario(d.usuarios, p.usuarioId, p.senha, senha.conferir);
   var senhaOk = livre || conferida;
 
   var r = L.montarCorrecao(mov, p, agora, {
@@ -955,7 +955,7 @@ async function restaurarCorrecao(p) {
   var agora = new Date();
   var livre = L.correcaoLivre(mov, p.usuarioId, agora);
   var mandou = p.senha !== undefined && p.senha !== null && String(p.senha) !== '';
-  var senhaOk = livre || (mandou && conferirSenhaDe('restaurar', p.senha, d.config));
+  var senhaOk = livre || (mandou && L.senhaDoUsuario(d.usuarios, p.usuarioId, p.senha, senha.conferir));
 
   var r = L.montarRestauro(mov, p, agora, {
     usuarios: L.mapaNomes(d.usuarios || []),
@@ -1020,7 +1020,7 @@ async function corrigirRegistro(p) {
   /* A SENHA É CONFERIDA UMA VEZ SÓ, e não por linha: o `scrypt` custa uns 50ms e a
      resposta seria a mesma quatro vezes. A JANELA LIVRE continua sendo por linha —
      `montarCorrecao` a decide —, porque é a linha que tem autor e hora. */
-  var senhaOk = mandou && conferirSenhaDe('corrigirCarga', p.senha, d.config);
+  var senhaOk = mandou && L.senhaDoUsuario(d.usuarios, p.usuarioId, p.senha, senha.conferir);
   var nomes = {
     usuarios: L.mapaNomes(d.usuarios || []),
     locais: L.mapaNomes(d.locais || []),
@@ -2018,20 +2018,8 @@ function ultimoAdmin(usuarios, id) {
  * especifica existe ainda — e o escritorio descobriria isso tentando corrigir um
  * lancamento. */
 var SENHAS_OPERACAO = [
-  { id: 'corrigir', nome: 'Corrigir lan\u00e7amento', chave: 'senhaCorrigir',
-    diz: 'fora da janela livre, e trocar o livro de um lan\u00e7amento' },
-  { id: 'corrigirCarga', nome: 'Corrigir a carga inteira', chave: 'senhaCorrigirCarga',
-    diz: 'as linhas todas de um registro de uma vez' },
-  /* O ROTULO DIZIA "tirar da lixeira e desfazer um cancelamento", E NAO E' ISSO QUE
-     ele tranca: `restaurarMovimento` e `descancelar` nunca pediram senha, e continuam
-     sem pedir de proposito — sao os caminhos de VOLTA, e trancar a volta e' deixar quem
-     percebeu um engano sem como desfaze-lo. O que esta' aqui e' `restaurarCorrecao`:
-     desfazer a ultima correcao reescreve o numero do lancamento, do mesmo jeito que
-     corrigir. Um rotulo que promete mais do que a porta tranca e' pior do que nenhum:
-     quem administra cadastra esta senha achando que fechou a lixeira. */
-  { id: 'restaurar', nome: 'Desfazer a \u00faltima corre\u00e7\u00e3o',
-    chave: 'senhaRestaurar',
-    diz: 'devolver um lan\u00e7amento aos valores anteriores \u00e0 corre\u00e7\u00e3o' },
+  /* Corrigir, corrigir a carga e desfazer correção saíram daqui (28/12/2026, a pedido):
+     pedem a senha de entrada de quem está corrigindo (`L.senhaDoUsuario`). */
   { id: 'excluir', nome: 'Excluir lan\u00e7amento', chave: 'senhaExcluir',
     diz: 'mandar um lan\u00e7amento para a lixeira' },
   { id: 'apagarFiltro', nome: 'Apagar o que est\u00e1 no filtro',

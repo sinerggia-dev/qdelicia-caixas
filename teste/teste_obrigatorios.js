@@ -250,7 +250,7 @@ ok(/if \(!motivo\) return \{ ok: false, erro: 'Descreva o motivo da correção\.
    'sozinha seria enfeite');
 
 /* ---- 12. a senha do conserto fora de prazo, dos dois lados ---- */
-ok(/if \(!livre && !senha\) return Q\.toast\('Informe a senha do escritório\.'/.test(html),
+ok(/if \(!livre && !senha\) return Q\.toast\('Informe a sua senha\.'/.test(html),
    'a tela recusa o conserto trancado sem senha, com o que foi digitado ainda na tela');
 ok(/if \(!correcaoLivre\(mov, p\.usuarioId, agora\) && guarda\.senhaOk !== true\)/.test(logica),
    'e o servidor confere de novo — esconder o campo é conveniência, e um POST direto ' +

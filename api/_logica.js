@@ -757,6 +757,20 @@ function acharUsuario(usuarios, quem) {
   return (usuarios || []).filter(function (x) { return String(x.ID) === id; })[0] || null;
 }
 
+/* A SENHA DE QUEM CORRIGE É A DE ENTRADA DELE (28/12/2026, a pedido): o PIN do app ou a
+   senha do painel. Vale para corrigir, corrigir a carga e desfazer correção; a marca do
+   cadastro continua sendo conferida à parte, antes. Inativo não passa. `conferir` é o do
+   `_senha.js`, recebido de fora para este arquivo continuar sem dependência. */
+function senhaDoUsuario(usuarios, quem, digitada, conferir) {
+  var u = acharUsuario(usuarios, quem);
+  var texto = String(digitada == null ? '' : digitada);
+  if (!u || !texto) return false;
+  if (u.Ativo === false || String(u.Ativo).toUpperCase() === 'NAO') return false;
+  var pin = String(u.PIN || '').trim();
+  if (pin && pin === texto.trim()) return true;
+  return !!u.SenhaHash && conferir(texto, u.SenhaHash) === true;
+}
+
 var ABAS_DE_DECLARACAO = ['pgLancamentosMotorista', 'pgLancamentoMotorista'];
 
 function veDeclaracao(u) {
@@ -2988,7 +3002,7 @@ var CORRIGIVEIS = [
 /* ------------------------- a janela do conserto livre -------------------------
  *
  * Corrigir sem pedir nada a ninguém vale por DEZ MINUTOS, para o PRÓPRIO autor, no
- * MESMO DIA. Passou disso, é outra pessoa, ou virou o dia: pede a senha do escritório.
+ * MESMO DIA. Passou disso, é outra pessoa, ou virou o dia: pede a senha de quem corrige.
  *
  * Os dez minutos são o tempo de quem digitou errado perceber e arrumar — passado isso, o
  * número já foi visto por alguém, já entrou num saldo, já pode ter virado conferência. O
@@ -3130,7 +3144,7 @@ function montarRestauro(mov, p, agora, nomes, guarda) {
       erro: guarda.senhaErrada
         ? 'Senha incorreta.'
         : 'Passaram os ' + JANELA_CORRECAO_MIN + ' minutos de conserto livre. Informe a ' +
-          'senha do escritório.'
+          'sua senha.'
     };
   }
 
@@ -3252,7 +3266,7 @@ function montarCorrecao(mov, p, agora, nomes, guarda) {
       erro: guarda.senhaErrada
         ? 'Senha incorreta.'
         : 'Passaram os ' + JANELA_CORRECAO_MIN + ' minutos de conserto livre — ou o lançamento é ' +
-          'de outra pessoa, ou de outro dia. Informe a senha do escritório.'
+          'de outra pessoa, ou de outro dia. Informe a sua senha.'
     };
   }
   var patch = {}, entradas = [];
@@ -3320,7 +3334,7 @@ function montarCorrecao(mov, p, agora, nomes, guarda) {
         ok: false, precisaSenha: true,
         erro: guarda.senhaErrada
           ? 'Senha incorreta.'
-          : 'Mudar a base pede a senha do escritório, mesmo dentro dos ' +
+          : 'Mudar a base pede a sua senha, mesmo dentro dos ' +
             JANELA_CORRECAO_MIN + ' minutos de conserto livre: o lançamento muda de ' +
             'livro e sai do saldo no mesmo instante.'
       };
@@ -4974,7 +4988,7 @@ module.exports = {
   podeAlterarDeclaracao: podeAlterarDeclaracao, barraDeclaracao: barraDeclaracao,
   podeCancelarLancamento: podeCancelarLancamento, barraCancelamento: barraCancelamento,
   ACOES_LANCAMENTO: ACOES_LANCAMENTO, acoesDe: acoesDe, podeAcao: podeAcao, barraAcao: barraAcao,
-  acharUsuario: acharUsuario,
+  senhaDoUsuario: senhaDoUsuario, acharUsuario: acharUsuario,
   recorteProprios: recorteProprios, recorteLocais: recorteLocais,
   recorteLancamentos: recorteLancamentos, usuariosVistosDe: usuariosVistosDe,
   idsVisiveis: idsVisiveis, NINGUEM: NINGUEM, ativo: ativo, novoId: novoId,

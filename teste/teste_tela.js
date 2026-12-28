@@ -31652,8 +31652,8 @@ console.log('\n== a senha das operacoes protegidas ==');
   var LISTA = new Function('return ' +
     apiSenhas.slice(apiSenhas.indexOf('[', iLst),
                     apiSenhas.indexOf('];', iLst) + 1))();
-  ok(LISTA.length === 8,
-    'o servidor conhece as OITO opera\u00e7\u00f5es \u2014 corrigir, corrigir a carga, restaurar, ' +
+  ok(LISTA.length === 5,
+    'o servidor conhece as CINCO opera\u00e7\u00f5es com senha do escrit\u00f3rio \u2014 ' +
     'excluir, apagar o filtro, excluir cadastro, baixar documento e baixar backup', LISTA.length);
   var divergem = LISTA.filter(function (s) { return chaveDaOperacao(s.id) !== s.chave; });
   ok(divergem.length === 0,
@@ -31722,8 +31722,8 @@ console.log('\n== a senha das operacoes protegidas ==');
       'e toda opera\u00e7\u00e3o da lista \u00e9 mesmo conferida em algum lugar \u2014 uma que ningu\u00e9m ' +
       'confere ganha campo em Cadastros, aceita a senha e n\u00e3o tranca nada: o pior ' +
       'estado poss\u00edvel, porque parece que trancou', naoUsados);
-    ok(acoes.length === 8,
-      'o servidor tem OITO rotas pedindo senha, e a varredura as achou \u2014 achando ' +
+    ok(acoes.length === 5,
+      'o servidor tem CINCO rotas pedindo senha, e a varredura as achou \u2014 achando ' +
       'menos, ela varreria um pedaço e diria "tudo certo" sobre o resto', acoes);
 
     var telas = [['admin.html', admS],

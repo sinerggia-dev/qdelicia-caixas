@@ -1964,7 +1964,8 @@
          o que ela abre e' decidir no escuro. -->
     <div class="card" data-cad="senhaOperacoes" style="border-left:3px solid var(--ambar)">
       <h2>Senhas das operações protegidas<span class="sub">Cada operação que reescreve
-        ou apaga o que já foi lançado pede uma senha. Abaixo, a <b>senha geral</b> — e
+        ou apaga o que já foi lançado pede uma senha. <b>Corrigir</b> e desfazer correção pedem a
+        senha de entrada de quem está corrigindo. Para o restante, abaixo, a <b>senha geral</b> — e
         depois cada operação, que pode ter a <b>sua própria</b>.</span></h2>
       <div id="avisoSenhaOp"></div>
       <h3 style="margin:14px 0 2px;font-size:15px">Senha geral</h3>
@@ -9606,7 +9607,7 @@
     var nome = qual === 'assinatura' ? 'canhoto' : 'foto';
     modal('<h3 style="margin:0 0 4px">Baixar o '+Q.esc(nome)+'</h3>'+
       '<div class="sub" style="margin-bottom:12px">Pede a <b>senha das opera\u00e7\u00f5es '+
-      'protegidas</b> \u2014 a mesma de corrigir e restaurar. Ela \u00e9 trocada em '+
+      'protegidas</b>. Ela \u00e9 trocada em '+
       '<b>Cadastros</b>.</div>'+
       '<div><label for="senhaDoc">Senha</label>'+
         '<input type="password" id="senhaDoc" autocomplete="current-password"></div>'+
@@ -12816,7 +12817,7 @@
    *
    * A SENHA E' PEDIDA SO' QUANDO O SERVIDOR DIZ QUE FAZ FALTA, e nao antes: dentro da
    * janela de conserto livre nao ha' o que perguntar, e perguntar por via das duvidas
-   * ensina todo mundo a ter a senha do escritorio na ponta da lingua. */
+   * ensina todo mundo a digitar a senha sem pensar. */
   function acaoRestaurar(m, botao){
     if (!m) return;
     formNaLinha(botao, 'Desfazer a última correção — os valores voltam ao que eram antes dela.',
@@ -12833,7 +12834,7 @@
            vezes pelo mesmo trabalho. */
         formNaLinha(botao, r.erro,
           [{ id:'motivo', rotulo:'Motivo', valor: motivo },
-           { id:'senha', rotulo:'Senha do escritório', tipo:'password' }],
+           { id:'senha', rotulo:'Sua senha de entrada', tipo:'password' }],
           function(v){ enviarRestauro(m, v.motivo, v.senha, botao); });
         return;
       }
@@ -16238,7 +16239,7 @@
     ligarBotoesDeUnidade();
     ligarBotoesDeVinculo();
     /* E o olho de ver a senha, pela mesma razão: os campos de senha do painel são dois
-       — a senha nova que o admin define para alguém e a do escritório na correção — e
+       — a senha nova que o admin define para alguém e a senha na correção — e
        os dois são digitados às cegas hoje. Ligado AQUI, nenhum formulário novo precisa
        lembrar de pedir. */
     Q.olhosDeSenha(document.getElementById('modalBox'));
@@ -17305,8 +17306,8 @@
   function blocoSenha(id, livre, aviso){
     return '<div id="'+id+'"'+(livre ? ' hidden' : ' data-sempre="1"')+'>'+
       '<div class="aviso-trava" style="margin-top:12px">'+Q.esc(aviso)+'</div>'+
-      '<label for="'+id+'Campo">Senha do escritório</label>'+
-      '<input type="password" id="'+id+'Campo" inputmode="numeric" autocomplete="off">'+
+      '<label for="'+id+'Campo">Sua senha de entrada</label>'+
+      '<input type="password" id="'+id+'Campo" autocomplete="new-password">'+
       '</div>';
   }
   function ligarSenhaDaBase(idSel, idBloco){
@@ -17406,7 +17407,7 @@
         'obrigatório, fica no histórico de cada linha</span></label>'+
       '<input type="text" id="rMotivo" placeholder="ex.: romaneio de papel dizia outro total">'+
       blocoSenha('rSenha', livre, livre
-        ? 'Mudar a base pede a senha do escritorio, mesmo dentro dos 10 minutos de conserto livre: o lancamento muda de livro e sai do saldo no mesmo instante.'
+        ? 'Mudar a base pede a sua senha, mesmo dentro dos 10 minutos de conserto livre: o lancamento muda de livro e sai do saldo no mesmo instante.'
         : 'Alguma linha desta carga está fora dos 10 minutos de conserto livre. '+
           'Informe a senha.')+
       '<div class="linha-btn"><button class="btn" id="rSalvar">Gravar correção nas '+
@@ -17418,7 +17419,7 @@
       var b = this;
       var sen = senhaDoFormulario('rSenha');
       var senhaDita = sen.valor;
-      if (sen.pede && !senhaDita) return Q.toast('Informe a senha do escritório.','erro');
+      if (sen.pede && !senhaDita) return Q.toast('Informe a sua senha.','erro');
       var itens = [].map.call(document.querySelectorAll('.rq'), function(i){
         var conf = document.querySelector('.rc[data-id="'+i.dataset.id+'"]');
         return { id: i.dataset.id, Qtd: i.value, QtdConferida: conf ? conf.value : '' };
@@ -17530,7 +17531,7 @@
          é justo o caso trancado: aqui o campo aparece quase sempre, e é assim mesmo.
          Sem ele, a correção voltaria recusada e a tela não diria o que fazer. */
       blocoSenha('cSenha', Q.correcaoLivre(s, m), Q.correcaoLivre(s, m)
-        ? 'Mudar a base pede a senha do escritorio, mesmo dentro dos 10 minutos de conserto livre: o lancamento muda de livro e sai do saldo no mesmo instante.'
+        ? 'Mudar a base pede a sua senha, mesmo dentro dos 10 minutos de conserto livre: o lancamento muda de livro e sai do saldo no mesmo instante.'
         : 'Este lançamento está fora dos 10 minutos de conserto livre do próprio autor. '+
           'Informe a senha.')+
       /* QUEM MEXEU ENTRA NA TABELA. O histórico sempre guardou o autor em `por`, e a
@@ -17553,7 +17554,7 @@
       var b=this;
       var sen = senhaDoFormulario('cSenha');
       var senhaDita = sen.valor;
-      if (sen.pede && !senhaDita) return Q.toast('Informe a senha do escritório.','erro');
+      if (sen.pede && !senhaDita) return Q.toast('Informe a sua senha.','erro');
       b.disabled=true; b.textContent='Gravando…';
       Q.post({acao:'corrigir', id:m.id, usuarioId:s.id, senha:senhaDita,
               motivo:document.getElementById('cMotivo').value.trim(),

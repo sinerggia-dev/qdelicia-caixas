@@ -657,7 +657,9 @@ async function main() {
   const idx = require('fs').readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   const comSenhaR = (idx.match(/conferirSenhaDe\('(\w+)'/g) || []).map((x) => x.split("'")[1]);
   const semMarcaNaRota = comSenhaR.filter((id) => !new RegExp("barraAcao\\([^)]*'" + id + "'\\)").test(idx));
-  ok(comSenhaR.length === 8 && semMarcaNaRota.length === 0,
+  ok(comSenhaR.length === 5 && semMarcaNaRota.length === 0 &&
+     (idx.match(/L\.senhaDoUsuario\(/g) || []).length === 3 &&
+     ['corrigir', 'corrigirCarga', 'restaurar'].every((id) => new RegExp("barraAcao\\([^)]*'" + id + "'\\)").test(idx)),
     'TODA operacao que pede senha tambem confere a marca — a proxima senha nova que ' +
     'entrar sem a marca seria a porta dos fundos', semMarcaNaRota);
 
@@ -1588,7 +1590,7 @@ async function main() {
   const alvoC = (await GET({ acao: 'movimentos', limit: 200 })).movimentos.find((m) => m.tipo === 'SAIDA' && m.qtd === 100);
   ok((await POST({ acao: 'corrigir', id: alvoC.id, Qtd: 95 })).ok === false, 'correção sem motivo é recusada');
   const corr = await POST({ acao: 'corrigir', id: alvoC.id, Qtd: 95, motivo: 'romaneio dizia 95', usuarioId: 'U001',
-                                  senha: '123456' });
+                                  senha: '1234' });
   ok(corr.ok && corr.alterou.length === 1, 'quantidade corrigida', corr);
   const movC = tabelas.movimentos.find((m) => m.id === alvoC.id);
   ok(Number(movC.qtd) === 95, 'valor novo gravado', movC.qtd);
@@ -1630,7 +1632,7 @@ async function main() {
     'gravar seria o pior dos dois mundos');
 
   const comSenhaB = await POST({ acao: 'corrigir', id: idB, usuarioId: 'U001',
-    motivo: 'foi ensaio', base: 'teste', senha: '123456' });
+    motivo: 'foi ensaio', base: 'teste', senha: '1234' });
   ok(comSenhaB.ok === true && (comSenhaB.alterou || []).some((e) => e.campo === 'base'),
     'e com a senha ela passa, com a base entre os campos alterados', comSenhaB.alterou);
   const movB = tabelas.movimentos.find((m) => m.id === idB);
@@ -1652,7 +1654,7 @@ async function main() {
      de nada e põe a etiqueta amarela num lançamento intocado. */
   const vezesAntes = (await GET({ acao: 'movimentos', limit: 200 })).movimentos
     .filter((m) => m.id === alvoC.id)[0].alterado.vezes;
-  const rIgual = await POST({ acao: 'corrigir', id: alvoC.id, usuarioId: 'U001', Qtd: 95, motivo: 'de novo', senha: '123456' });
+  const rIgual = await POST({ acao: 'corrigir', id: alvoC.id, usuarioId: 'U001', Qtd: 95, motivo: 'de novo', senha: '1234' });
   ok(rIgual.ok === true && rIgual.consulta === true && (rIgual.alterou || []).length === 0,
      'corrigir para o mesmo valor vira consulta, e a rota diz isso', rIgual);
   const depoisDaConsulta = (await GET({ acao: 'movimentos', limit: 200 })).movimentos
@@ -1852,8 +1854,8 @@ async function main() {
                      motivo: 'x', Qtd: 5, senha: '000000' })).ok === false,
       'senha errada não passa');
     ok((await POST({ acao: 'corrigir', id: novo.id, usuarioId: 'U003',
-                     motivo: 'conferi no romaneio', Qtd: 5, senha: '123456' })).ok,
-      'e a senha do escritório destranca o conserto de qualquer um');
+                     motivo: 'conferi no romaneio', Qtd: 5, senha: '2222' })).ok,
+      'e quem tem a marca corrige o de outro com a PRÓPRIA senha');
 
     /* O LANÇAMENTO DE OUTRO DIA. Repare que "outro dia" é o dia em que foi GRAVADO, e
        não a data da carga: uma remessa datada da semana passada, digitada há dois
@@ -2045,13 +2047,21 @@ async function main() {
     ok(guardada && /^s1\$/.test(String(guardada.valor)),
       'que vai ao banco em HASH — em texto, quem abre a tabela lê a senha que destranca ' +
       'a correção de qualquer lançamento', guardada && guardada.valor.slice(0, 12));
-    ok((await POST({ acao: 'corrigir', id: velho.id, usuarioId: velho.usuarioId,
-                     motivo: 'com a nova', Qtd: Number(velho.qtd) + 1, senha: 'trocada9' })).ok,
-      'e é a cadastrada que passa a valer');
-    ok((await POST({ acao: 'corrigir', id: velho.id, usuarioId: velho.usuarioId,
-                     motivo: 'com a de fábrica', Qtd: Number(velho.qtd) + 2,
-                     senha: '123456' })).ok === false,
-      'a de fábrica para de valer assim que existe uma cadastrada');
+    /* ---- A CORRECAO PEDE A SENHA DE ENTRADA DE QUEM CORRIGE (28/12/2026) ---- */
+    const corrige = (senhaDita, quem, n) => POST({ acao: 'corrigir', id: velho.id,
+      usuarioId: quem || velho.usuarioId, motivo: 'conferencia da senha',
+      Qtd: Number(velho.qtd) + (n || 1), senha: senhaDita });
+    ok((await corrige('trocada9')).ok === false, 'a senha do escritório não corrige mais');
+    ok((await corrige('123456')).ok === false, 'nem a de fábrica');
+    ok((await corrige('1234')).ok === false, 'nem a senha de OUTRA pessoa (a do admin)');
+    ok((await corrige('1111', velho.usuarioId, 1)).ok, 'o PIN da própria pessoa corrige');
+    const linhaU = tabelas.usuarios.find((u) => u.id === velho.usuarioId);
+    const antesU = { ativo: linhaU.ativo, senha_hash: linhaU.senha_hash };
+    linhaU.senha_hash = require(path.join(__dirname, '..', 'api', '_senha.js')).gerar('painel-77');
+    ok((await corrige('painel-77', null, 2)).ok, 'e a senha do painel dela também');
+    linhaU.ativo = false;
+    ok((await corrige('1111', null, 3)).ok === false, 'desativado não corrige, nem com a senha certa');
+    linhaU.ativo = antesU.ativo; linhaU.senha_hash = antesU.senha_hash;
 
     /* ---- E AGORA UMA SENHA SO' PARA UMA OPERACAO ----
      *
@@ -2065,24 +2075,15 @@ async function main() {
      * implementacao que trocasse a senha de todas passaria verde — e o escritorio
      * descobriria no dia em que a senha de "excluir cadastro" tambem corrigisse
      * lancamento, que e' exatamente o que ele pediu para acabar. */
-    ok((await POST({ acao: 'salvarConfig', chave: 'senhaCorrigir',
-                     valor: 'soCorrige9' })).ok,
-      'a senha de UMA opera\u00e7\u00e3o \u00e9 gravada \u2014 sem isto n\u00e3o h\u00e1 o que separar');
-    const chCorrigir = tabelas.config.find((r) => r.chave === 'senhaCorrigir');
-    ok(chCorrigir && /^s1\$/.test(String(chCorrigir.valor)),
-      'e ela tamb\u00e9m vai ao banco em HASH \u2014 em texto, quem abre a tabela l\u00ea a senha de ' +
-      'cada porta separada, que \u00e9 pior do que uma s\u00f3 vazada',
-      chCorrigir && String(chCorrigir.valor).slice(0, 12));
-
-    ok((await POST({ acao: 'corrigir', id: velho.id, usuarioId: velho.usuarioId,
-                     motivo: 'com a da opera\u00e7\u00e3o', Qtd: Number(velho.qtd) + 3,
-                     senha: 'soCorrige9' })).ok,
-      'corrigir passa a aceitar a senha DELA');
-    ok((await POST({ acao: 'corrigir', id: velho.id, usuarioId: velho.usuarioId,
-                     motivo: 'com a geral', Qtd: Number(velho.qtd) + 4,
-                     senha: 'trocada9' })).ok === false,
-      'e deixa de aceitar a GERAL \u2014 continuando a aceit\u00e1-la, a senha espec\u00edfica seria ' +
-      'enfeite: quem tem a geral faria tudo do mesmo jeito');
+    ok((await POST({ acao: 'salvarConfig', chave: 'senhaDocumento',
+                     valor: 'soBaixa99' })).ok,
+      'a senha de UMA operação é gravada');
+    const chDoc = tabelas.config.find((r) => r.chave === 'senhaDocumento');
+    ok(chDoc && /^s1\$/.test(String(chDoc.valor)), 'e vai ao banco em HASH');
+    const baixa = (senhaDita) => POST({ acao: 'documento', id: idDoc, qual: 'foto',
+                                        senha: senhaDita, quem: quemDoc });
+    ok((await baixa('soBaixa99')).ok, 'o documento passa a aceitar a senha DELE');
+    ok((await baixa('trocada9')).ok === false, 'e deixa de aceitar a geral');
 
     /* A OUTRA METADE, E AS DUAS NA ORDEM QUE DEIXA O CENARIO DE PE: a senha de corrigir
        NAO abre o excluir, a geral abre, e o restaurar — que tambem nao tem senha propria
@@ -2093,8 +2094,8 @@ async function main() {
        da senha, e o autor do lancamento nao a tem. O que esta bancada mede e' a SENHA,
        entao quem pede tem de passar pela marca — senao a recusa viria da outra tranca. */
     ok((await POST({ acao: 'excluirMovimento', id: velho.id, usuarioId: 'U001',
-                     senha: 'soCorrige9' })).erro === 'Senha incorreta.',
-      'a senha de CORRIGIR n\u00e3o abre o excluir \u2014 \u00e9 a separa\u00e7\u00e3o inteira: sem isto as ' +
+                     senha: 'soBaixa99' })).erro === 'Senha incorreta.',
+      'a senha do DOCUMENTO n\u00e3o abre o excluir \u2014 \u00e9 a separa\u00e7\u00e3o inteira: sem isto as ' +
       'sete senhas seriam sete nomes para a mesma chave');
     const exGeral = await POST({ acao: 'excluirMovimento', id: velho.id,
                                  usuarioId: 'U001', senha: 'trocada9' });
@@ -2127,18 +2128,9 @@ async function main() {
      * Sem esta porta, uma senha especifica cadastrada errada so' poderia ser TROCADA
      * por outra, nunca desfeita — e quem administra ficaria com uma operacao presa a uma
      * senha que talvez ninguem lembre. */
-    const limpou = await POST({ acao: 'salvarConfig', chave: 'senhaCorrigir', valor: '' });
-    ok(limpou.ok === true,
-      'a senha de uma opera\u00e7\u00e3o pode ser TIRADA \u2014 recusado o vazio, uma senha cadastrada ' +
-      'com um erro de digita\u00e7\u00e3o trancaria aquela porta para sempre', limpou.erro);
-    const voltou = await POST({ acao: 'corrigir', id: velho.id,
-                     usuarioId: velho.usuarioId,
-                     motivo: 'de volta \u00e0 geral', Qtd: Number(velho.qtd) + 5,
-                     senha: 'trocada9' });
-    ok(voltou.ok,
-      'e a opera\u00e7\u00e3o volta mesmo a pedir a GERAL \u2014 gravado o vazio sem efeito, a tela ' +
-      'diria "voltou \u00e0 geral" com a senha antiga ainda valendo, que \u00e9 a mentira mais ' +
-      'cara que esta tela poderia contar', voltou.erro);
+    const limpou = await POST({ acao: 'salvarConfig', chave: 'senhaDocumento', valor: '' });
+    ok(limpou.ok === true, 'a senha de uma operação pode ser TIRADA', limpou.erro);
+    ok((await baixa('trocada9')).ok, 'e a operação volta mesmo a pedir a GERAL');
     ok((await POST({ acao: 'salvarConfig', chave: 'senhaCorrecao', valor: '' })).ok === false,
       'mas a GERAL n\u00e3o pode ser esvaziada \u2014 limpar a geral n\u00e3o volta para outra senha, ' +
       'volta para a DE F\u00c1BRICA, que est\u00e1 escrita no c\u00f3digo em texto');
@@ -2147,11 +2139,11 @@ async function main() {
     await POST({ acao: 'salvarConfig', chave: 'senhaExcluirCadastro', valor: 'soApaga9' });
     const dOps = await GET({ acao: 'dados' });
     const lista = dOps.operacoesComSenha || [];
-    ok(lista.length === 8,
+    ok(lista.length === 5,
       'a rota manda as OITO opera\u00e7\u00f5es \u2014 escrita na tela, a lista divergiria no dia em ' +
       'que uma operacao nova entrasse s\u00f3 no servidor', lista.length);
     const umCad = lista.find((o) => o.id === 'excluirCadastro');
-    const umCor = lista.find((o) => o.id === 'corrigir');
+    const umCor = lista.find((o) => o.id === 'excluir');
     ok(umCad && umCad.propria === true && umCor && umCor.propria === false,
       'e diz QUAIS j\u00e1 t\u00eam senha pr\u00f3pria e quais ainda usam a geral \u2014 \u00e9 a pergunta que ' +
       'quem administra vem fazer, j\u00e1 que a senha em si ningu\u00e9m consegue ler de volta',
@@ -2242,7 +2234,7 @@ async function main() {
 
     /* `usuarioId` do CONFERENTE, que é quem estaria com o celular na mão — não o admin. */
     const rF = await POST({ acao: 'corrigir', id: alvoF.id, usuarioId: 'U002',
-                            motivo: 'contei de novo na doca', senha: '123456',
+                            motivo: 'contei de novo na doca', senha: '1111',
                             Qtd: Number(alvoF.qtd) - 1 });
     ok(rF.ok, 'o campo grava a correção pela rota do painel', rF.erro);
 
@@ -2256,7 +2248,7 @@ async function main() {
       'com o campo que mudou e o motivo escrito no galpão', depoisF.alterado);
 
     /* E volta ao que era, porque o cenário continua depois daqui. */
-    await POST({ acao: 'corrigir', id: alvoF.id, usuarioId: 'U001', senha: '123456',
+    await POST({ acao: 'corrigir', id: alvoF.id, usuarioId: 'U001', senha: '1234',
                  motivo: 'desfazendo o ensaio', Qtd: Number(alvoF.qtd) });
   }
 

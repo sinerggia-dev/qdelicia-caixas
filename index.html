@@ -3979,9 +3979,9 @@
          que errou de botão. */
       (livre ? '' :
         '<div class="aviso-trava" style="margin-top:12px">'+Q.esc(porqueTrancado(m))+'</div>'+
-        '<label for="crSenha">Senha do escritório<span class="obrig">*</span></label>'+
-        '<input type="password" id="crSenha" inputmode="numeric" autocomplete="off" '+
-        'placeholder="peça a quem cuida dos lançamentos">')+
+        '<label for="crSenha">Sua senha de entrada<span class="obrig">*</span></label>'+
+        '<input type="password" id="crSenha" autocomplete="new-password" '+
+        'placeholder="a mesma com que você entra">')+
       '<div class="linha-btn">'+
         '<button class="btn" id="crSalvar" type="button" style="flex:0 0 auto;min-width:170px">Gravar correção</button>'+
         '<button class="btn neutro" id="crFechar" type="button" style="flex:0 0 auto;min-width:110px">Cancelar</button>'+
@@ -4008,7 +4008,7 @@
          perder o que digitou numa ida de rede que já se sabe que volta recusada. */
       var campoSenha = document.getElementById('crSenha');
       var senha = campoSenha ? campoSenha.value : '';
-      if (!livre && !senha) return Q.toast('Informe a senha do escritório.','erro');
+      if (!livre && !senha) return Q.toast('Informe a sua senha.','erro');
 
       var comum = {
         DataRef: document.getElementById('crData').value,
@@ -4117,14 +4117,14 @@
     var s = Q.sessao() || {};
     if (!m.usuarioId || String(m.usuarioId) !== String(s.id)) {
       return 'Este lançamento é de ' + (m.usuario || 'outra pessoa') + '. Corrigir o ' +
-             'lançamento de outra pessoa pede a senha do escritório.';
+             'lançamento de outra pessoa pede a sua senha.';
     }
     if (!m.livreAte) {
-      return 'Este lançamento não é de hoje. Passado o dia, corrigir pede a senha do ' +
-             'escritório.';
+      return 'Este lançamento não é de hoje. Passado o dia, corrigir pede a sua ' +
+             'senha.';
     }
     return 'Passaram os 10 minutos em que você conserta o próprio lançamento sem pedir ' +
-           'nada a ninguém. Daqui em diante, pede a senha do escritório.';
+           'nada a ninguém. Daqui em diante, pede a sua senha.';
   }
 
   function fecharCorrecoes(){

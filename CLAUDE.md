@@ -1828,3 +1828,10 @@ recusa o par errado só quando as pontas mudam. Só na tela, e só no app de cam
 As listas de origem e destino da correção são **as do cadastro** (28/12/2026, a pedido), pelo tipo da
 carga: Retorno usa a mesma origem da tela de Retorno (`origensDoRetorno`); Saída usa *Saída* e
 *Destino*. O ADMIN vê todos; o valor já gravado aparece mesmo fora das marcas.
+
+## Corrigir pede a senha de quem corrige (28/12/2026, a pedido)
+
+Corrigir, corrigir a carga e desfazer correção deixaram a senha do escritório: valem o PIN do app
+ou a senha do painel **da própria pessoa** (`L.senhaDoUsuario`). A marca do cadastro continua sendo
+conferida antes, e a janela livre de 10 minutos segue igual. Excluir, apagar filtro, excluir
+cadastro, documento e backup continuam com as senhas do escritório. Sem migração.
