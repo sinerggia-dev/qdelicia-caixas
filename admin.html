@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=a3dd29ac">
+<link rel="stylesheet" href="styles.css?v=8ec3d6b6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -14327,6 +14327,8 @@
   function faltou(id, texto){
     var el = document.getElementById(id);
     if (el) {
+      var det = el.closest && el.closest('details');
+      if (det) det.open = true;
       try { el.scrollIntoView({ block:'center', behavior:'smooth' }); } catch(e) { el.scrollIntoView(); }
       el.focus();
       el.classList.add('campo-faltou');
@@ -18089,11 +18091,137 @@
     return c;
   }
 
-  /* ================= NÚMERO E BUSCA NOS CAMPOS =================
-   * O cadastro de usuário ficou comprido demais para achar um campo rolando. Cada campo
-   * ganha um número, para dizer "marque o 14", e uma busca fica presa no alto. A busca
-   * procura no título e nas opções do campo, e só LEVA até ele: não esconde nada, para
-   * ninguém salvar achando que o resto do cadastro sumiu. */
+  /* ================= O CADASTRO EM 5 BLOCOS =================
+   * Eram 25 campos numa tira só. Cada bloco fechado diz na própria linha o que está
+   * marcado, e o ⚠ aponta o que impede a pessoa de lançar. Os campos são os mesmos: o
+   * formulário é montado como sempre e só depois mudado de lugar, pelas marcas
+   * `data-bloco` — ids, ouvintes e gravação não mudam. */
+  var BLOCOS_USUARIO = [
+    ['quem',   'Quem é'],
+    ['lanca',  'O que lança'],
+    ['onde',   'Onde lança'],
+    ['frota',  'Motoristas e veículos'],
+    ['painel', 'Painel e o que ela vê']
+  ];
+  function montarBlocos(u){
+    var box = document.getElementById('modalBox');
+    var area = document.createElement('div');
+    area.id = 'blocosUsuario';
+    var corpos = {};
+    BLOCOS_USUARIO.forEach(function(b, i){
+      var d = document.createElement('details');
+      d.className = 'bloco'; d.id = 'bloco-' + b[0];
+      d.innerHTML = '<summary><span class="bloco__t">' + (i+1) + '. ' + b[1] + '</span>' +
+        '<span class="bloco__r"></span></summary><div class="bloco__corpo"></div>';
+      corpos[b[0]] = d.lastChild;
+      area.appendChild(d);
+    });
+    corpos.vinculo = document.createElement('div');
+    corpos.vinculo.className = 'bloco__atalho';
+    area.insertBefore(corpos.vinculo, area.firstChild);
+    corpos.rodape = document.createElement('div');
+    corpos.rodape.className = 'bloco__rodape';
+
+    var primeira = box.querySelector(':scope > [data-bloco]');
+    if (!primeira) return;
+    box.insertBefore(area, primeira);
+    var chave = '', depois = [], no = area.nextSibling;
+    while (no){
+      var prox = no.nextSibling;
+      if (no.nodeType === 1 && no.hasAttribute('data-bloco')){
+        chave = no.getAttribute('data-bloco'); no.remove();
+      } else if (chave === 'lanca2') depois.push(no);
+      else if (corpos[chave]) corpos[chave].appendChild(no);
+      no = prox;
+    }
+    /* As ações de correção vão para o fim de "O que lança": quem abre procura a operação. */
+    depois.forEach(function(n){ corpos.lanca.appendChild(n); });
+    box.appendChild(corpos.rodape);
+    Array.prototype.forEach.call(area.querySelectorAll('h3'), function(h){
+      if (/^(Outros|Onde ele pode lançar|Acesso ao painel)$/.test(h.textContent.trim())) h.remove();
+    });
+    if (!u.ID) document.getElementById('bloco-quem').open = true;
+
+    function marcados(id){
+      return Array.prototype.map.call(document.querySelectorAll('#'+id+' input:checked'), function(c){
+        var r = c.parentNode.cloneNode(true);
+        Array.prototype.forEach.call(r.querySelectorAll('small, .tag'), function(x){ x.remove(); });
+        return { id: String(c.value), nome: r.textContent.trim() };
+      });
+    }
+    function lista(itens){
+      var n = itens.map(function(x){ return x.nome; });
+      return n.length > 2 ? n.slice(0,2).join(', ') + ' +' + (n.length-2) : n.join(', ');
+    }
+    function plural(n, um, varios){ return n ? n + ' ' + (n === 1 ? um : varios) : 'nenhum ' + um; }
+    function valor(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+    function escrever(k, partes, avisos){
+      var r = document.querySelector('#bloco-'+k+' > summary .bloco__r');
+      if (!r) return;
+      r.innerHTML = Q.esc(partes.filter(Boolean).join(' · ')) +
+        avisos.map(function(a){ return '<b class="bloco__av">⚠ ' + Q.esc(a) + '</b>'; }).join('');
+    }
+    function resumir(){
+      if (!area.isConnected) return;
+      var admin = valor('fPerfil').toUpperCase() === 'ADMIN';
+      var ativo = valor('fAtivo') === 'SIM';
+      var ops = marcados('fOperacoes');
+      var tem = function(op){ return ops.some(function(x){ return x.id === op; }); };
+      var sai = tem('SAIDA'), ret = tem('RETORNO'), move = sai || ret;
+      var avisa = ativo && !admin;
+      var caixas = marcados('fTiposCaixa'), saidas = marcados('fSaidas'),
+          destinos = marcados('fDestinos'), retornos = marcados('fRetornos'),
+          mots = marcados('fMotoristas'), veics = marcados('fVeiculos');
+      /* A filial recebe todo cliente sozinha (ver `clientesDaCasa` no app de campo): sem
+         esta conta, o ⚠ acusaria falta de destino em quem tem o que escolher. */
+      var locais = (DADOS && DADOS.locais) || [];
+      var temCliente = locais.some(function(l){
+          return String(l.Tipo).toUpperCase() === 'CLIENTE' && Q.ativo(l.Ativo); }) &&
+        saidas.some(function(x){ return locais.some(function(l){
+          return String(l.ID) === x.id && String(l.Tipo).toUpperCase() === 'FILIAL' &&
+                 !/^matriz/i.test(l.Nome || ''); }); });
+
+      escrever('quem', [valor('fNome') || 'sem nome', valor('fPerfil') || 'sem perfil',
+        ativo ? 'ativo' : 'INATIVO'], []);
+
+      var a = [];
+      if (avisa && !ops.length) a.push('não lança nada no app');
+      if (avisa && move && !caixas.length) a.push('nenhum tipo de caixa');
+      escrever('lanca', [ops.length ? lista(ops.map(function(x){
+          return { nome: x.nome.split(' (')[0] }; })) : 'nenhuma operação',
+        caixas.length ? lista(caixas) : 'nenhuma caixa'], a);
+
+      a = [];
+      if (avisa && move && !saidas.length) a.push('sem local em Saída');
+      if (avisa && sai && !destinos.length && !temCliente) a.push('sem Destino');
+      if (avisa && ret && !retornos.length && !temCliente) a.push('sem local em Retorno');
+      escrever('onde', [saidas.length ? 'sai de ' + lista(saidas) : 'nenhuma saída',
+        destinos.length ? 'vai para ' + lista(destinos) : 'nenhum destino',
+        retornos.length ? 'retorno de ' + lista(retornos) : ''], a);
+
+      /* Sem veículo ela ainda lança, digitando a placa; sem motorista, não. */
+      a = [];
+      if (avisa && move && !mots.length) a.push('nenhum motorista para escolher');
+      escrever('frota', [plural(mots.length, 'motorista', 'motoristas'),
+        veics.length ? plural(veics.length, 'veículo', 'veículos') : 'nenhum veículo (só digitando a placa)'], a);
+
+      var painel = admin || (ativo && valor('fPainel') !== 'NAO');
+      var abas = marcados('fAbas').length;
+      a = [];
+      if (ativo && painel && u.TemSenha !== true && !valor('fSenha')) a.push('sem senha do painel');
+      escrever('painel', [painel
+          ? 'entra no painel · ' + (admin && !abas ? 'todas as abas' : plural(abas, 'aba', 'abas').replace('nenhum aba', 'nenhuma aba'))
+          : 'não entra no painel',
+        valor('fVerLanc') === 'NAO' ? 'não vê lançamentos' : 'vê lançamentos'], a);
+    }
+    function depoisResumir(){ setTimeout(resumir, 0); }
+    ['input','change','click'].forEach(function(ev){ area.addEventListener(ev, depoisResumir); });
+    depoisResumir();
+  }
+
+  /* ================= BUSCA NOS CAMPOS =================
+   * Procura no título e nas opções de cada campo, abre o bloco dele e leva até lá. Não
+   * esconde nada. */
   function ligarBuscaDeCampos(){
     var box = document.getElementById('modalBox');
     var titulo = box.querySelector('h2');
@@ -18104,9 +18232,10 @@
     }
     var campos = [];
     Array.prototype.forEach.call(
-      box.querySelectorAll(':scope > label, :scope > .marca-topo > label'), function(rot){
-        var no = rot.parentNode === box ? rot : rot.parentNode;
-        var c = { n: campos.length + 1, rot: rot, nome: rot.textContent.trim(), opcoes: [] };
+      box.querySelectorAll('.bloco__corpo > label, .bloco__corpo > .marca-topo > label'), function(rot){
+        var no = rot.parentNode.classList.contains('marca-topo') ? rot.parentNode : rot;
+        var det = rot.closest('details');
+        var c = { bloco: det.querySelector('.bloco__t').textContent, rot: rot, nome: rot.textContent.trim(), opcoes: [] };
         /* As opções são o que vem depois do título, até o próximo título. */
         for (var x = no.nextElementSibling; x; x = x.nextElementSibling){
           if (x.matches('label, .marca-topo, h3')) break;
@@ -18114,17 +18243,13 @@
             Array.prototype.push.apply(c.opcoes, x.querySelectorAll('label.marca'));
           if (x.matches('select')) Array.prototype.push.apply(c.opcoes, x.options);
         }
-        var num = document.createElement('span');
-        num.className = 'campo-num';
-        num.textContent = c.n;
-        rot.insertBefore(num, rot.firstChild);
         campos.push(c);
       });
 
     var barra = document.createElement('div');
     barra.className = 'busca-campos';
     barra.innerHTML = '<input type="search" id="buscaCampo" autocomplete="off" '+
-      'placeholder="Buscar campo, opção ou número" aria-label="Buscar campo, opção ou número">'+
+      'placeholder="Buscar campo ou opção" aria-label="Buscar campo ou opção">'+
       '<div class="busca-campos__lista" id="buscaCampoLista" hidden></div>';
     titulo.parentNode.insertBefore(barra, titulo.nextSibling);
     var entrada = barra.querySelector('input');
@@ -18136,6 +18261,7 @@
       Array.prototype.forEach.call(box.querySelectorAll('.campo-achado'), function(e){
         e.classList.remove('campo-achado'); });
       var alvo = a.opcao && a.opcao.tagName === 'LABEL' ? a.opcao : a.campo.rot;
+      alvo.closest('details').open = true;
       alvo.classList.add('campo-achado');
       alvo.scrollIntoView({ block: 'center' });
     }
@@ -18151,22 +18277,18 @@
       achados = [];
       if (q){
         campos.forEach(function(c){
-          if (/^\d+$/.test(q)){
-            if (String(c.n) === q) achados.push({ campo: c });
-            return;
-          }
           if (limpo(c.nome).indexOf(q) >= 0){ achados.push({ campo: c }); return; }
           var op = c.opcoes.filter(function(o){ return limpo(nomeDaOpcao(o)).indexOf(q) >= 0; })[0];
           if (op) achados.push({ campo: c, opcao: op });
         });
         /* Quem tem a palavra no título vem antes de quem só a tem numa opção. */
         achados.sort(function(a, b){
-          return (a.opcao ? 1 : 0) - (b.opcao ? 1 : 0) || a.campo.n - b.campo.n; });
+          return (a.opcao ? 1 : 0) - (b.opcao ? 1 : 0) ; });
       }
       lista.hidden = !q;
       lista.innerHTML = achados.length ? achados.map(function(a, i){
-          return '<button type="button" data-achado="'+i+'"><span class="campo-num">'+a.campo.n+
-            '</span>'+Q.esc(a.campo.nome)+
+          return '<button type="button" data-achado="'+i+'">'+Q.esc(a.campo.nome)+
+            '<small>'+Q.esc(a.campo.bloco)+'</small>'+
             (a.opcao ? '<small>opção: '+Q.esc(nomeDaOpcao(a.opcao))+'</small>' : '')+
             '</button>';
         }).join('') : '<p>Nenhum campo com esse nome.</p>';
@@ -18235,6 +18357,7 @@
          O botão é um `<label>` amarrado a um `<input type=file>` escondido: o botão de
          arquivo do navegador não se estiliza, e escrito "Nenhum arquivo selecionado" em
          inglês ele fica fora do resto da tela. */
+      '<i data-bloco="quem" hidden></i>'+
       '<label>Foto</label>'+
       '<div class="foto-campo">'+
         '<span class="foto-campo__r" id="fFotoPreview" aria-hidden="true">'+
@@ -18280,6 +18403,7 @@
          lá — um esquecimento no meio do dia e o lançamento real virava ensaio.
          NOVO NASCE EM PRODUÇÃO: em branco, o formulário recusaria salvar, e a primeira
          coisa que um cadastro novo faria seria dar um erro. */
+      '<i data-bloco="lanca" hidden></i>'+
       '<label>Base <span style="font-weight:400;color:var(--txt3)">— onde os lançamentos '+
         'desta pessoa entram</span></label>'+
       /* AS QUATRO SAEM DA LISTA, e não escritas uma a uma: com elas escritas, a quinta
@@ -18315,6 +18439,7 @@
         'lançamento, e é a pessoa que escolhe. Com uma só, ele não pergunta nada.</p>'+
       // O usuário curto deixou de ser coisa só do painel: é com ele que a pessoa entra
       // no app de lançamento. Por isso sobe para cá, junto da senha do app.
+      '<i data-bloco="quem" hidden></i>'+
       '<label>Usuário <span style="font-weight:400;color:var(--txt3)">— é o que a pessoa digita para entrar</span></label>'+
       '<input type="text" id="fLogin" autocapitalize="none" value="'+Q.esc(u.Usuario||'')+'" placeholder="ex.: nestor">'+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">Curto e sem espaço. Vale para o app de lançamento e para o painel.</p>'+
@@ -18330,6 +18455,7 @@
         (u.ID ? 'Para redefinir, escreva uma senha nova aqui. Ela é provisória: a pessoa vai '+
                 'escolher a dela ao entrar.'
               : 'Senha provisória: a pessoa escolhe a dela no primeiro acesso.')+'</p>'+
+      '<i data-bloco="painel" hidden></i>'+
       '<h3 style="margin-top:20px">Acesso ao painel</h3>'+
       '<label>Pode entrar no painel?</label>'+
       /* O seletor e um ATALHO para os casos comuns, e o quadro "Lançamentos" mais
@@ -18346,7 +18472,9 @@
         '<option value="ESCOLHIDOS"'+(inicial==='ESCOLHIDOS'?' selected':'')+'>sim — vê de pessoas escolhidas abaixo</option>'+
       '</select>'+
 '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px" id="fPainelNota"></p>'+
+      '<i data-bloco="quem" hidden></i>'+
       '<label>E-mail <span style="font-weight:400;color:var(--txt3)">— opcional</span></label><input type="email" id="fEmail" value="'+Q.esc(u.Email||'')+'" placeholder="voce@empresa.com.br">'+
+      '<i data-bloco="painel" hidden></i>'+
       '<label>Senha <span style="font-weight:400;color:var(--txt3)">— mínimo 6 caracteres</span></label>'+
       '<input type="password" id="fSenha" autocomplete="new-password" placeholder="'+
         (u.ID?'em branco mantém · escreva para redefinir':'')+'">'+
@@ -18378,7 +18506,9 @@
 
          Nada marcado quer dizer NINGUEM, a convencao do projeto — marcar e conceder.
          Marcar so ela mesma e o que antes se chamava "ve apenas os lancamentos dela". */
+      '<i data-bloco="vinculo" hidden></i>'+
       botoesDeVinculo()+
+      '<i data-bloco="painel" hidden></i>'+
       '<h3 style="margin:18px 0 10px;font-size:15px">Lançamentos</h3>'+
       '<label for="fVerLanc">Vê os lançamentos?</label>'+
       '<select id="fVerLanc">'+
@@ -18386,6 +18516,7 @@
         '<option value="NAO"'+(u.VerLancamentos===false?' selected':'')+'>não — a aba Lançamentos some para ela</option>'+
       '</select>'+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px" id="fVerLancNota"></p>'+
+      '<i data-bloco="lanca2" hidden></i>'+
       '<h3 style="margin-top:20px">O que ele pode alterar nos lançamentos</h3>'+
       /* UMA MARCA POR ACAO, e a lista sai do servidor — a mesma que as rotas conferem.
          Escrita aqui tambem, uma acao nova apareceria numa lista e nao na outra.
@@ -18399,6 +18530,7 @@
         'Nada marcado = <b>nenhuma</b>: ela só lança. Marcar libera o botão; a <b>senha</b> '+
         'de cada operação continua sendo pedida por cima. Cancelar tira do saldo e deixa '+
         'no histórico; excluir manda para a lixeira.</p>'+
+      '<i data-bloco="painel" hidden></i>'+
       botoesDeUnidade('fUsuariosVistos', usuariosPorUnidade(), 'usuários', 'Usuários')+
       caixaLocais('fUsuariosVistos', 'De quem ela vê os lançamentos',
                   usuariosPorUnidade(), u.UsuariosVistos, 'Nenhum usuário cadastrado ainda.')+
@@ -18428,6 +18560,7 @@
         'ela passa a ver só os lançamentos que <b>tocam</b> aquela unidade — o que '+
         'chegou nela e o que saiu dela, que são as duas metades do trabalho de quem '+
         'cuida de uma casa.</p>'+
+      '<i data-bloco="lanca" hidden></i>'+
       '<h3 style="margin-top:20px">O que ele pode lançar</h3>'+
       /* Vem antes das listas de local de proposito: decidir SE a pessoa faz saida vem
          antes de decidir DE ONDE ela faz. A lista sai do servidor, a mesma que a gravacao
@@ -18441,6 +18574,7 @@
         'seja o cargo; o Admin já a tem. Quem transporta as caixas não deveria '+
         'conferi-las. <b>Fornecedor Filial</b> mostra, na Saída e no Retorno que envolvem '+
         'filial ou Matriz, o campo de quem é a carga; desmarcado, o campo não aparece.</p>'+
+      '<i data-bloco="onde" hidden></i>'+
       '<h3 style="margin-top:20px">Onde ele pode lançar</h3>'+
       /* AJUSTE e PERDA nao entram na lista de Operacoes — elas nascem no escritorio, e
          governa-las por ali trancaria o administrador fora do proprio ajuste. O que as
@@ -18497,9 +18631,11 @@
         'Separada de <b>Destino</b> de propósito: dá para despachar para seis lugares e '+
         'receber de volta de um só. Cliente e fornecedor não entram — aquela coleta é '+
         'lançada como saída da rota.</p>'+
+      '<i data-bloco="lanca" hidden></i>'+
       caixaLocais('fTiposCaixa', 'Tipo de caixa — o que ela pode informar',
                   tiposEscolhiveis(u.TiposCaixa), u.TiposCaixa,
                   'Nenhum tipo de caixa cadastrado ainda.')+
+      '<i data-bloco="frota" hidden></i>'+
       botoesDeUnidade('fMotoristas', MOTORISTAS, 'motoristas', 'Motoristas')+
       caixaLocais('fMotoristas', 'Motorista — quem ela pode escolher na saída',
                   motoristasEscolhiveis(u.Motoristas), u.Motoristas,
@@ -18510,6 +18646,7 @@
                   'Nenhum veículo cadastrado ainda.')+
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px">'+
         'Nada marcado = <b>nenhum</b>: marcar é conceder.</p>'+
+      '<i data-bloco="quem" hidden></i>'+
       '<h3 style="margin-top:20px">Outros</h3>'+
       '<label>Telefone</label><input type="tel" id="fTel" value="'+Q.esc(u.Telefone||'')+'" placeholder="81 98151-7703">'+
       '<label>Local padrão (onde trabalha)</label><select id="fLocal">'+
@@ -18522,8 +18659,10 @@
       '<p style="font-size:12.5px;color:var(--txt2);margin:-4px 0 12px" id="fAtivoNota"></p>'+
       '<label>Ativo</label><select id="fAtivo"><option value="SIM"'+(Q.ativo(u.Ativo)?' selected':'')+'>sim</option>'+
         '<option value="NAO"'+(Q.ativo(u.Ativo)?'':' selected')+'>não</option></select>'+
+      '<i data-bloco="rodape" hidden></i>'+
       '<div class="linha-btn"><button class="btn" id="fSalvar">Salvar</button></div>');
     if (u.LocalPadrao) document.getElementById('fLocal').value = u.LocalPadrao;
+    montarBlocos(u);
     ligarBuscaDeCampos();
 
     /* Usuário novo nasce SEM acesso ao painel, dito aqui em voz alta. Antes isso só
@@ -18666,7 +18805,7 @@
          fim do formulario, nao alcanca quem esta olhando para o quadro. */
       quadros.forEach(function(q){
         avisar(q, ativo ? '' : 'Travado porque a pessoa está INATIVA. Ligue "Ativo", '
-          + 'no fim do formulário — sem isso ela não entra em lugar nenhum.');
+          + 'no bloco 1 — sem isso ela não entra em lugar nenhum.');
       });
 
       /* SENHA do painel. Liberar o acesso sem senha e liberar uma porta que nao abre: o
@@ -18848,15 +18987,15 @@
          cairia na produção. A API recusa de novo — isto aqui é para a pessoa saber na
          hora, sem esperar a ida ao servidor. */
       if (!BASES.some(function(b){ return reg[b.campo] === true; })) {
-        return Q.toast('Marque ao menos uma base para esta pessoa.','erro');
+        return faltou('fBases', 'Marque ao menos uma base para esta pessoa.');
       }
       if (!reg.ID && !pin) return faltou('fPin', 'Defina a senha do app de campo — pode usar "sortear".');
       // Sem usuário a pessoa não entra em lugar nenhum: nem no app, nem no painel.
       if (!reg.Usuario) return faltou('fLogin', 'Informe o usuário: é com ele que a pessoa entra no app.');
-      if (/\s/.test(reg.Usuario)) return Q.toast('O usuário não pode ter espaço.','erro');
+      if (/\s/.test(reg.Usuario)) return faltou('fLogin', 'O usuário não pode ter espaço.');
       // A API valida de novo: esta checagem e so para a pessoa saber na hora, sem
       // esperar a ida ao servidor.
-      if (pin && !/^\d{6}$/.test(pin)) return Q.toast('A senha do app de campo tem 6 números.','erro');
+      if (pin && !/^\d{6}$/.test(pin)) return faltou('fPin', 'A senha do app de campo tem 6 números.');
       if (String(reg.Perfil).toUpperCase() === 'ADMIN' && !reg.Email && !reg.Usuario) {
         return Q.toast('Admin entra no painel por e-mail ou usuário: preencha um dos dois.','erro');
       }
