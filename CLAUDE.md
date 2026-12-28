@@ -1819,3 +1819,7 @@ A linha da carga na tabela ganhou **corrigir a carga** (marca `corrigirCarga`), 
 do cartão do celular, que vai pela rota `corrigirRegistro` (tudo ou nada). Onde as linhas discordam, o
 campo abre em *vários* e só muda se a pessoa escolher; **só o campo mudado viaja** — antes, gravar
 copiava a origem da primeira linha para todas.
+
+No formulário, o **destino segue a origem** (28/12/2026, a pedido): origem cliente oferece só a
+filial (as da pessoa; sem nenhuma, todas); origem que não é filial não oferece cliente. Gravar
+recusa o par errado só quando as pontas mudam. Só na tela, e só no app de campo.

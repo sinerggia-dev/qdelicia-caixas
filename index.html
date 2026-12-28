@@ -3823,10 +3823,24 @@
     var livre = Q.correcaoLivre(Q.sessao(), m) &&
       linhas.every(function(x){ return Q.correcaoLivre(Q.sessao(), x); });
 
-    function opcoesLocal(campo){
-      var atual = antes[campo] || '';
+    /* O destino segue a origem, como no lançamento: o que volta de cliente só chega em
+       filial (a da pessoa, quando ela tem uma), e cliente só recebe de filial. */
+    function destinosPara(origem){
+      var todos = Q.ordenarLocais((DADOS.locais||[]));
+      if (ehTipoDoLocal(origem, ['CLIENTE'])) {
+        var filiais = todos.filter(function(l){ return Q.ativo(l.Ativo) && atendeCliente(l.ID); });
+        var minhas = permitidosEm(filiais, ['saidas','destinos']);
+        return minhas.length ? minhas : filiais;
+      }
+      if (origem && !atendeCliente(origem)) {
+        return todos.filter(function(l){ return String(l.Tipo).toUpperCase() !== 'CLIENTE'; });
+      }
+      return todos;
+    }
+    function opcoesLocal(campo, lista, escolhido){
+      var atual = escolhido === undefined ? (antes[campo] || '') : escolhido;
       return '<option value="">'+vazio(campo)+'</option>'+
-        Q.ordenarLocais((DADOS.locais||[])).map(function(l){
+        (lista || Q.ordenarLocais((DADOS.locais||[]))).map(function(l){
           return '<option value="'+Q.esc(l.ID)+'"'+
             (String(l.ID)===String(atual)?' selected':'')+'>'+Q.esc(l.Nome)+'</option>';
         }).join('');
@@ -3888,7 +3902,7 @@
         '<div><label for="crOrigem">Origem</label>'+
           '<select id="crOrigem">'+opcoesLocal('OrigemID')+'</select></div>'+
         '<div><label for="crDestino">Destino</label>'+
-          '<select id="crDestino">'+opcoesLocal('DestinoID')+'</select></div>'+
+          '<select id="crDestino">'+opcoesLocal('DestinoID', destinosPara(antes.OrigemID))+'</select></div>'+
         (umaCaixa
           ? '<div><label for="crCaixa">Caixa</label><select id="crCaixa">'+
               Q.ordenarPorNome(DADOS.tipos||[]).map(function(t){
@@ -3900,6 +3914,10 @@
         '<div><label for="crMotorista">Motorista</label>'+
           '<select id="crMotorista">'+opcoesMotorista(antes.Motorista||'')+'</select></div>'+
       '</div>'+
+      (linhas.length > 1 && (antes.OrigemID === null || antes.DestinoID === null)
+        ? '<div class="aviso-trava" style="margin-top:12px">As linhas desta carga têm origem ou '+
+          'destino diferentes. O que você escolher aqui vale para as '+linhas.length+' linhas.</div>'
+        : '')+
       '<label for="crObs">Observação</label><textarea id="crObs">'+Q.esc(antes.Obs||'')+'</textarea>'+
       '<label for="crMotivo">Motivo da correção'+
         '<span class="obrig">*</span>'+
@@ -3920,6 +3938,13 @@
       '</div></div>';
     document.getElementById('crMotivo').focus();
 
+    document.getElementById('crOrigem').addEventListener('change', function(){
+      var alvo = document.getElementById('crDestino');
+      var lista = destinosPara(this.value);
+      var ficou = lista.some(function(l){ return String(l.ID) === alvo.value; }) ? alvo.value : '';
+      if (!ficou && lista.length === 1) ficou = String(lista[0].ID);
+      alvo.innerHTML = opcoesLocal('DestinoID', lista, ficou);
+    });
     document.getElementById('crFechar').addEventListener('click', fecharCorrecoes);
     document.getElementById('crSalvar').addEventListener('click', function(){
       var b = this;
@@ -3958,6 +3983,16 @@
             return (mudou.OrigemID || String(x.origemId)) === (mudou.DestinoID || String(x.destinoId));
           })) {
         return Q.toast('Origem e destino não podem ser o mesmo local.','erro');
+      }
+      /* Só cobra de quem está mudando as pontas: lançamento antigo continua corrigível. */
+      if (mudou.OrigemID || mudou.DestinoID) {
+        var errada = linhas.map(function(x){
+          var o = mudou.OrigemID || String(x.origemId), d = mudou.DestinoID || String(x.destinoId);
+          if (ehTipoDoLocal(o, ['CLIENTE']) && !atendeCliente(d)) return 'O que volta de cliente só chega em filial.';
+          if (ehTipoDoLocal(d, ['CLIENTE']) && !atendeCliente(o)) return 'Cliente só recebe de filial.';
+          return '';
+        }).filter(Boolean)[0];
+        if (errada) return Q.toast(errada,'erro');
       }
       var qtdDe = function(i){
         var campo = document.getElementById('crQ'+i.id);
