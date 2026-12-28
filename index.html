@@ -698,7 +698,7 @@
            O `placeholder` diz onde ela procura. Buscar em campo que a etiqueta nao
            promete devolve resultado que a pessoa nao entende de onde veio. -->
       <div class="busca"><input id="lcBusca" type="search"
-        placeholder="🔍 Buscar por origem, destino, caixa, motorista ou quem lançou"></div>
+        placeholder="🔍 Buscar por registro, origem, destino, caixa, motorista ou quem lançou"></div>
 
       <!-- A BARRA COMPACTA. As cinco listas empilhadas gastavam umas 250 linhas de
            altura antes do primeiro lançamento, quase sempre sem nada marcado. Agora
@@ -3178,7 +3178,8 @@
     return r;
   }
 
-  /* Os CINCO campos que o `placeholder` promete, e so eles. Acentos e caixa nao contam:
+  /* Os campos que o `placeholder` promete (e o codigo do item, que e a coluna ao lado
+     do registro). Acentos e caixa nao contam:
      quem procura "joao" tem de achar "João Pessoa", senao a busca so serve para quem
      lembra a grafia exata. */
   function semAcento(v){
@@ -3191,7 +3192,7 @@
     if (!q) return true;
     /* Cada palavra tem de aparecer em ALGUM campo — nao todas no mesmo. "isaque joao"
        acha a carga do Isaque para Joao Pessoa, que e como a pergunta se faz. */
-    var alvo = [m.origem, m.destino, m.tipoCaixa, m.motorista, m.usuario]
+    var alvo = [m.registro, m.id, m.origem, m.destino, m.tipoCaixa, m.motorista, m.usuario]
       .map(semAcento).join(' ');
     return q.split(/\s+/).every(function(p){ return alvo.indexOf(p) >= 0; });
   }

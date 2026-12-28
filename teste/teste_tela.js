@@ -10858,7 +10858,7 @@ console.log('\n== a busca da aba Lancamentos ==');
      de usuários do painel. */
   var iB = html.indexOf('id="lcBusca"');
   var campo = html.slice(html.lastIndexOf('<input', iB), html.indexOf('>', iB) + 1);
-  ['origem', 'destino', 'caixa', 'motorista', 'quem lançou'].forEach(function (c) {
+  ['registro', 'origem', 'destino', 'caixa', 'motorista', 'quem lançou'].forEach(function (c) {
     ok(campo.indexOf(c) > 0,
       'e o campo diz que procura em ' + c + ' — buscar no que a etiqueta não promete ' +
       'devolve resultado que ninguém entende de onde veio', campo);
@@ -10870,7 +10870,7 @@ console.log('\n== a busca da aba Lancamentos ==');
 
   /* Rodando. O que interessa não é existir um campo: é o que ela ACHA. */
   var LINHAS = [
-    { origem: 'Matriz São Vicente', destino: 'João Pessoa', tipoCaixa: 'CX P',
+    { registro: 'R003437', id: 'M003437', origem: 'Matriz São Vicente', destino: 'João Pessoa', tipoCaixa: 'CX P',
       motorista: 'Isaque', usuario: 'Nestor Neto' },
     { origem: 'Matriz São Vicente', destino: 'Caruaru', tipoCaixa: 'CX G',
       motorista: 'Ramos', usuario: 'Nestor Neto' },
@@ -10890,6 +10890,8 @@ console.log('\n== a busca da aba Lancamentos ==');
     'acento e caixa não contam — senão a busca só serve para quem lembra a grafia exata',
     [acha('joao'), acha('JOÃO')]);
   ok(acha('isaque') === 2, 'acha pelo motorista', acha('isaque'));
+  ok(acha('R003437') === 1 && acha('r003437') === 1 && acha('M003437') === 1,
+    'acha pelo registro e pelo código do item — é o que se dita ao telefone', acha('R003437'));
   ok(acha('cx g') === 1, 'e pelo tipo de caixa', acha('cx g'));
   ok(acha('melke') === 1, 'e por quem lançou, que é a coluna nova', acha('melke'));
 

@@ -1854,3 +1854,7 @@ O fornecedor continua sendo escolhido como **destino** quando a filial manda dir
 
 Mesma régua da *Entrada Matriz* (unidades marcadas e nenhuma é a Matriz): o menu e o título da página
 mudam de nome. Matriz e quem não tem unidade veem *Saída* e *Retorno*. Só o nome.
+
+## Busca de Lançamentos acha o registro (28/12/2026, a pedido)
+
+A busca do app de campo passou a procurar também no registro (R…) e no código do item. O painel já fazia.
