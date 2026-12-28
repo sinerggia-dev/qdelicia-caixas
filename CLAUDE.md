@@ -1844,3 +1844,8 @@ entre a Matriz e a filial escolhida, ida ou volta (`L.trajetoDaMatriz`, em `sald
 nunca fez o trajeto ainda precisa de marca. Só na tela.
 A carga lançada numa **rota ligada à filial** em *Definir unidades* (a rota Recife para o Ceasa) também
 conta. Rota sem unidade não conta.
+
+## Indo para a Matriz não há Fornecedor Filial (28/12/2026, a pedido)
+
+Devolução, Saída ou Retorno com destino na Matriz escondem e limpam o campo, mesmo para o ADMIN.
+O fornecedor continua sendo escolhido como **destino** quando a filial manda direto para ele. Só na tela.

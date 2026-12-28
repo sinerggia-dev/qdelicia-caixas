@@ -2010,13 +2010,23 @@
            operacoesDe(s).indexOf('FORN_FILIAL') >= 0;
   }
 
+  /* Carga indo para a Matriz volta para casa: não se pergunta o fornecedor (28/12/2026, a
+     pedido). Entre duas casas nossas o nome não entrava na conta dele. */
+  function vaiParaMatriz(idWrap){
+    var campo = idWrap === 'dvWrapFornFilial' ? 'dvDestino' : (saiDeGalpao() ? 'sdRota' : 'sdDestino');
+    var id = String(document.getElementById(campo).value || '');
+    var l = ((DADOS||{}).locais || []).filter(function(x){ return String(x.ID) === id; })[0];
+    return !!l && /^matriz/i.test(l.Nome || '');
+  }
+
   function montarFornFilial(idWrap, idSel, ponta){
     var wrap = document.getElementById(idWrap);
     var sel = document.getElementById(idSel);
     if (!wrap || !sel) return;
     /* Marca por pessoa (28/12/2026, a pedido): a Matriz e' tipo FILIAL, e o campo abria
        em toda devolucao a ela. */
-    if (!podeFornFilial() || !ehFilial(ponta)) {
+    if (!podeFornFilial() || !ehFilial(ponta) ||
+        (typeof vaiParaMatriz === 'function' && vaiParaMatriz(idWrap))) {
       wrap.style.display = 'none';
       sel.innerHTML = '';
       sel.value = '';
