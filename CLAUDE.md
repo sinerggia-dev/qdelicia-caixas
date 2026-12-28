@@ -1878,3 +1878,8 @@ Em Lançamentos há **cancelar a carga** (confere todas as linhas antes de grava
 marcada = o que toca a Matriz; a filial sozinha não muda a remessa que a Matriz enviou. Corrigir
 confere o antes **e** o depois. A migração deu todas a quem não tinha unidade vista ou tinha a
 Matriz, e aos demais as vistas. Unidade nova nasce desmarcada para todos.
+
+**Migração que derrubou o app (28/12/2026, ~17h15):** a primeira versão da `alterar-em` tratou
+`usuarios.unidades` como jsonb, e ela é **text[]**. Migração que falha derruba **todas** as rotas.
+Antes de publicar uma, rode-a num Postgres montado com bootstrap, schema e todas as migrações —
+nunca num banco de mentira com os tipos escritos à mão.
