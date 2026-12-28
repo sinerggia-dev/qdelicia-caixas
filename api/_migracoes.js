@@ -1232,18 +1232,5 @@ module.exports = [
       "update public.usuarios set fornecedores = (select coalesce(jsonb_agg(f.id::text), '[]'::jsonb) from public.fornecedores f) " +
         "where upper(trim(coalesce(perfil,''))) <> 'ADMIN' and fornecedores = '[]'::jsonb;"
     ].join('\n')
-  },
-  {
-    id: '2026-12-28-alterar-em-por-usuario',
-    nota: 'usuarios.alterar_em: de quais unidades cada pessoa altera lançamentos; ninguém perde o que já podia',
-    /* Sem unidades vistas, ou com a Matriz nelas: todas as casas. Os demais: as vistas. */
-    sql: [
-      "alter table public.usuarios add column if not exists alterar_em jsonb not null default '[]'::jsonb;",
-      "update public.usuarios set alterar_em = case " +
-        "when coalesce(usuarios.unidades, '[]'::jsonb) = '[]'::jsonb or exists (select 1 from public.locais m " +
-        "where (upper(m.tipo) = 'GALPAO' or m.nome ilike 'matriz%') and usuarios.unidades ? m.id::text) " +
-        "then (select coalesce(jsonb_agg(l.id::text), '[]'::jsonb) from public.locais l where upper(l.tipo) in ('GALPAO','FILIAL')) " +
-        "else usuarios.unidades end where alterar_em = '[]'::jsonb;"
-    ].join('\n')
   }
 ];

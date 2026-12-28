@@ -3550,7 +3550,7 @@
          mesma célula — e é a mesma informação que o painel mostra em "Alterado
          por", só que aqui cabe em uma etiqueta. */
       '<td>'+Q.esc(m.usuario || '—')+seloCorrigido(m.alterado)+'</td>'+
-      '<td>'+(Q.podeCorrigir(s, m) && m.podeCorrigirAqui !== false
+      '<td>'+(Q.podeCorrigir(s, m)
         ? '<button class="mini acao" data-corrigir="'+Q.esc(m.id)+'">corrigir</button>'
         : '')+'</td>'+
     '</tr>';
@@ -3627,8 +3627,7 @@
         })()+'</td>'+
         /* CORRIGIR A CARGA (28/12/2026, a pedido). O "corrigir" de cada item continua a
            uma seta de distância, para o caso de uma linha só estar errada. */
-        '<td>'+(g.registro && Q.podeAcao(s, 'corrigirCarga') && Q.podeCorrigir(s, filhos[0]) &&
-          filhos.every(function(x){ return x.podeCorrigirAqui !== false; })
+        '<td>'+(g.registro && Q.podeAcao(s, 'corrigirCarga') && Q.podeCorrigir(s, filhos[0])
           ? '<button class="mini acao" data-corrigir="'+Q.esc(g.lote)+'">corrigir a carga</button>'
           : '')+botaoCancelarCarga(g.registro, filhos)+'</td></tr>');
       filhos.forEach(function(m){
@@ -3850,8 +3849,7 @@
       '<div class="lanc__total">Total de caixas <b>'+Q.num(g.total)+'</b></div>'+
       '<div class="lanc__pe">'+
         '<span class="autor">Lançado por <b>'+Q.esc(g.usuario||'—')+'</b></span>'+
-        (Q.podeCorrigir(s, g) && !LANC.some(function(x){
-            return Q.chaveDoLote(x) === String(g.lote) && x.podeCorrigirAqui === false; })
+        (Q.podeCorrigir(s, g)
           ? '<button class="mini acao" data-corrigir="'+Q.esc(g.lote)+'">corrigir</button>'
           : '')+
         botaoCancelarCarga(g.registro,

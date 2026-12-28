@@ -304,7 +304,6 @@ async function rotaGet(p) {
         d.movimentos.forEach(function (m) { porLinha[String(m.ID)] = m; });
         minhasLinhas.forEach(function (x) {
           var m = porLinha[String(x.id)];
-          x.podeCorrigirAqui = !!m && !L.barraUnidade(d, m, p.quem);
           x.podeCancelarAqui = !!m && !m.Cancelado &&
             !L.barraDeclaracao(m, d.usuarios, p.quem) && !L.barraUnidade(d, m, p.quem);
         });
@@ -912,8 +911,6 @@ async function corrigir(p) {
   /* A MARCA DO CADASTRO antes da senha: sem ela, a senha nao abre. */
   var semMarca = L.barraAcao(d.usuarios, p.usuarioId, 'corrigir');
   if (semMarca) return semMarca;
-  var foraDaqui = mov && L.barraUnidade(d, mov, p.usuarioId);
-  if (foraDaqui) return foraDaqui;
   /* Um mapa por tipo de campo: a origem se lê na lista de locais, a caixa na de tipos.
      Com um mapa só, "origem: de L001 para L016" ia para o histórico como id cru. */
   /* A SENHA só é conferida quando faz falta — o `scrypt` custa uns 50ms, e cobrá-los de
@@ -938,9 +935,6 @@ async function corrigir(p) {
           tela esconder o botao e' conveniencia, e um POST direto passa por cima. */
        quem: L.acharUsuario(d.usuarios, p.usuarioId) });
   if (!r.ok) return r;
-  /* E o RESULTADO também: ninguém leva um lançamento para a conta de outra unidade. */
-  var paraFora = L.barraUnidade(d, Object.assign({}, mov, r.patch), p.usuarioId);
-  if (paraFora) return paraFora;
   var patch = db.MOV.para(r.patch);
   patch.historico = r.historico;
   await db.update('movimentos', mov.ID, patch);
@@ -969,8 +963,6 @@ async function restaurarCorrecao(p) {
   /* A MARCA DO CADASTRO antes da senha: sem ela, a senha nao abre. */
   var semMarca = L.barraAcao(d.usuarios, p.usuarioId, 'restaurar');
   if (semMarca) return semMarca;
-  var foraDaqui = mov && L.barraUnidade(d, mov, p.usuarioId);
-  if (foraDaqui) return foraDaqui;
 
   var agora = new Date();
   var livre = L.correcaoLivre(mov, p.usuarioId, agora);
@@ -984,8 +976,6 @@ async function restaurarCorrecao(p) {
   }, { senhaOk: senhaOk, senhaErrada: mandou && !senhaOk,
        quem: L.acharUsuario(d.usuarios, p.usuarioId) });
   if (!r.ok) return r;
-  var paraFora = L.barraUnidade(d, Object.assign({}, mov, r.patch), p.usuarioId);
-  if (paraFora) return paraFora;
   var patch = db.MOV.para(r.patch);
   patch.historico = r.historico;
   await db.update('movimentos', mov.ID, patch);
@@ -1019,8 +1009,7 @@ async function corrigirRegistro(p) {
   /* A DECLARAÇÃO É CONFERIDA LINHA A LINHA, e não uma vez pela primeira: uma carga pode
      ter linha comum e declaração, e a tranca vale para cada uma. */
   for (var b = 0; b < linhas.length; b++) {
-    var barra = L.barraDeclaracao(linhas[b], d.usuarios, p.usuarioId) ||
-                L.barraUnidade(d, linhas[b], p.usuarioId);
+    var barra = L.barraDeclaracao(linhas[b], d.usuarios, p.usuarioId);
     if (barra) return barra;
   }
   /* A MARCA DO CADASTRO antes da senha: sem ela, a senha nao abre. */
@@ -1081,8 +1070,6 @@ async function corrigirRegistro(p) {
            a que todo mundo passaria a usar. */
         quem: quemPediu, acao: 'corrigirCarga' });
     if (!r.ok) return r;
-    var paraFora = L.barraUnidade(d, Object.assign({}, mov, r.patch), p.usuarioId);
-    if (paraFora) return paraFora;
     prontos.push({ id: mov.ID, r: r });
     if (!r.consulta) mexeu++;
     r.entradas.forEach(function (e) {
@@ -1101,9 +1088,6 @@ async function corrigirRegistro(p) {
 async function conferir(p) {
   var d = await db.carregarTudo();
   var mov = d.movimentos.filter(function (m) { return String(m.ID) === String(p.id || ''); })[0];
-  /* Rota antiga que mexe na quantidade: a mesma trava por unidade. */
-  var foraDaqui = mov && L.barraUnidade(d, mov, p.usuarioId);
-  if (foraDaqui) return foraDaqui;
   var r = L.montarConferencia(mov, p);
   if (!r.ok) return r;
   await db.update('movimentos', mov.ID, db.MOV.para(r.patch));
