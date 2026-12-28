@@ -1883,3 +1883,10 @@ Matriz, e aos demais as vistas. Unidade nova nasce desmarcada para todos.
 `usuarios.unidades` como jsonb, e ela é **text[]**. Migração que falha derruba **todas** as rotas.
 Antes de publicar uma, rode-a num Postgres montado com bootstrap, schema e todas as migrações —
 nunca num banco de mentira com os tipos escritos à mão.
+
+## Copiar usuário leva o "ver a si mesmo" (28/12/2026, a pedido)
+
+Molde que se vê gera cópia que vê a si mesma (`veASiMesma` → `__EU__` no Salvar); quem via o molde e
+outros continua vendo todos. PIN, senha do painel, nome e login não são copiados. O usuário novo
+**não** entra sozinho em *De quem ela vê* dos outros: sem marcar, as cargas dele não aparecem para
+eles, nem na Entrada. Corrigido junto: usuário novo com `__EU__` falhava com "Registro não encontrado".

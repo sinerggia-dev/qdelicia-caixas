@@ -3921,15 +3921,18 @@ console.log('\n== painel restrito: so os proprios lancamentos ==');
   const rotas = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   /* A CONDICAO, e nao a palavra: `__EU__` aparece tambem no comentario que explica o
      marcador, entao procura-la solta acha o comentario de um `if (false)`. */
+  const novoEu = await POST({ acao: 'salvarUsuario', registro: { Nome: 'Novo Que Se Ve',
+    Usuario: 'novoseve', Perfil: 'Conferente', UsuariosVistos: ['__EU__'] } });
+  const gravadoEu = tabelas.usuarios.filter((u) => u.id === novoEu.id)[0];
+  ok(novoEu.ok === true && !!gravadoEu && gravadoEu.usuarios_vistos.join() === novoEu.id,
+    'usuário NOVO que vê a si mesmo grava, com o próprio id na lista', novoEu);
+  if (gravadoEu) tabelas.usuarios.splice(tabelas.usuarios.indexOf(gravadoEu), 1);
+
   ok(/dados\.UsuariosVistos\.indexOf\('__EU__'\) >= 0/.test(rotas) &&
      /L\.novoId\('U', d\.usuarios\)/.test(rotas),
     'o marcador "ela mesma" vira id no servidor, que é quem conhece o id do usuário ' +
     'recém-criado — trocado na tela, o novo ficaria com uma lista citando um id que ' +
     'ninguém atribuiu ainda');
-  ok(/dados\.ID = dados\.ID \|\| meuId/.test(rotas),
-    'e o id escolhido é o MESMO que o registro vai levar — dois ids diferentes deixariam ' +
-    'a pessoa vendo os lançamentos de ninguém');
-
   const migra = fs.readFileSync(path.join(__dirname, '..', 'api', '_migracoes.js'), 'utf8');
   ok(/so_proprios boolean not null default false/.test(migra),
     'e a coluna nasce em `false`: o padrão é ver tudo, como era antes da coluna existir');

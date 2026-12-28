@@ -18094,18 +18094,15 @@
     Object.keys(u || {}).forEach(function(campo){
       if (NAO_COPIA.indexOf(campo) < 0) c[campo] = u[campo];
     });
-    /* O MOLDE SAI DA LISTA DE QUEM A COPIA VE'. `UsuariosVistos` copia inteira, e bem:
-       "ve' o Beltrano e o Ciclano" e' a permissao que se quis repetir. Mas o MOLDE
-       aparece ali quando ele ve' a si mesmo — e copiado, isso vira "o novo ve' os
-       lancamentos do molde", que ninguem pediu e e' permissao a MAIS.
-       VAZIA, A LISTA CAI NO `SoProprios`, que viaja na copia: o servidor devolve o id
-       de quem pergunta, e "ve' so' os proprios" continua querendo dizer isso para a
-       pessoa nova. Sobrando outros nomes, eles ficam — e a tela os mostra marcados, para
-       quem copiou decidir. */
-    if (u && u.ID && Array.isArray(c.UsuariosVistos)) {
-      c.UsuariosVistos = c.UsuariosVistos.filter(function(id){
-        return String(id) !== String(u.ID);
-      });
+    /* QUEM SE VE' PASSA A VER A SI MESMO NA COPIA (28/12/2026, a pedido). O id novo ainda
+       nao existe, entao a copia so' leva a marca `veASiMesma`, e o Salvar manda `__EU__`.
+       Quem so' via os proprios (lista so' com o molde) continua vendo so' os proprios.
+       Quem via o molde E outras pessoas continua vendo todas, o molde inclusive: e' o
+       colega da mesma unidade. */
+    if (u && u.ID && Array.isArray(c.UsuariosVistos) &&
+        c.UsuariosVistos.map(String).indexOf(String(u.ID)) >= 0) {
+      c.veASiMesma = true;
+      if (c.UsuariosVistos.length === 1) c.UsuariosVistos = [];
     }
     c.copiaDe = (u && u.Nome) || '';
     return c;
@@ -19013,7 +19010,7 @@
         VerLancamentos:document.getElementById('fVerLanc').value,
         Acoes:lerMarcados('fAcoes'),
         AlterarEm:lerMarcados('fAlterarEm'),
-        UsuariosVistos:lerMarcados('fUsuariosVistos'),
+        UsuariosVistos:lerMarcados('fUsuariosVistos').concat(u.veASiMesma ? ['__EU__'] : []),
         Saidas:lerMarcados('fSaidas'), Destinos:lerMarcados('fDestinos'),
         Retornos:lerMarcados('fRetornos'),
         TiposCaixa:lerMarcados('fTiposCaixa'), Motoristas:lerMarcados('fMotoristas'),

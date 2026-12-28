@@ -1935,7 +1935,8 @@ async function salvarUsuario(p) {
      lista citando um id que ninguem atribuiu ainda. */
   if (Array.isArray(dados.UsuariosVistos) && dados.UsuariosVistos.indexOf('__EU__') >= 0) {
     var meuId = dados.ID || L.novoId('U', d.usuarios);
-    dados.ID = dados.ID || meuId;
+    /* NAO escrever `dados.ID` aqui: com ele, o usuario novo era tratado como edicao e a
+       gravacao recusava com "Registro nao encontrado". `salvarRegistro` chega ao mesmo id. */
     dados.UsuariosVistos = dados.UsuariosVistos.map(function (x) {
       return x === '__EU__' ? String(meuId) : x;
     });

@@ -25980,9 +25980,22 @@ console.log('\n== copiar um cadastro ==');
      exatamente o defeito que esta bancada nasceu para pegar — so' que pelo outro lado.
      A conta abaixo compara contra o molde JA' SEM ele mesmo. */
   function semOMolde(k, valor) {
-    if (k !== 'UsuariosVistos' || !Array.isArray(valor)) return valor;
+    if (k !== 'UsuariosVistos' || !Array.isArray(valor) || valor.length !== 1) return valor;
     return valor.filter(function (id) { return String(id) !== String(modelo.ID); });
   }
+  /* QUEM SE VE' PASSA A VER A SI MESMO NA COPIA: sem isto o usuario novo nao via os
+     proprios lancamentos. */
+  ok(copiaDe({ ID: 'U1', UsuariosVistos: ['U1'] }).veASiMesma === true &&
+     copiaDe({ ID: 'U1', UsuariosVistos: ['U1', 'U2'] }).veASiMesma === true,
+    'molde que vê a si mesmo gera cópia que vê a si mesma');
+  ok(copiaDe({ ID: 'U1', UsuariosVistos: ['U1', 'U2'] }).UsuariosVistos.join() === 'U1,U2',
+    'o colega vê os mesmos que o molde, o molde inclusive');
+  ok(copiaDe({ ID: 'U1', UsuariosVistos: ['U1'] }).UsuariosVistos.length === 0 &&
+     copiaDe({ ID: 'U1', UsuariosVistos: ['U2'] }).veASiMesma === undefined,
+    'quem só via os próprios não passa o molde; quem não se via não ganha a marca');
+  ok(adm.indexOf("concat(u.veASiMesma ? ['__EU__'] : [])") > 0,
+    'o Salvar manda a marca, e o servidor a troca pelo id novo');
+
   var faltando = deveCopiar.filter(function (k) {
     return JSON.stringify(copia[k]) !== JSON.stringify(semOMolde(k, modelo[k]));
   });
@@ -26034,10 +26047,9 @@ console.log('\n== copiar um cadastro ==');
   var moldeSeVe = { ID: 'U_MOLDE', Nome: 'Molde', SoProprios: true,
                     UsuariosVistos: ['U_MOLDE', 'U_OUTRO'] };
   var copiaVe = copiaDe(moldeSeVe);
-  ok(copiaVe.UsuariosVistos.indexOf('U_MOLDE') < 0,
-    'o molde NÃO entra na lista de quem a cópia vê — ele aparece nela quando vê a si ' +
-    'mesmo, e copiado isso vira "o novo vê os lançamentos do molde": permissão a mais, ' +
-    'calada', copiaVe.UsuariosVistos);
+  ok(copiaVe.UsuariosVistos.indexOf('U_MOLDE') >= 0 && copiaVe.veASiMesma === true,
+    'o colega continua vendo o molde e passa a ver a si mesmo (28/12/2026, a pedido)',
+    copiaVe.UsuariosVistos);
   ok(copiaVe.UsuariosVistos.indexOf('U_OUTRO') >= 0,
     'e os outros nomes ficam — "vê o Beltrano e o Ciclano" é a permissão que se quis ' +
     'repetir, e a tela os mostra marcados para quem copiou decidir',
