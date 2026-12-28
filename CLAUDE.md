@@ -1787,14 +1787,16 @@ quanto em *Fornecedor Filial*. Nada marcado = nenhum; ADMIN sem marca vê todos.
 fornecedor continua precisando estar em *Destino*. A migração marcou todos em quem já existia;
 fornecedor novo nasce negado. Só na tela.
 
-## Saldo na tela Devolver à Matriz (28/12/2026, a pedido)
+## Pendente de envio na Devolver à Matriz (28/12/2026, a pedido)
 
-Retorno do cliente e devolução à Matriz continuam dois lançamentos (a caixa espera o caminhão na
-filial). Para o segundo ser rápido, a tela mostra *no sistema: N* por tipo e o botão **Preencher com
-este saldo**, que só enche campo vazio. Só com saldo recém-buscado: sem rede, ou logo depois de
-gravar, ele some. O saldo das casas vem em `saldoLocais` → `galpoes` (antes a rota não as mandava).
+Retorno do cliente e devolução continuam dois lançamentos. No alto da tela, o que os **clientes
+devolveram e a filial ainda não mandou**, por dia e por tipo (`L.pendentesDevolucao`, em
+`saldoLocais`). Não é o saldo, que inclui caixa cheia ainda não entregue. Envio à Matriz ou ao
+fornecedor baixa o **mais antigo primeiro**; o pendente nunca passa do saldo. Tocar num dia preenche
+a soma até ele e **substitui** as quantidades. Só com dado recém-buscado. O `saldoLocais` manda
+`galpoes`, `rotas`, `locais` e `pendentes`. Sem retorno de cliente lançado, a lista fica vazia.
 
 **Vários usuários devolvendo** (28/12/2026, a pedido): `avaliarLancamento` recebe os itens e, só na
 perna filial → Matriz, `L.avisosDevolucao` avisa devolução da mesma filial nas últimas 24h ainda não
 conferida (com quem lançou) e quantidade acima do saldo. Alerta, nunca tranca; sem rede não há aviso.
-A resposta não é reaproveitada no toque seguinte, e **Preencher** busca o saldo de novo.
+A resposta não é reaproveitada no toque seguinte, e **Preencher** busca os pendentes de novo.

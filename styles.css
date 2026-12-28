@@ -4005,6 +4005,13 @@ a.chip{text-decoration:none;display:inline-flex;align-items:center}
   background:var(--surface);color:var(--txt);font:inherit;font-weight:600;cursor:pointer}
 .filtro-un__b.ativa{background:var(--brand);border-color:var(--brand);color:var(--sobre-brand)}
 
+.pend-envio{margin-bottom:12px}
+.pend-envio h3{margin:0 0 8px;font-size:15px}
+.pend-dia{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--linha)}
+.pend-dia>div{min-width:0}
+.pend-dia strong,.pend-dia small{display:block}
+.pend-dia small{color:var(--txt2);font-size:13px}
+.pend-envio .pend-dia button.btn{width:112px;flex:none;margin:0;padding:6px 8px;font-size:13px;line-height:1.25}
 [hidden]{display:none!important}
 a.chip:hover{background:var(--surface-2);color:var(--txt)}
 /* O Saldo final: o numero na cor do que ele diz. Verde e vermelho sao os mesmos do

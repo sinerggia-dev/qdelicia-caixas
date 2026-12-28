@@ -32571,13 +32571,13 @@ console.log('\n== o filtro de cada visual (04/12/2026) ==');
     'vincular à Matriz: vê tudo, manda e recebe das filiais e das rotas dela');
 })();
 
-console.log('\n== saldo na tela Devolver à Matriz (28/12/2026) ==');
+console.log('\n== pendente de envio na tela Devolver à Matriz (28/12/2026) ==');
 {
   var idxD = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  ok(/PAINEL\.galpoes\|\|\[\]/.test(idxD), 'o saldo da filial vem das casas, e não dos clientes');
-  ok(/!DEVOLVENDO \|\| !SALDO_FRESCO/.test(idxD), 'só na devolução e só com saldo recém-buscado');
-  ok(/n > 0 && !String\(i\.value\)\.trim\(\)/.test(idxD), 'o botão só enche campo vazio e saldo positivo');
-  ok(/SALDO_FRESCO = false;\s+\/\/ o saldo de antes/.test(idxD), 'depois de gravar, o saldo antigo não é oferecido');
+  ok(/PAINEL\.pendentes\[/.test(idxD), 'a lista vem dos retornos pendentes, e não do saldo');
+  ok(/!DEVOLVENDO \|\| !SALDO_FRESCO/.test(idxD), 'só na devolução e só com dado recém-buscado');
+  ok(/d\.dia <= ate/.test(idxD), 'preencher soma do mais antigo até o dia tocado');
+  ok(/SALDO_FRESCO = false;\s+\/\/ o saldo de antes/.test(idxD), 'depois de gravar, a lista antiga não é oferecida');
 }
 
 console.log('\n== devolução: avisos na hora de registrar (28/12/2026) ==');
@@ -32585,7 +32585,7 @@ console.log('\n== devolução: avisos na hora de registrar (28/12/2026) ==');
   var idxW = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   ok(/itens: itens \}\);\s+if \(incSd\.esperar\)/.test(idxW), 'a pergunta leva as quantidades');
   ok(/function\(\)\{ botaoSd\._incSig = null; \}\)\) return;\s+botaoSd\._incSig = null;/.test(idxW), 'a resposta não é reaproveitada no toque seguinte');
-  ok(/SALDO_FRESCO = false;.*\n\s+carregarPainel\(\)\.then\(preencherComOSaldo\)/.test(idxW), 'Preencher busca o saldo de novo');
+  ok(/SALDO_FRESCO = false;.*\n\s+carregarPainel\(\)\.then\(function\(\)\{ preencherAte\(ate\)/.test(idxW), 'Preencher busca os pendentes de novo');
 }
 
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TELAS OK\n');

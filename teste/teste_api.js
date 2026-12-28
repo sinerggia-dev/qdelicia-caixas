@@ -8477,6 +8477,34 @@ console.log('\n== e a rota deriva mesmo: o lancamento inteiro ==');
   ok(r.ok && Array.isArray(r.avisos), 'itens quebrados não derrubam a pergunta', r);
 }
 
+{
+  console.log('\n== pendente de envio à Matriz, por dia e tipo ==');
+  const Lp = require(path.join(__dirname, '..', 'api', '_logica.js'));
+  const locais = [{ ID: 'M', Tipo: 'FILIAL', Nome: 'Matriz' }, { ID: 'F', Tipo: 'FILIAL', Nome: 'Filial Ceasa' },
+    { ID: 'C', Tipo: 'CLIENTE', Nome: 'Mercado' }, { ID: 'Z', Tipo: 'FORNECEDOR', Nome: 'Fornecedor' }];
+  let n = 0;
+  const mv = (o, d, q, dia, t, mais) => Object.assign({ ID: 'p' + (++n), Tipo: o === 'C' ? 'DEVOLUCAO' : 'SAIDA',
+    OrigemID: o, DestinoID: d, Qtd: q, TipoCaixaID: t || 'P', DataRef: new Date(dia + 'T12:00:00'),
+    DataHora: new Date(dia + 'T12:00:' + String(n % 60).padStart(2, '0')) }, mais || {});
+  const base = [mv('M', 'F', 500, '2026-12-20'), mv('M', 'F', 500, '2026-12-20', 'G'),
+    mv('F', 'C', 300, '2026-12-21'), mv('F', 'C', 300, '2026-12-21', 'G'),
+    mv('C', 'F', 60, '2026-12-27'), mv('C', 'F', 40, '2026-12-27', 'G'), mv('C', 'F', 100, '2026-12-28')];
+  const roda = (mais) => Lp.pendentesDevolucao(locais, base.concat(mais || [])).F || [];
+  let r = roda();
+  ok(r.length === 2 && r[0].dia === '2026-12-27' && r[0].porTipo.P === 60 && r[0].porTipo.G === 40 && r[1].total === 100,
+    'separa por dia e por tipo; a remessa cheia da Matriz não entra', r);
+  r = roda([mv('F', 'M', 80, '2026-12-28')]);
+  ok(r[0].porTipo.P === undefined && r[0].porTipo.G === 40 && r[1].porTipo.P === 80, 'o envio baixa o mais antigo primeiro, por tipo', r);
+  ok(roda([mv('F', 'Z', 60, '2026-12-28')])[0].total === 40, 'envio direto ao fornecedor também baixa');
+  ok(roda([mv('F', 'M', 100, '2026-12-26')]).length === 2, 'envio anterior ao retorno não o baixa');
+  ok(roda([mv('F', 'M', 60, '2026-12-28', 'P', { Cancelado: true })])[0].porTipo.P === 60, 'envio cancelado não baixa');
+  r = roda([mv('F', 'C', 330, '2026-12-28')]);
+  ok(r.reduce((s, d) => s + (d.porTipo.P || 0), 0) === 30 && r[r.length - 1].porTipo.P === 30,
+    'caixa reusada em nova entrega: o pendente não passa do saldo, cortando o mais antigo', r);
+  const g = await GET({ acao: 'saldoLocais' });
+  ok(g.ok && typeof g.painel.pendentes === 'object', 'saldoLocais manda os pendentes');
+}
+
 console.log(falhas ? '\n>>> ' + falhas + ' FALHA(S)\n' : '\n>>> TODOS OS TESTES PASSARAM\n');
   process.exit(falhas ? 1 : 0);
 }

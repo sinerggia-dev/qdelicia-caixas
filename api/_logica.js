@@ -1002,6 +1002,61 @@ function avisosDevolucao(dados, c, movsDoSaldo, agora) {
   return avisos;
 }
 
+/* PENDENTE DE ENVIO À MATRIZ, por dia e por tipo (28/12/2026, a pedido). Conta o que os
+ * CLIENTES devolveram à filial e ela ainda não mandou. Não é o saldo: o saldo inclui caixa
+ * cheia que veio da Matriz e nem foi entregue. O que sai para a Matriz ou direto ao
+ * fornecedor baixa o retorno MAIS ANTIGO primeiro (as caixas são iguais), e o pendente nunca
+ * passa do saldo da filial (caixa retornada pode ter sido reusada em nova entrega). */
+function pendentesDevolucao(locais, movs) {
+  var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
+  function matriz(l) { return !!l && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || '')); }
+  function filial(l) { return !!l && l.Tipo === 'FILIAL' && !matriz(l); }
+  function baixa(l) { return matriz(l) || (!!l && (l.Tipo === 'FORNECEDOR' || /fornecedor/i.test(l.Nome || ''))); }
+  function quando(m) { return new Date(m.DataHora || 0).getTime() || 0; }
+  var vivos = naoCancelados(movs).filter(function (m) { return !m.Declaracao && !m.ExcluidoEm; })
+    .map(function (m) { return { m: m, dia: m.DataRef ? String(iso(data(m.DataRef))).slice(0, 10) : '' }; })
+    .sort(function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : quando(a.m) - quando(b.m); });
+  var lotes = {};   // filial -> tipo -> [{dia, q}], do mais antigo ao mais novo
+  vivos.forEach(function (x) {
+    var m = x.m, q = efetiva(m);
+    var de = porId[String(m.OrigemID)], para = porId[String(m.DestinoID)];
+    if (!(q > 0)) return;
+    if (de && de.Tipo === 'CLIENTE' && filial(para)) {
+      var T = lotes[para.ID] = lotes[para.ID] || {};
+      (T[m.TipoCaixaID] = T[m.TipoCaixaID] || []).push({ dia: x.dia, q: q });
+    } else if (filial(de) && baixa(para)) {
+      var fila = (lotes[de.ID] || {})[m.TipoCaixaID] || [];
+      while (q > 0 && fila.length) {
+        var tira = Math.min(q, fila[0].q);
+        fila[0].q -= tira; q -= tira;
+        if (!fila[0].q) fila.shift();
+      }
+    }
+  });
+  var saldo = saldos(movs);
+  var saida = {};
+  Object.keys(lotes).forEach(function (f) {
+    var dias = {};
+    Object.keys(lotes[f]).forEach(function (t) {
+      var fila = lotes[f][t];
+      var sobra = fila.reduce(function (s, l) { return s + l.q; }, 0) -
+                  Math.max(0, (saldo[f] || {})[t] || 0);
+      fila.forEach(function (l) {
+        var corte = Math.max(0, Math.min(sobra, l.q));
+        sobra -= corte;
+        var q = l.q - corte;
+        if (!q) return;
+        var d = dias[l.dia] = dias[l.dia] || { dia: l.dia, porTipo: {}, total: 0 };
+        d.porTipo[t] = (d.porTipo[t] || 0) + q;
+        d.total += q;
+      });
+    });
+    var lista = Object.keys(dias).sort().map(function (k) { return dias[k]; });
+    if (lista.length) saida[f] = lista;
+  });
+  return saida;
+}
+
 /* O CICLO COM CADA FORNECEDOR, visto de uma unidade (07/12/2026, a pedido).
  * A filial manda caixa ao fornecedor e, muitas vezes, o fornecedor devolve DIRETO à
  * Matriz. O saldo de cada casa está certo assim (a caixa não está na filial), mas a filial
@@ -4906,6 +4961,6 @@ module.exports = {
   ABAS: ABAS, podeAba: podeAba,
   SITUACOES: SITUACOES, rotuloCiclo: rotuloCiclo, motivoDoAjuste: motivoDoAjuste,
   INCOMUM: INCOMUM, contarHistorico: contarHistorico, avisosIncomuns: avisosIncomuns,
-  avisosDuplicidade: avisosDuplicidade, avisosDevolucao: avisosDevolucao, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
+  avisosDuplicidade: avisosDuplicidade, avisosDevolucao: avisosDevolucao, pendentesDevolucao: pendentesDevolucao, cicloFornecedores: cicloFornecedores, acertoDeCaixas: acertoDeCaixas,
   cargasIncomuns: cargasIncomuns
 };
