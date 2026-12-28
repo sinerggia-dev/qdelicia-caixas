@@ -1871,3 +1871,10 @@ recebe de cliente, fornecedor e rota. Entre duas casas, só o que a unidade envi
 filial apagaria a remessa da Matriz). Ajuste e perda, só os próprios. **Corrigir não tem essa trava.**
 Em Lançamentos há **cancelar a carga** (confere todas as linhas antes de gravar); o botão segue o
 `podeCancelarAqui` que o servidor manda por linha. Como toda a API, confia no `usuarioId` enviado.
+
+**Por unidade, no cadastro** (28/12/2026, a pedido; substitui a regra acima de quem é travado):
+`usuarios.alterar_em` (`AlterarEm`, quadro *De quais unidades ela altera os lançamentos*) manda em
+**corrigir, desfazer correção, cancelar e excluir**. Nada marcado = nenhuma; ADMIN todas. Matriz
+marcada = o que toca a Matriz; a filial sozinha não muda a remessa que a Matriz enviou. Corrigir
+confere o antes **e** o depois. A migração deu todas a quem não tinha unidade vista ou tinha a
+Matriz, e aos demais as vistas. Unidade nova nasce desmarcada para todos.

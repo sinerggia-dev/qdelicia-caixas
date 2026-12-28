@@ -309,7 +309,8 @@ var USUARIO = {
       TiposCaixa: lista(r.tipos_caixa), Motoristas: lista(r.motoristas),
       Veiculos: lista(r.veiculos), Fornecedores: lista(r.fornecedores),
       Operacoes: lista(r.operacoes), Abas: lista(r.abas),
-      Ajustes: lista(r.ajustes), Unidades: lista(r.unidades)
+      Ajustes: lista(r.ajustes), Unidades: lista(r.unidades),
+      AlterarEm: Array.isArray(r.alterar_em) ? lista(r.alterar_em) : undefined
     };
   },
   para: function (o) {
@@ -353,6 +354,7 @@ var USUARIO = {
     if (o.Abas !== undefined) r.abas = lista(o.Abas);
     if (o.Ajustes !== undefined) r.ajustes = lista(o.Ajustes);
     if (o.Unidades !== undefined) r.unidades = lista(o.Unidades);
+    if (o.AlterarEm !== undefined) r.alterar_em = lista(o.AlterarEm);
     if (o.Destinos !== undefined) r.destinos = lista(o.Destinos);
     if (o.Retornos !== undefined) r.retornos = lista(o.Retornos);
     return r;
