@@ -1612,6 +1612,17 @@
     var minhas = casasDaDevolucao().origens.map(function(l){ return String(l.ID); });
     return lista.filter(function(l){ return minhas.indexOf(String(l.ID)) < 0; });
   }
+  /* O DESTINO NÃO SE OFERECE COMO ORIGEM (29/12/2026, a pedido). Quando só há um destino
+     possível no Retorno, ele sai da lista de origem, para qualquer usuário. */
+  function tirarDestinoDaOrigem(){
+    var destinos = Array.prototype.filter.call(
+      document.querySelectorAll('#dvDestino option'), function(o){ return !!o.value; });
+    if (destinos.length !== 1) return;
+    var origens = Array.prototype.filter.call(
+      document.querySelectorAll('#dvOrigem option'), function(o){ return !!o.value; });
+    if (origens.length < 2) return;
+    origens.forEach(function(o){ if (o.value === destinos[0].value) o.remove(); });
+  }
   /* A origem que a tela de Retorno oferece, lida do próprio campo: uma lista só, sem cópia. */
   function origensDoRetorno(){
     var ids = {};
@@ -2279,6 +2290,7 @@
        proprio local. Montado antes, a origem escolhida no passo seguinte continuaria na
        lista de destino, e a Matriz podia devolver para a Matriz. */
     ajustarDestinoRetorno();
+    tirarDestinoDaOrigem();
     mostrarDevolver();
     periodoPadraoLanc();
     document.getElementById('sdData').value = Q.hoje();

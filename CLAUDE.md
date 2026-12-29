@@ -1890,3 +1890,9 @@ Molde que se vê gera cópia que vê a si mesma (`veASiMesma` → `__EU__` no Sa
 outros continua vendo todos. PIN, senha do painel, nome e login não são copiados. O usuário novo
 **não** entra sozinho em *De quem ela vê* dos outros: sem marcar, as cargas dele não aparecem para
 eles, nem na Entrada. Corrigido junto: usuário novo com `__EU__` falhava com "Registro não encontrado".
+
+## O destino não é origem no Retorno (29/12/2026, a pedido)
+
+Com um só destino possível, ele sai da lista de origem do Retorno, para qualquer perfil
+(`tirarDestinoDaOrigem`, depois de montar o destino). Antes, quem era só de filial mas tinha a Matriz
+em *Saída* via "Filial Ceasa" como origem e destino. Só na tela.
