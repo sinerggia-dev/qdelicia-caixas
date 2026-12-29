@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=467963f8">
+<link rel="stylesheet" href="styles.css?v=caecba3d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -17828,13 +17828,38 @@
           'marcar '+plural+': '+Q.esc(u.Nome)+'</button>';
       }).join('')+'</div>';
   }
+  function caixasDaUnidade(b){
+    var alvo = b.getAttribute('data-unidade');
+    return Array.prototype.filter.call(
+      document.querySelectorAll('#'+b.getAttribute('data-caixa')+' input[data-un]:not(:disabled)'),
+      function(c){ return c.getAttribute('data-un').split(',').indexOf(alvo) >= 0; });
+  }
+  /* A COR DIZ O QUE ESTÁ MARCADO (29/12/2026, a pedido): cheio com ✓ = todos da unidade;
+     pontilhado com "2 de 5" = parte. Lê as caixas, e não o último clique: marcar à mão,
+     "marcar todos" e a abertura do cadastro pintam igual. */
+  function pintarBotoesDeUnidade(){
+    document.querySelectorAll('#modalBox [data-unidade]').forEach(function(b){
+      if (!b.dataset.rotulo) b.dataset.rotulo = b.textContent;
+      var caixas = caixasDaUnidade(b);
+      var n = caixas.filter(function(c){ return c.checked; }).length;
+      var tudo = n > 0 && n === caixas.length, parte = n > 0 && !tudo;
+      b.classList.toggle('un-toda', tudo);
+      b.classList.toggle('un-parte', parte);
+      b.setAttribute('aria-pressed', tudo ? 'true' : parte ? 'mixed' : 'false');
+      b.textContent = (tudo ? '✓ ' : '') + b.dataset.rotulo +
+        (parte ? ' (' + n + ' de ' + caixas.length + ')' : '');
+    });
+  }
+  /* No #modalBox, que não é refeito: o clique do botão já rodou quando chega aqui. */
+  ['click', 'change'].forEach(function(ev){
+    var cx = document.getElementById('modalBox');
+    if (cx) cx.addEventListener(ev, pintarBotoesDeUnidade);
+  });
   function ligarBotoesDeUnidade(){
+    pintarBotoesDeUnidade();
     document.querySelectorAll('[data-unidade]').forEach(function(b){
       b.addEventListener('click', function(){
-        var alvo = b.getAttribute('data-unidade');
-        var caixas = Array.prototype.filter.call(
-          document.querySelectorAll('#'+b.getAttribute('data-caixa')+' input[data-un]:not(:disabled)'),
-          function(c){ return c.getAttribute('data-un').split(',').indexOf(alvo) >= 0; });
+        var caixas = caixasDaUnidade(b);
         var faltaAlgum = caixas.some(function(c){ return !c.checked; });
         caixas.forEach(function(c){ c.checked = faltaAlgum; });
         if (caixas.length) caixas[0].dispatchEvent(new Event('change', { bubbles:true }));

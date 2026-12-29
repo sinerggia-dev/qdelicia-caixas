@@ -1914,3 +1914,6 @@ Só na tela. O mínimo de 6 foi confirmado pelo usuário.
 Em *Movimentos Gerais* a carga se cancela inteira pela janela **a carga** e pelo **cancelar** da
 linha, que pergunta *só esta linha* (marcada) ou *a carga inteira* (rota `cancelarRegistro`).
 Nenhuma tela usa `prompt()`/`confirm()`: a pergunta é `Q.perguntar` (app.js).
+
+Os botões *marcar por unidade* (usuários, motoristas, veículos) mostram o estado: cheios com ✓ = todos;
+pontilhados com "n de m" = parte (`pintarBotoesDeUnidade`, 29/12/2026, a pedido).

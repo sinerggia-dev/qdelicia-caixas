@@ -1565,6 +1565,8 @@ button.mini{
   font-size:13px;font-weight:600;color:var(--txt2);cursor:pointer
 }
 button.mini.acao{border-color:var(--marca-txt);color:var(--marca-txt)}
+button.mini.acao.un-toda{background:var(--brand);border-color:var(--brand);color:var(--sobre-brand)}
+button.mini.acao.un-parte{border-style:dashed;border-width:2px;background:var(--brand-soft)}
 /* Rotulo que abre a camera. Era um <label class="mini"> com estilo inline, e o
    `flex:0` de la tem base zero: dentro do flex o item encolhia ate o texto
    quebrar em tres linhas. `flex:0 0 auto` com nowrap mantem o rotulo inteiro.
