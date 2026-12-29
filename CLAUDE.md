@@ -1904,3 +1904,7 @@ uma lista com campo de busca (sem acento, várias palavras; vale o nome do grupo
 sendo o campo — escolher grava o valor e dispara `input`/`change` —, então campo novo ganha a busca
 sozinho. "Outra placa — digitar" não some com a busca. No celular o teclado só sobe ao tocar na busca.
 Só na tela. O mínimo de 6 foi confirmado pelo usuário.
+
+## Filtros da Entrada numa linha (29/12/2026, a pedido)
+
+`.filtros-en`: os cinco filtros numa linha a partir de 1024px; abaixo, de dois em dois, busca na largura toda. Só na tela.

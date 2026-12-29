@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=f14148bd">
+<link rel="stylesheet" href="styles.css?v=628060cb">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -604,7 +604,8 @@
            Sao Vicente", e nao "estou em Maceio": o lugar onde ela esta' ela ja' sabe.
            O `*` CONTINUA NO SEGUNDO, e nao mudou de campo: obrigatorio e' o lugar onde a
            contagem vai ser gravada, nao o filtro. -->
-      <div class="grid2">
+      <!-- OS CINCO FILTROS NUMA LINHA SÓ no computador (a pedido); no celular, de dois em dois. -->
+      <div class="filtros-en">
         <!-- DE ONDE VEIO, e nao "todos os destinos de uma vez".
              Maceio recebe de Sao Vicente, e so'. Sao Vicente recebe de todo mundo,
              porque e' matriz. Abrindo a fila inteira para os dois, quem confere em
@@ -630,13 +631,10 @@
           <label for="enCasa">Conferindo em</label>
           <select id="enCasa"></select>
         </div>
-      </div>
       <!-- PERÍODO, pela data da carga (a do romaneio, não a de quando foi digitada).
            Nasce vazio: um período por omissão esconderia chegada atrasada. -->
-      <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:10px">
         <div><label for="enPeriodoDe">Data da carga: de</label><input id="enPeriodoDe" type="date"></div>
         <div><label for="enPeriodoAte">até</label><input id="enPeriodoAte" type="date"></div>
-      </div>
       <!-- A BUSCA GERAL SOBRE A FILA, a pedido.
            O campo "Entrada de" responde UMA pergunta — de que lugar veio —, e ela nem
            sempre e' a que a pessoa tem. No patio ela tem o PAPEL na mao: um numero de
@@ -658,6 +656,7 @@
              estava filtrada quando ela nao estava. -->
         <button class="btn sec" id="btnLimparEntrada" type="button" hidden
                 style="flex:0 0 auto;min-width:150px;white-space:nowrap">Limpar filtros</button>
+      </div>
       </div>
       <div id="enDesde"></div>
       <div id="enDiferencas"></div>
