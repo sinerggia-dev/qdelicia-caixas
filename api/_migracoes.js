@@ -1246,5 +1246,15 @@ module.exports = [
         "then (select coalesce(jsonb_agg(l.id::text), '[]'::jsonb) from public.locais l where upper(l.tipo) in ('GALPAO','FILIAL')) " +
         "else to_jsonb(usuarios.unidades) end where alterar_em = '[]'::jsonb;"
     ].join('\n')
+  },
+  {
+    id: '2026-12-29-local-falta-a-apurar',
+    nota: 'local APURAR: onde fica a diferença entre o que a filial enviou e a Matriz contou',
+    /* Nasce inativo de propósito: assim não aparece em nenhuma lista de seleção. */
+    sql: [
+      "alter table public.locais drop constraint if exists locais_tipo_check;",
+      "alter table public.locais add constraint locais_tipo_check check (tipo in ('GALPAO','FILIAL','CLIENTE','ROTA','FORNECEDOR','APURAR'));",
+      "insert into public.locais (id, tipo, nome, token, ativo) values ('APURAR', 'APURAR', 'Falta a apurar', md5(random()::text || clock_timestamp()::text), false) on conflict (id) do nothing;"
+    ].join('\n')
   }
 ];

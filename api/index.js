@@ -101,7 +101,7 @@ async function rotaGet(p) {
       /* OS FORNECEDORES VAO INTEIROS, e podem: o cadastro tem nome e nada mais —
          sem telefone, sem documento —, justamente porque viaja por esta rota, que e
          publica. O que a tela de lancamento precisa e so o nome. */
-      return { ok: true, locais: d.locais, tipos: d.tipos, config: configPublica(d.config),
+      return { ok: true, locais: semApurar(d.locais), tipos: d.tipos, config: configPublica(d.config),
                /* O SINAL, E NAO O SEGREDO: um sim ou nao sobre a senha ter sido
                   trocada. `configPublica` tira toda chave que parece segredo, e e' por
                   isso que a resposta vem por fora dela — pela config, ou a senha
@@ -198,7 +198,28 @@ async function rotaGet(p) {
       var quemVe = L.acharUsuario(d.usuarios, p.quem);
       var decide = L.podeDecidirDiferenca(quemVe, d.locais);
       var casas = ((quemVe && quemVe.Saidas) || []).map(String);
+      var perde = L.podeAcao(quemVe, 'darPerda');
+      var cargas = L.aConferirNaChegada(
+        L.recorteBases(
+          L.recorteLancamentos(d, d.usuarios, p.quem),
+          L.acharUsuario(d.usuarios, p.quem)).movimentos,
+        d.locais, d.tipos, d.usuarios,
+        Object.assign({}, p, { inicio: inicio }));
+      /* Sem a marca "ver o enviado", o número nem viaja para o aparelho. */
+      var escondidas = {};
+      d.movimentos.forEach(function (m) {
+        if (L.escondeEnvio(m, quemVe, d.locais)) escondidas[String(m.ID)] = true;
+      });
+      cargas.forEach(function (c) {
+        if (!c.linhas.some(function (l) { return escondidas[String(l.id)]; })) return;
+        c.declarado = 0;
+        c.linhas.forEach(function (l) { l.declarado = 0; });
+      });
       return { ok: true,
+               podeAchar: decide || perde,
+               podePerder: perde,
+               faltas: L.faltasAbertas(L.recorteBases(d, quemVe).movimentos, d.locais, d.tipos, d.usuarios)
+                 .filter(function (f) { return decide || perde || casas.indexOf(f.origemId) >= 0; }),
                podeDecidir: decide,
                diferencas: L.diferencasPendentes(
                  L.recorteBases(d, quemVe).movimentos, d.locais, d.tipos, d.usuarios)
@@ -206,12 +227,7 @@ async function rotaGet(p) {
                conferencias: Object.keys(inicio).map(function (id) {
                  return { local: id, desde: inicio[id] };
                }),
-               cargas: L.aConferirNaChegada(
-                 L.recorteBases(
-                   L.recorteLancamentos(d, d.usuarios, p.quem),
-                   L.acharUsuario(d.usuarios, p.quem)).movimentos,
-                 d.locais, d.tipos, d.usuarios,
-                 Object.assign({}, p, { inicio: inicio })),
+               cargas: cargas,
                canceladas: L.enviosCancelados(
                  L.recorteBases(
                    L.recorteLancamentos(d, d.usuarios, p.quem),
@@ -269,7 +285,8 @@ async function rotaGet(p) {
          `total` diz quantas o filtro casou; `resumo` (se pedido) traz todas, enxutas —
          so' os campos que os cartoes, os graficos e a busca leem, para a resposta
          caber no limite de tamanho do servidor. `offset` deixa o CSV buscar em paginas. */
-      var todosMov = L.listaMovimentos(mov.movimentos, d.locais, d.tipos, d.usuarios,
+      var todosMov = L.listaMovimentos(
+        L.semEnviosAConferir(mov, L.acharUsuario(d.usuarios, p.quem), d.locais).movimentos, d.locais, d.tipos, d.usuarios,
         Object.assign({}, p, { limit: 1e9 }),
         { motoristas: d.motoristas, fornecedores: d.fornecedores });
       var limMov = Number(p.limit || 400), offMov = Math.max(0, Number(p.offset || 0));
@@ -301,7 +318,8 @@ async function rotaGet(p) {
         : L.semDeclaracao(baseMeus, p.quem);
       /* TETO COM TOTAL: a lista vem cortada em `limit`, e o `total` diz quantas o filtro
          casou — a tela avisa quando mostra so' uma parte, em vez de somar calada. */
-      var minhasLinhas = L.listaMovimentos(dMeus.movimentos, d.locais, d.tipos, d.usuarios,
+      var minhasLinhas = L.listaMovimentos(
+        L.semEnviosAConferir(dMeus, L.acharUsuario(d.usuarios, p.quem), d.locais).movimentos, d.locais, d.tipos, d.usuarios,
         semLimite(p), { motoristas: d.motoristas, fornecedores: d.fornecedores });
       /* O botão "cancelar a carga" só aparece onde o servidor vai aceitar. */
       if (!L.barraCancelamento(d.usuarios, p.quem)) {
@@ -436,10 +454,10 @@ async function rotaGet(p) {
          quem o gerou nem le', ele vira um papel com um numero que ninguem na empresa
          consegue conferir de volta. */
       return L.extrato(
-        L.recorteDeclaracao(
+        L.semEnviosAConferir(L.recorteDeclaracao(
           L.recorteBases(L.recorteLancamentos(d, d.usuarios, p.quem),
                          L.acharUsuario(d.usuarios, p.quem)),
-          L.acharUsuario(d.usuarios, p.quem)),
+          L.acharUsuario(d.usuarios, p.quem)), L.acharUsuario(d.usuarios, p.quem), d.locais),
         p.local, p.de, p.ate);
     case 'extratoToken':
       return L.extratoToken(d, p.t, p.de, p.ate);
@@ -527,6 +545,7 @@ async function rotaPost(p) {
   if (acao === 'conferir') return await conferir(p);
   if (acao === 'conferirChegada') return await conferirChegada(p);
   if (acao === 'decidirDiferenca') return await decidirDiferenca(p);
+  if (acao === 'resolverFalta') return await resolverFalta(p);
   if (acao === 'documento') return await documento(p);
   if (acao === 'backup') return await backup(p);
   if (acao === 'cancelar') return await cancelar(p);
@@ -1255,8 +1274,51 @@ async function conferirChegada(p) {
   for (var i = 0; i < r.patches.length; i++) {
     await db.update('movimentos', r.patches[i].id, db.MOV.para(r.patches[i].patch));
   }
-  return { ok: true, declarado: r.declarado, conferido: r.conferido,
+  /* A falta (ou sobra) do envio de filial vira linha própria: ver `L.montarFaltas`. Vem depois
+     da contagem; se falhar, o erro volta e nada se esconde. */
+  var f = L.montarFaltas(d.movimentos, r.patches, { locais: d.locais, obs: p.obs,
+    usuarioId: euConf.ID, movimentosBase: await comMaiorId(d.movimentos) });
+  if (f.novas.length) await db.insert('movimentos', f.novas.map(db.MOV.para));
+  for (var k = 0; k < f.acertos.length; k++) {
+    await db.update('movimentos', f.acertos[k].id, db.MOV.para(f.acertos[k].patch));
+  }
+  return { ok: true, declarado: r.declarado, conferido: r.conferido, falta: f.falta, sobra: f.sobra,
            divergencia: r.divergencia, linhas: r.patches.length, pendente: r.pendente };
+}
+
+/* O local das faltas é do sistema: não se cadastra, não se marca, não se escolhe. */
+function semApurar(locais) {
+  return (locais || []).filter(function (l) { return l.Tipo !== L.LOCAL_APURAR; });
+}
+
+async function comMaiorId(movs) {
+  try {
+    var maior = db.maiorId ? await db.maiorId('movimentos') : '';
+    return maior ? movs.concat([{ ID: maior }]) : movs;
+  } catch (e) { return movs; }
+}
+
+/* Encerra uma falta a apurar. Perda é marca do cadastro; achada e sobra também aceitam quem
+   decide diferença pela Matriz. */
+async function resolverFalta(p) {
+  var d = await db.carregarTudo();
+  var eu = L.acharUsuario(d.usuarios, p.usuarioId || p.quem);
+  var perde = L.podeAcao(eu, 'darPerda');
+  if (p.desfecho === 'perda' ? !perde : !(perde || L.podeDecidirDiferenca(eu, d.locais))) {
+    return { ok: false, semPermissao: true,
+      erro: 'Você não tem permissão para encerrar esta falta. Quem libera é o administrador, no seu cadastro.' };
+  }
+  /* Quem contou não dá a própria falta por achada: seria esconder a apuração que abriu. */
+  var alvo = d.movimentos.filter(function (m) { return String(m.ID) === String(p.id || ''); })[0];
+  if (!perde && alvo && String(alvo.ChegadaConferidaPor || '') === String(eu.ID)) {
+    return { ok: false, erro: 'Quem contou a carga não encerra a própria falta. Outra pessoa da Matriz confirma.' };
+  }
+  var r = L.montarDesfecho(d.movimentos, { id: p.id, desfecho: p.desfecho, obs: p.obs,
+    usuarioId: eu.ID, movimentosBase: await comMaiorId(d.movimentos) });
+  if (!r.ok) return r;
+  await db.insert('movimentos', [db.MOV.para(r.linha)]);
+  await db.update('movimentos', String(p.id), db.MOV.para(r.patch));
+  return { ok: true };
 }
 
 /* A Matriz aceita ou recusa a diferença de uma carga. Tudo ou nada, como na contagem. */

@@ -1062,7 +1062,7 @@ function pendentesDevolucao(locais, movs) {
   var porId = {}; (locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
   function matriz(l) { return !!l && (l.Tipo === 'GALPAO' || /^matriz/i.test(l.Nome || '')); }
   function filial(l) { return !!l && l.Tipo === 'FILIAL' && !matriz(l); }
-  function baixa(l) { return matriz(l) || (!!l && (l.Tipo === 'FORNECEDOR' || /fornecedor/i.test(l.Nome || ''))); }
+  function baixa(l) { return matriz(l) || (!!l && (l.Tipo === 'FORNECEDOR' || l.Tipo === LOCAL_APURAR || /fornecedor/i.test(l.Nome || ''))); }
   function quando(m) { return new Date(m.DataHora || 0).getTime() || 0; }
   var vivos = naoCancelados(movs).filter(function (m) { return !m.Declaracao && !m.ExcluidoEm; })
     .map(function (m) { return { m: m, dia: m.DataRef ? String(iso(data(m.DataRef))).slice(0, 10) : '' }; })
@@ -1125,7 +1125,7 @@ function suspeitosDuplicidade(dados, liberados, dias, agora) {
   var gente = mapaNomes(dados.usuarios || []);
   var cargas = {};
   naoCancelados(dados.movimentos || []).forEach(function (m) {
-    if (m.Teste || m.Declaracao || !sentidoDoMovimento(m.Tipo) || !m.DataRef) return;
+    if (m.Teste || m.Declaracao || ehDeApuracao(m) || !sentidoDoMovimento(m.Tipo) || !m.DataRef) return;
     var dia = String(iso(data(m.DataRef))).slice(0, 10);
     if (dia < desde) return;
     var reg = String(m.Registro || loteDo(m));
@@ -1635,7 +1635,11 @@ var ACOES_LANCAMENTO = [
   /* CARGA JÁ RECEBIDA (29/12/2026, a pedido): depois da conferência na chegada, só quem tem
      esta marca (e o ADMIN) corrige, cancela ou exclui. Nasce desmarcada para todos. */
   { id: 'alterarRecebida', nome: 'Alterar carga já recebida',
-    diz: 'corrigir, cancelar ou excluir depois que quem recebeu conferiu' }
+    diz: 'corrigir, cancelar ou excluir depois que quem recebeu conferiu' },
+  { id: 'darPerda', nome: 'Dar falta como perda',
+    diz: 'encerra uma falta a apurar como caixa perdida, com o motivo' },
+  { id: 'verEnviado', nome: 'Ver o enviado antes de conferir',
+    diz: 'sem a marca, quem confere não vê na lista a carga da filial antes de contar' }
 ];
 
 /* A LISTA DA PESSOA. Antes da coluna existir (`Acoes` ausente), vale o que valia: as
@@ -2919,6 +2923,127 @@ function enviosCancelados(movimentos, locais, usuarios, agora) {
     ordem.push(por[k]);
   });
   return ordem;
+}
+
+/* ================= FALTA A APURAR (29/12/2026, a pedido) =================
+ * A filial sai devendo o que ENVIOU, a Matriz recebe o que CONTOU, e a diferença vira um
+ * movimento à parte para o local `APURAR` (ou dele, na sobra), com o motorista da carga. Saldo,
+ * extrato e acerto não precisaram de conta nova. `client_key` 'falta:<id>' amarra a linha à
+ * carga (e impede gravar duas); 'apurado:<id>' é o desfecho dela. */
+var LOCAL_APURAR = 'APURAR';
+
+function ehDeApuracao(m) { return /^(falta|apurado):/.test(String((m && m.ClientKey) || '')); }
+
+function linhaDeApuracao(base, extra) {
+  var l = {
+    Tipo: 'TRANSFERENCIA', Status: 'CONFIRMADO', Cancelado: false, Declaracao: false,
+    Teste: base.Teste === true, TipoCaixaID: base.TipoCaixaID, UsuarioID: base.UsuarioID,
+    Perfil: base.Perfil || '', Motorista: base.Motorista || '',
+    MotoristaNome: base.MotoristaNome || '', Veiculo: base.Veiculo || ''
+  };
+  Object.keys(extra).forEach(function (k) { l[k] = extra[k]; });
+  return l;
+}
+
+/* Depois da contagem: o que gravar (novas) e o que acertar (já existiam, de tentativa anterior). */
+function montarFaltas(movs, patches, p) {
+  var porId = {}, porChave = {};
+  movs.forEach(function (m) {
+    porId[String(m.ID)] = m;
+    if (m.ClientKey) porChave[String(m.ClientKey)] = m;
+  });
+  var agora = p.agora || new Date();
+  var base = (p.movimentosBase || movs).slice(), novas = [], acertos = [], falta = 0, sobra = 0, reg = '';
+  patches.forEach(function (x) {
+    var mov = porId[String(x.id)];
+    if (!mov || !ehEnvioDeFilial(mov, p.locais) || mov.Declaracao) return;
+    var dif = (Number(mov.Qtd) || 0) - (Number(x.patch.QtdConferida) || 0);
+    if (!dif) return;
+    if (dif > 0) falta += dif; else sobra -= dif;
+    var campos = { OrigemID: dif > 0 ? mov.OrigemID : LOCAL_APURAR,
+                   DestinoID: dif > 0 ? LOCAL_APURAR : mov.OrigemID, Qtd: Math.abs(dif),
+                   Diferenca: 'APURAR', DiferencaObs: String(p.obs || '').trim(),
+                   Cancelado: false, ChegadaConferidaEm: agora,
+                   ChegadaConferidaPor: String(p.usuarioId || '') || null };
+    var chave = 'falta:' + mov.ID;
+    if (porChave[chave]) { acertos.push({ id: porChave[chave].ID, patch: campos }); return; }
+    var id = novoId('M', base);
+    if (!reg) reg = 'R' + id.replace(/[^0-9]/g, '');
+    campos.ID = id; campos.ClientKey = chave; campos.Registro = reg;
+    campos.DataHora = agora; campos.DataRef = mov.DataRef;
+    campos.Obs = (dif > 0 ? 'Falta' : 'Sobra') + ' na carga ' + (mov.Registro || mov.ID);
+    var l = linhaDeApuracao(mov, campos);
+    novas.push(l); base.push(l);
+  });
+  return { novas: novas, acertos: acertos, falta: falta, sobra: sobra };
+}
+
+function faltasAbertas(movimentos, locais, tipos, usuarios) {
+  var mLocais = mapaNomes(locais), mTipos = mapaTipos(tipos), mUsers = mapaNomes(usuarios);
+  var porId = {};
+  movimentos.forEach(function (m) { porId[String(m.ID)] = m; });
+  return naoCancelados(movimentos).filter(function (m) {
+    return m.Diferenca === 'APURAR' && /^falta:/.test(String(m.ClientKey || '')) && !m.ExcluidoEm;
+  }).map(function (m) {
+    var carga = porId[String(m.ClientKey).slice(6)] || {};
+    var sobra = String(m.OrigemID) === LOCAL_APURAR;
+    var casa = sobra ? m.DestinoID : m.OrigemID;
+    return { id: m.ID, carga: carga.Registro || carga.ID || '', sobra: sobra, qtd: Number(m.Qtd),
+      caixa: nome(mTipos, m.TipoCaixaID), origemId: casa, origem: nome(mLocais, casa),
+      data: soData(m.DataRef), motorista: m.Motorista || '', veiculo: m.Veiculo || '',
+      enviadoPor: nome(mUsers, m.UsuarioID), contadoPor: nome(mUsers, m.ChegadaConferidaPor),
+      obs: m.DiferencaObs || '' };
+  });
+}
+
+/* O desfecho: 'achada' (entra na Matriz), 'perda' (sai da conta, com motivo) ou 'sobra' (a
+ * filial mandou a mais mesmo: debita dela). */
+function montarDesfecho(movimentos, p) {
+  var porId = {};
+  movimentos.forEach(function (m) { porId[String(m.ID)] = m; });
+  var mov = porId[String(p.id || '')];
+  if (!mov || mov.Diferenca !== 'APURAR' || mov.Cancelado || mov.ExcluidoEm) {
+    return { ok: false, erro: 'Essa falta já foi resolvida ou não existe mais.' };
+  }
+  var sobra = String(mov.OrigemID) === LOCAL_APURAR;
+  var obs = String(p.obs || '').trim();
+  if (sobra !== (p.desfecho === 'sobra') || ['achada', 'perda', 'sobra'].indexOf(p.desfecho) < 0) {
+    return { ok: false, erro: 'Desfecho inválido para este caso.' };
+  }
+  if (p.desfecho === 'perda' && !obs) return { ok: false, erro: 'Escreva o motivo da perda.' };
+  var carga = porId[String(mov.ClientKey || '').slice(6)];
+  if (p.desfecho === 'achada' && !carga) return { ok: false, erro: 'Não achei a carga de origem.' };
+  var agora = p.agora || new Date();
+  var id = novoId('M', p.movimentosBase || movimentos);
+  var extra = { ID: id, ClientKey: 'apurado:' + mov.ID, Registro: 'R' + id.replace(/[^0-9]/g, ''),
+    DataHora: agora, DataRef: data(iso(agora).slice(0, 10)),
+    ChegadaConferidaEm: agora, ChegadaConferidaPor: String(p.usuarioId || '') || null,
+    OrigemID: LOCAL_APURAR };
+  if (p.desfecho === 'achada') { extra.DestinoID = carga.DestinoID; extra.Obs = 'Caixa achada'; }
+  if (p.desfecho === 'perda') { extra.Tipo = 'PERDA'; extra.DestinoID = null; extra.Obs = 'Perda: ' + obs; }
+  if (p.desfecho === 'sobra') {
+    extra.OrigemID = mov.DestinoID; extra.DestinoID = LOCAL_APURAR; extra.Obs = 'Sobra confirmada';
+  }
+  extra.Qtd = Number(mov.Qtd);
+  return { ok: true, linha: linhaDeApuracao(mov, extra),
+    patch: { Diferenca: { achada: 'ACHADA', perda: 'PERDA', sobra: 'SOBRA' }[p.desfecho],
+             DiferencaDecididaEm: agora, DiferencaDecididaPor: String(p.usuarioId || '') || null,
+             DiferencaDecisaoObs: obs } };
+}
+
+/* SEM A MARCA, QUEM CONFERE NÃO VÊ A CARGA DA FILIAL NA LISTA ANTES DE CONTAR. Quem enviou, e
+ * quem envia por aquela filial, continua vendo. */
+function escondeEnvio(m, u, locais) {
+  return !!u && !ehAdministrador(u) && podeConferirChegada(u) && !podeAcao(u, 'verEnviado') &&
+    !m.Cancelado && !m.ChegadaConferidaEm && doFluxoNovo(m) && ehEnvioDeFilial(m, locais) &&
+    String(m.UsuarioID) !== String(u.ID) &&
+    (u.Saidas || []).map(String).indexOf(String(m.OrigemID)) < 0;
+}
+function semEnviosAConferir(dados, u, locais) {
+  var copia = {};
+  Object.keys(dados).forEach(function (k) { copia[k] = dados[k]; });
+  copia.movimentos = dados.movimentos.filter(function (m) { return !escondeEnvio(m, u, locais); });
+  return copia;
 }
 
 /* A CONTAGEM DA CHEGADA, LINHA A LINHA DE UMA CARGA.
@@ -5158,6 +5283,8 @@ module.exports = {
   podeConferirChegada: podeConferirChegada,
   ehEnvioDeFilial: ehEnvioDeFilial, barraRetorno: barraRetorno, situacaoDoEnvio: situacaoDoEnvio,
   enviosCancelados: enviosCancelados, RECEBIMENTO_DESDE: RECEBIMENTO_DESDE,
+  LOCAL_APURAR: LOCAL_APURAR, montarFaltas: montarFaltas, faltasAbertas: faltasAbertas,
+  montarDesfecho: montarDesfecho, escondeEnvio: escondeEnvio, semEnviosAConferir: semEnviosAConferir,
   inicioDasConferencias: inicioDasConferencias,
   ehMatriz: ehMatriz,
   podeDecidirDiferenca: podeDecidirDiferenca,

@@ -590,6 +590,20 @@ var MOV = {
   }
 };
 
+/* A linha de falta (e o desfecho dela) cai junto com a carga de origem cancelada ou excluída:
+   sem isto, cancelar a carga deixaria a falta cobrando caixa que não existe. A lista vem por
+   id, e a linha filha é sempre mais nova que a mãe. */
+function amarrarApuracao(movs) {
+  var porId = {};
+  movs.forEach(function (m) {
+    porId[String(m.ID)] = m;
+    var v = /^(?:falta|apurado):(.+)$/.exec(String(m.ClientKey || ''));
+    var mae = v && porId[v[1]];
+    if (mae && (mae.Cancelado || mae.ExcluidoEm)) m.Cancelado = true;
+  });
+  return movs;
+}
+
 /** Carrega tudo de uma vez — é o mesmo que o Apps Script fazia, e mantém a lógica igual. */
 async function carregarTudo() {
   var partes = await Promise.all([
@@ -610,7 +624,7 @@ async function carregarTudo() {
     locais: (partes[0] || []).map(LOCAL.de),
     tipos: (partes[1] || []).map(TIPO.de),
     usuarios: (partes[2] || []).map(USUARIO.de),
-    movimentos: (partes[3] || []).map(MOV.de),
+    movimentos: amarrarApuracao((partes[3] || []).map(MOV.de)),
     motoristas: (partes[5] || []).map(MOTORISTA.de),
     locaisPadrao: (partes[6] || []).map(LOCAL_PADRAO.de),
     pedidosSenha: (partes[7] || []).filter(function (r) { return r.atendido !== true; }),

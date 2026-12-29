@@ -2678,6 +2678,7 @@
       desenharFilaChegada();
       desenharDiferencas(r.diferencas || [], r.podeDecidir === true);
       desenharCanceladas(r.canceladas || []);
+      desenharFaltas(r.faltas || [], r.podeAchar === true, r.podePerder === true);
     }).catch(function(e){
       box.innerHTML = '<div class="aviso-box erro">'+Q.esc(e.message)+'</div>';
     });
@@ -2698,6 +2699,55 @@
         (c.motivo ? '. Motivo: '+Q.esc(c.motivo) : '')+'</div>';
     }).join('');
   }
+
+  /* FALTA A APURAR: o que a filial enviou e a Matriz não contou, na conta do motorista, até
+     ser achado ou dado como perda. */
+  var FALTAS = [];
+  function desenharFaltas(lista, achar, perder){
+    var ref = document.getElementById('enDiferencas');
+    if (!ref) return;
+    var el = document.getElementById('enFaltas');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'enFaltas';
+      ref.parentNode.insertBefore(el, ref);
+    }
+    FALTAS = lista;
+    el.innerHTML = !lista.length ? '' : '<h3>Falta a apurar ('+lista.length+')</h3>'+
+      lista.map(function(f, i){
+        var botoes = '';
+        if (f.sobra && achar) botoes = '<button class="btn sec" data-falta="'+i+'" data-desfecho="sobra">Confirmar sobra</button>';
+        if (!f.sobra && achar) botoes += '<button class="btn sec" data-falta="'+i+'" data-desfecho="achada">Caixa achada</button>';
+        if (!f.sobra && perder) botoes += '<button class="btn sec" data-falta="'+i+'" data-desfecho="perda">Dar como perda</button>';
+        return '<div class="aviso-box atencao"><b>'+(f.sobra ? 'Sobra' : 'Falta')+' de '+Q.num(f.qtd)+' '+Q.esc(f.caixa)+
+          '</b> · '+Q.esc(f.carga)+' · '+Q.dataBR(f.data)+' · '+Q.esc(f.origem)+
+          '<br>Motorista: '+Q.esc(f.motorista || '—')+(f.veiculo ? ' · '+Q.esc(f.veiculo) : '')+
+          '<br>Enviou: '+Q.esc(f.enviadoPor || '—')+' · contou: '+Q.esc(f.contadoPor || '—')+
+          (f.obs ? '<br>Obs: '+Q.esc(f.obs) : '')+
+          (botoes ? (perder || f.sobra ? '<input type="text" id="faltaObs_'+i+'" placeholder="Observação'+
+              (perder && !f.sobra ? ' (obrigatória na perda)' : '')+'" style="margin-top:6px">' : '')+
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+botoes+'</div>' : '')+
+          '</div>';
+      }).join('');
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-falta]');
+    if (!b) return;
+    var i = Number(b.getAttribute('data-falta')), f = FALTAS[i];
+    if (!f) return;
+    var desfecho = b.getAttribute('data-desfecho');
+    var obs = String((document.getElementById('faltaObs_'+i) || {}).value || '').trim();
+    if (desfecho === 'perda' && !obs) { Q.toast('Escreva o motivo da perda.', 'erro'); return; }
+    var pergunta = desfecho === 'perda' ? 'Dar '+Q.num(f.qtd)+' caixa(s) como perda?'
+      : desfecho === 'achada' ? 'As '+Q.num(f.qtd)+' caixa(s) entraram na Matriz?'
+      : 'A filial mandou '+Q.num(f.qtd)+' caixa(s) a mais?';
+    if (Q.precisaConfirmarCaixa(b, pergunta, 'Confirmar')) return;
+    b.disabled = true;
+    Q.enviar({ acao:'resolverFalta', id:f.id, desfecho:desfecho, obs:obs, usuarioId:Q.sessao().id })
+      .then(function(r){
+        if (!r.ok) throw new Error(r.erro);
+        Q.toast('Registrado.', 'ok'); carregarFilaChegada(); carregarPainel();
+      }).catch(function(err){ b.disabled = false; Q.toast(err.message, 'erro'); });
+  });
 
   /* AS DIFERENÇAS QUE ESPERAM A MATRIZ. Quem decide tem os dois botões; a filial só vê que
      a carga dela ainda conta pela quantidade enviada. */
@@ -3088,7 +3138,8 @@
           Q.num(r.conferido)+' caixa(s)'+
           (r.divergencia ? ', com diferen\u00e7a de '+Q.num(Math.abs(r.divergencia))+
              (c.cega ? ' (enviado '+Q.num(r.declarado)+')' : '') : '')+
-          '.' + (r.pendente ? ' O saldo segue pela quantidade enviada até a Matriz decidir.' : '') +
+          '.' + (r.falta ? ' Falta de '+Q.num(r.falta)+' registrada para apurar.' : '') +
+          (r.sobra ? ' Sobra de '+Q.num(r.sobra)+' registrada para apurar.' : '') + (r.pendente ? ' O saldo segue pela quantidade enviada até a Matriz decidir.' : '') +
           '</div>';
         Q.toast('Confer\u00eancia registrada!','ok');
         carregarFilaChegada();

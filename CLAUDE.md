@@ -1929,5 +1929,16 @@ esperando conferência, o **Retorno** dela é recusado (`L.barraRetorno`); ADMIN
 Carga conferida (qualquer uma) só se corrige, cancela ou exclui com a marca **alterarRecebida**
 (dentro de `barraUnidade`). Marcas novas valem de `RECEBIMENTO_DESDE` (29/12/2026) em diante.
 **Contagem cega só na tela de Entrada**: a quantidade aparece em Lançamentos para quem vê a filial.
-**Pendente (parte 2, aprovada):** *Falta a apurar* — filial debita o enviado, Matriz credita o contado,
-a diferença fica com o motorista até "caixa achada" ou "perda". Hoje a falta **fica na filial**.
+
+## Falta a apurar (29/12/2026, a pedido)
+
+No envio de filial, diferença entre enviado e contado vira linha própria para o local **`APURAR`**
+(tipo `APURAR`, inativo, migração `2026-12-29-local-falta-a-apurar`): filial debita o enviado,
+Matriz credita o contado, com motorista, quem enviou e quem contou. Na sobra o sentido inverte e
+não abate falta de outra carga. Fica no alto da **Entrada**: *Caixa achada* (vai à Matriz; quem
+contou não confirma a própria), *Dar como perda* (marca **darPerda**, motivo obrigatório, vira
+PERDA) e *Confirmar sobra*. `client_key` `falta:<id>` / `apurado:<id>` amarra à carga: cancelar ou
+excluir a carga derruba as duas (`amarrarApuracao`, em `_supabase.js`).
+**Marca verEnviado** (desmarcada por padrão): sem ela, quem confere não vê a carga da filial em
+Lançamentos/Movimentos/extrato antes de contar, nem o número viaja na Entrada. Os **saldos** ainda
+mudam no envio, então quem vê o painel consegue deduzir a quantidade.
