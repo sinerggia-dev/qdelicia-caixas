@@ -5261,3 +5261,18 @@ tr.lin-item > td:first-child{padding-left:30px;
 .pu-fx__nota.t-verm{color:var(--vermelho)}
 .pu-fx .pu-ac__linha{grid-template-columns:minmax(0,1fr) 62px 62px 70px;gap:6px;padding:8px 14px}
 .pu-fx .pu-ac--3 .pu-ac__linha{grid-template-columns:minmax(0,1fr) 72px 72px}
+
+/* A lista com busca que abre no lugar da lista de fábrica do <select>. */
+.bl{position:fixed;inset:0;z-index:1000}
+.bl__cx{position:fixed;display:flex;flex-direction:column;background:var(--surface);color:var(--txt);border:1px solid var(--linha);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.25);overflow:hidden}
+.bl__topo{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--linha)}
+.bl__topo input.bl__q{flex:1;min-width:0;margin:0;min-height:44px;padding:8px 12px;font-size:16px}
+.bl__x{min-width:44px;border:1px solid var(--linha);border-radius:10px;background:var(--campo);color:var(--txt);cursor:pointer}
+.bl__lista{overflow:auto;overscroll-behavior:contain;min-height:0}
+.bl__item{display:block;width:100%;min-height:44px;padding:10px 14px;text-align:left;border:0;background:none;color:var(--txt);cursor:pointer}
+.bl__item.atual{font-weight:700}
+.bl__item.marcado,.bl__item:hover{background:var(--surface-2)}
+.bl__grupo{padding:10px 14px 4px;font-size:13px;font-weight:700;color:var(--txt2)}
+.bl__vazio{padding:12px 14px;color:var(--txt2)}
+.bl--folha{background:rgba(0,0,0,.4)}
+.bl--folha .bl__cx{left:8px;right:8px;top:8px;max-height:calc(100dvh - 16px)}

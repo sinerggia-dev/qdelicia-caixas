@@ -1896,3 +1896,11 @@ eles, nem na Entrada. Corrigido junto: usuário novo com `__EU__` falhava com "R
 Com um só destino possível, ele sai da lista de origem do Retorno, para qualquer perfil
 (`tirarDestinoDaOrigem`, depois de montar o destino). Antes, quem era só de filial mas tinha a Matriz
 em *Saída* via "Filial Ceasa" como origem e destino. Só na tela.
+
+## Busca nas listas de seleção do app de campo (29/12/2026, a pedido)
+
+`Q.buscaNasListas()` (app.js, chamada só pelo `index.html`): todo `<select>` com 6 opções ou mais abre
+uma lista com campo de busca (sem acento, várias palavras; vale o nome do grupo). O `<select>` continua
+sendo o campo — escolher grava o valor e dispara `input`/`change` —, então campo novo ganha a busca
+sozinho. "Outra placa — digitar" não some com a busca. No celular o teclado só sobe ao tocar na busca.
+Só na tela; o painel (`admin.html`) não usa.

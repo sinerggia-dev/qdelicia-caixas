@@ -3515,6 +3515,150 @@
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
 
+  /* ---------- busca nas listas de seleção ----------
+     O <select> CONTINUA SENDO O CAMPO: quem monta as opções, limpa, marca obrigatório e lê o
+     valor não muda nada. Só a lista de fábrica é trocada por uma com campo de busca, lida das
+     próprias opções na hora de abrir; escolher grava o valor e dispara input e change.
+     Vale a partir de 6 opções: com menos, o teclado do celular subiria para escolher entre duas. */
+  var BUSCA_MINIMO = 6;
+  function buscaNasListas() {
+    var aberta = null;
+    function semAcento(t) {
+      return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+    function cabe(sel) {
+      if (!sel || sel.tagName !== 'SELECT' || sel.multiple || sel.disabled) return false;
+      return Array.prototype.filter.call(sel.options, function (o) { return o.value !== ''; }).length >= BUSCA_MINIMO;
+    }
+    function fechar(devolver) {
+      if (!aberta) return;
+      var sel = aberta.sel;
+      aberta.raiz.remove(); aberta = null;
+      if (devolver) sel.focus({ preventScroll: true });
+    }
+    function abrir(sel, inicial) {
+      fechar(false);
+      var dedo = window.matchMedia('(pointer:coarse)').matches;
+      var rot = sel.id && document.querySelector('label[for="' + sel.id + '"]');
+      if (!rot) rot = sel.parentNode.querySelector('label');
+      var nome = rot ? rot.textContent.replace(/\*/g, '').trim() : 'opção';
+      var raiz = document.createElement('div');
+      raiz.className = 'bl';
+      raiz.innerHTML = '<div class="bl__cx" role="dialog">' +
+        '<div class="bl__topo"><input type="search" class="bl__q" autocomplete="off" spellcheck="false">' +
+        '<button type="button" class="bl__x" aria-label="Fechar">✕</button></div>' +
+        '<div class="bl__lista" role="listbox"></div></div>';
+      var cx = raiz.firstChild, q = raiz.querySelector('.bl__q'), lista = raiz.querySelector('.bl__lista');
+      q.placeholder = 'Buscar ' + nome.toLowerCase() + '…';
+      q.setAttribute('aria-label', q.placeholder);
+      var marcado = 0, itens = [];
+      function escolher(o) {
+        var mudou = sel.value !== o.value;
+        sel.value = o.value;
+        fechar(true);
+        if (mudou) {
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      function marcar(i) {
+        if (!itens.length) return;
+        marcado = Math.max(0, Math.min(itens.length - 1, i));
+        itens.forEach(function (x, n) { x.el.classList.toggle('marcado', n === marcado); });
+        itens[marcado].el.scrollIntoView({ block: 'nearest' });
+      }
+      function pintar() {
+        var termos = semAcento(q.value).split(/\s+/).filter(Boolean);
+        lista.innerHTML = ''; itens = [];
+        var grupoPosto = null, atual = -1;
+        Array.prototype.forEach.call(sel.options, function (o) {
+          var g = o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '';
+          var alvo = semAcento(o.textContent + ' ' + g);
+          /* "Outra placa — digitar" é a saída de quem não achou: não some com a busca. */
+          var fixa = o.value === '__outra';
+          if (termos.length && o.value === '') return;
+          if (!fixa && !termos.every(function (t) { return alvo.indexOf(t) >= 0; })) return;
+          if (o.disabled) return;
+          if (g && g !== grupoPosto) {
+            var h = document.createElement('div'); h.className = 'bl__grupo'; h.textContent = g; lista.appendChild(h);
+          }
+          grupoPosto = g;
+          var b = document.createElement('button');
+          b.type = 'button'; b.tabIndex = -1; b.setAttribute('role', 'option');
+          b.className = 'bl__item' + (o.selected ? ' atual' : '');
+          b.setAttribute('aria-selected', o.selected ? 'true' : 'false');
+          b.textContent = o.textContent;
+          b.addEventListener('click', function () { escolher(o); });
+          if (o.selected) atual = itens.length;
+          itens.push({ el: b, op: o });
+          lista.appendChild(b);
+        });
+        var achou = itens.some(function (x) { return x.op.value !== '__outra' && x.op.value !== ''; });
+        if (termos.length && !achou) {
+          var v = document.createElement('div'); v.className = 'bl__vazio';
+          v.textContent = 'Nada encontrado com "' + q.value.trim() + '".'; lista.insertBefore(v, lista.firstChild);
+        }
+        marcar(termos.length ? 0 : Math.max(0, atual));
+      }
+      /* O que se digita na busca é só da lista: não sobe para os formulários da página. */
+      q.addEventListener('input', function (e) { e.stopPropagation(); pintar(); });
+      q.addEventListener('change', function (e) { e.stopPropagation(); });
+      cx.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); marcar(marcado + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(marcado - 1); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (itens[marcado]) escolher(itens[marcado].op); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(true); }
+        else if (e.key === 'Tab') { fechar(true); }
+      });
+      raiz.querySelector('.bl__x').addEventListener('click', function () { fechar(true); });
+      raiz.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === raiz) fechar(false); });
+      document.body.appendChild(raiz);
+      aberta = { raiz: raiz, cx: cx, sel: sel };
+      /* Tela larga: a lista nasce colada no campo. Tela estreita: folha no alto, para o teclado
+         não cobrir as opções. */
+      if (window.innerWidth >= 700) {
+        var r = sel.getBoundingClientRect();
+        var larg = Math.max(r.width, 300), abaixo = window.innerHeight - r.bottom - 12, acima = r.top - 12;
+        var sobe = abaixo < 260 && acima > abaixo;
+        cx.style.width = larg + 'px';
+        cx.style.left = Math.max(8, Math.min(r.left, window.innerWidth - larg - 8)) + 'px';
+        cx.style.maxHeight = Math.min(420, sobe ? acima : abaixo) + 'px';
+        if (sobe) cx.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+        else cx.style.top = (r.bottom + 4) + 'px';
+      } else raiz.classList.add('bl--folha');
+      if (inicial) q.value = inicial;
+      pintar();
+      /* No dedo o teclado só sobe se a pessoa tocar na busca: a lista inteira fica à vista. */
+      if (!dedo) q.focus({ preventScroll: true });
+    }
+    document.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || !cabe(e.target)) return;
+      e.preventDefault(); abrir(e.target);
+    }, true);
+    var toque = null;
+    document.addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; toque = { x: t.clientX, y: t.clientY };
+    }, { passive: true, capture: true });
+    /* Só o TOQUE abre; arrastar o dedo em cima do campo continua rolando a página. */
+    document.addEventListener('touchend', function (e) {
+      if (!toque || !cabe(e.target)) return;
+      var t = e.changedTouches[0];
+      if (Math.abs(t.clientX - toque.x) > 10 || Math.abs(t.clientY - toque.y) > 10) return;
+      e.preventDefault(); abrir(e.target);
+    }, { passive: false, capture: true });
+    document.addEventListener('keydown', function (e) {
+      if (aberta || !cabe(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      var letra = e.key.length === 1 && e.key !== ' ';
+      if (letra || e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); abrir(e.target, letra ? e.key : '');
+      }
+    }, true);
+    window.addEventListener('scroll', function (e) {
+      if (!aberta || aberta.raiz.classList.contains('bl--folha')) return;
+      if (!aberta.raiz.contains(e.target)) fechar(false);
+    }, true);
+  }
+
   window.addEventListener('online', function () { atualizarBadge(); sincronizar().then(function (n) { if (n) toast(n + ' lançamento(s) enviado(s) da fila.', 'ok'); }); });
   window.addEventListener('offline', atualizarBadge);
   document.addEventListener('DOMContentLoaded', function () {
@@ -3778,7 +3922,7 @@
     ondeEstou: ondeEstou, nomeDoLugar: nomeDoLugar,
     saudacaoDe: saudacaoDe, pintarSaudacao: pintarSaudacao,
     horaBR: horaBR, dataDoCarimboBR: dataDoCarimboBR, dataHoraBR: dataHoraBR,
-    toast: toast, abas: abas, gaveta: gaveta, fecharGaveta: fecharGaveta,
+    buscaNasListas: buscaNasListas, toast: toast, abas: abas, gaveta: gaveta, fecharGaveta: fecharGaveta,
     portaUnica: portaUnica, destinoDa: destinoDa, podePainel: podePainel,
     conferirSenha: conferirSenha,
     aplicarTema: aplicarTema, aplicarFundo: aplicarFundo, ajustarEsquemaNativo: ajustarEsquemaNativo, datasVisiveis: datasVisiveis, avisoDeTeto: avisoDeTeto,
