@@ -17803,6 +17803,13 @@
       nota.textContent = falta.length
         ? 'Ficaram de fora por não terem unidade no cadastro: '+falta.join(', ')+'.' : '';
     }
+    /* O botão clicado fica cheio e com ✓: sem isso não se sabe qual unidade foi aplicada. */
+    document.querySelectorAll('[data-vincular]').forEach(function(x){
+      var este = x.getAttribute('data-vincular') === String(alvo);
+      x.classList.toggle('un-toda', este);
+      x.setAttribute('aria-pressed', este ? 'true' : 'false');
+      x.textContent = (este ? '✓ ' : '') + x.textContent.replace(/^✓ /, '');
+    });
     Q.toast('Marcado pela '+nome+'. Confira e salve.','ok');
   }
   function ligarBotoesDeVinculo(){
@@ -19135,7 +19142,22 @@
       if (String(reg.Perfil).toUpperCase() === 'ADMIN' && !reg.Email && !reg.Usuario) {
         return Q.toast('Admin entra no painel por e-mail ou usuário: preencha um dos dois.','erro');
       }
-      salvar('salvarUsuario', reg, this);
+      /* Quem já existe é salvo SEM FECHAR, para ajustar bloco por bloco. Cadastro novo
+         fecha: aberto e ainda sem id, o segundo Salvar criaria outra pessoa. */
+      salvar('salvarUsuario', reg, this, !u.ID ? null : function(){
+        /* A senha já foi; deixada no campo, o próximo Salvar a mandaria de novo como
+           provisória. */
+        if (reg.Senha) TEM_SENHA_PAINEL = u.TemSenha = true;
+        if (reg.PIN) u.TemPin = true;
+        ['fPin','fSenha'].forEach(function(id){
+          var c = document.getElementById(id); if (c) c.value = '';
+        });
+        /* Foto nova vira o endereço gravado, senão cada Salvar subiria outra cópia. */
+        var gravado = EQUIPE.filter(function(x){ return String(x.ID) === String(u.ID); })[0];
+        var foto = document.getElementById('fFoto');
+        if (gravado && foto && /^data:/.test(foto.value)) foto.value = gravado.Foto || '';
+        ajustarPainel();
+      });
     });
   }
   /* O CAMPO DE FOTO. Escolher o arquivo já mostra o rosto ali, antes de salvar: sem
@@ -19204,15 +19226,21 @@
     });
   }
 
-  function salvar(acao, registro, btn){
+  function salvar(acao, registro, btn, ficarAberto){
     btn.disabled = true; btn.textContent = 'Salvando…';
     Q.post({acao:acao, registro:registro}).then(function(r){
       if (!r.ok) throw new Error(r.erro);
-      Q.toast('Salvo!','ok'); fecharModal();
+      Q.toast('Salvo!','ok');
+      if (!ficarAberto) fecharModal();
       // Duas fontes, as duas precisam vir de novo: locais e tipos estão em DADOS; usuários,
       // motoristas e locais padrão vêm da rota `equipe`. Atualizar só a primeira deixava a
       // tela mostrando o valor antigo até alguém recarregar a página.
-      return Promise.all([recarregarCadastros(), carregarEquipe()]);
+      return Promise.all([recarregarCadastros(), carregarEquipe()]).then(function(){
+        if (!ficarAberto) return;
+        ficarAberto();
+        btn.disabled = false; btn.textContent = '✓ Salvo';
+        setTimeout(function(){ btn.textContent = 'Salvar'; }, 2500);
+      });
     }).catch(function(e){ btn.disabled=false; btn.textContent='Salvar'; Q.toast(e.message,'erro'); });
   }
 
