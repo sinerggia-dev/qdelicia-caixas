@@ -673,8 +673,8 @@ async function main() {
   ok(La.acoesDe({ Acoes: [], PodeCorrigir: true }).length === 0,
     'e com a lista, ela manda — vazia e vazia, mesmo com a marca antiga ligada');
   ok(La.ACOES_LANCAMENTO.map((a) => a.id).join() ===
-     'corrigir,corrigirCarga,restaurar,cancelar,excluir,apagarFiltro,excluirCadastro,documento,backup',
-    'sao as nove acoes, na ordem do cadastro (backup entrou em 03/12/2026)');
+     'corrigir,corrigirCarga,restaurar,cancelar,excluir,apagarFiltro,excluirCadastro,documento,backup,alterarRecebida',
+    'sao as dez acoes, na ordem do cadastro (alterar carga recebida entrou em 29/12/2026)');
   const idx = require('fs').readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   const comSenhaR = (idx.match(/conferirSenhaDe\('(\w+)'/g) || []).map((x) => x.split("'")[1]);
   const semMarcaNaRota = comSenhaR.filter((id) => !new RegExp("barraAcao\\([^)]*'" + id + "'\\)").test(idx));
@@ -3732,7 +3732,7 @@ console.log('\n== painel restrito: so os proprios lancamentos ==');
        Natal, Caruaru e Recife ali, com a permissao marcada.
        A CONTA E ESCRITA DE PROPOSITO: ela e' o tropeco que obriga quem acrescenta uma
        rota de listagem a lembrar do recorte. */
-    ok((rotaU.match(/L\.recorteLancamentos\(/g) || []).length === 9,
+    ok((rotaU.match(/L\.recorteLancamentos\(/g) || []).length === 10, // + cargas canceladas na Entrada
       'as rotas que listam lan\u00e7amento chamam `recorteLancamentos` \u2014 a pe\u00e7a existiria ' +
       'e nada chegaria nela, e a filial seguiria vendo a opera\u00e7\u00e3o inteira',
       (rotaU.match(/L\.recorteLancamentos\(/g) || []).length);

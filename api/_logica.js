@@ -1631,7 +1631,11 @@ var ACOES_LANCAMENTO = [
   /* O BACKUP (03/12/2026, a pedido): o arquivo com TODAS as tabelas, inclusive nomes,
      telefones e o hash das senhas. Nasce desmarcado para todo mundo; o ADMIN pode sempre. */
   { id: 'backup', nome: 'Baixar backup',
-    diz: 'o arquivo com todos os dados do sistema' }
+    diz: 'o arquivo com todos os dados do sistema' },
+  /* CARGA JÁ RECEBIDA (29/12/2026, a pedido): depois da conferência na chegada, só quem tem
+     esta marca (e o ADMIN) corrige, cancela ou exclui. Nasce desmarcada para todos. */
+  { id: 'alterarRecebida', nome: 'Alterar carga já recebida',
+    diz: 'corrigir, cancelar ou excluir depois que quem recebeu conferiu' }
 ];
 
 /* A LISTA DA PESSOA. Antes da coluna existir (`Acoes` ausente), vale o que valia: as
@@ -1673,6 +1677,10 @@ function barraAcao(usuarios, quem, id) {
 function barraUnidade(dados, mov, quem) {
   var eu = acharUsuario(dados.usuarios, quem);
   if (!mov || !eu || ehAdministrador(eu)) return null;
+  if (mov.ChegadaConferidaEm && !podeAcao(eu, 'alterarRecebida')) {
+    return { ok: false, semPermissao: true,
+      erro: 'Esta carga já foi recebida e conferida. Só o gestor autorizado altera.' };
+  }
   var porId = {};
   (dados.locais || []).forEach(function (l) { porId[String(l.ID)] = l; });
   function matriz(id) {
@@ -2838,11 +2846,14 @@ function aConferirNaChegada(movimentos, locais, tipos, usuarios, p) {
            esta' na doca: uma carga de ontem lancada agora chegou antes de existir no
            sistema. `iso` ja' carrega a hora; quem a corta e' o `soData`. */
         lancadoEm: iso(m.DataHora),
-        declarado: 0, linhas: []
+        declarado: 0, linhas: [],
+        cega: ehEnvioDeFilial(m, locais)
       };
       ordem.push(reg);
     }
     var carga = porReg[reg];
+    var alt = ultimaAlteracao(m, mUsers);
+    if (alt && alt.por) carga.alteradaPor = alt.por;
     var q = Number(m.Qtd) || 0;
     carga.declarado += q;
     carga.linhas.push({ id: m.ID, caixa: nome(mTipos, m.TipoCaixaID),
@@ -2855,6 +2866,59 @@ function aConferirNaChegada(movimentos, locais, tipos, usuarios, p) {
   return ordem.map(function (r) { return porReg[r]; }).sort(function (a, b) {
     return a.dataRef < b.dataRef ? -1 : (a.dataRef > b.dataRef ? 1 : 0);
   });
+}
+
+/* ENVIO DE FILIAL À MATRIZ (29/12/2026, a pedido): a perna que ganhou contagem sem ver o
+   enviado, situação em Lançamentos e a trava do Retorno. As marcas valem a partir de
+   RECEBIMENTO_DESDE: carga antiga sem conferência não passa a travar nem a esperar. */
+var RECEBIMENTO_DESDE = new Date('2026-12-29T00:00:00-03:00').getTime();
+function ehEnvioDeFilial(m, locais) {
+  return !!m && ['DEVOLUCAO', 'AJUSTE', 'PERDA'].indexOf(m.Tipo) < 0 &&
+    String(tipoDoLocal(locais, m.OrigemID)).toUpperCase() === 'FILIAL' &&
+    !ehMatriz(locais, m.OrigemID) && ehMatriz(locais, m.DestinoID);
+}
+function doFluxoNovo(m) {
+  return !!m.DataHora && new Date(m.DataHora).getTime() >= RECEBIMENTO_DESDE;
+}
+/* Enquanto há envio da filial esperando conferência, o RETORNO dela não entra: as mesmas
+   caixas sairiam duas vezes. Só 7 dias, para carga esquecida não travar para sempre. */
+function barraRetorno(p, movimentos, locais, quem, agora) {
+  if (String(p.tipo || '').toUpperCase() !== 'DEVOLUCAO') return null;
+  if (quem && (ehAdministrador(quem) || podeAcao(quem, 'alterarRecebida'))) return null;
+  var desde = (agora || new Date()).getTime() - 7 * 864e5;
+  var m = naoCancelados(movimentos).filter(function (x) {
+    return !x.Teste && !x.Declaracao && !x.ChegadaConferidaEm && doFluxoNovo(x) &&
+      new Date(x.DataHora).getTime() >= desde &&
+      String(x.OrigemID) === String(p.origemId) && String(x.DestinoID) === String(p.destinoId) &&
+      ehEnvioDeFilial(x, locais);
+  })[0];
+  if (!m) return null;
+  return { ok: false, retornoBloqueado: true,
+    erro: 'Retorno bloqueado: a carga ' + (m.Registro || m.ID) + (m.Motorista ? ' (' + m.Motorista + ')' : '') +
+      ' desta filial está esperando conferência. Confira na Entrada, para as caixas não contarem ' +
+      'duas vezes. Se for outra carga, a filial lança ou o gestor libera.' };
+}
+/* Onde está o envio, para quem mandou: 'aguardando', 'recebida', 'falta' ou 'sobra'. */
+function situacaoDoEnvio(m, locais) {
+  if (!ehEnvioDeFilial(m, locais) || m.Cancelado || m.ExcluidoEm || m.Declaracao) return '';
+  if (!m.ChegadaConferidaEm) return doFluxoNovo(m) ? 'aguardando' : '';
+  var c = efetiva(m), q = Number(m.Qtd) || 0;
+  return c < q ? 'falta' : (c > q ? 'sobra' : 'recebida');
+}
+/* Cargas de filial canceladas há pouco: o conferente precisa saber se as caixas chegarem. */
+function enviosCancelados(movimentos, locais, usuarios, agora) {
+  var desde = (agora || new Date()).getTime() - 2 * 864e5;
+  var mLocais = mapaNomes(locais), por = {}, ordem = [];
+  movimentos.forEach(function (m) {
+    if (!m.Cancelado || m.ExcluidoEm || m.Teste || m.Declaracao || m.ChegadaConferidaEm) return;
+    if (!doFluxoNovo(m) || new Date(m.DataHora).getTime() < desde || !ehEnvioDeFilial(m, locais)) return;
+    var k = m.Registro || m.ID;
+    if (por[k]) return;
+    por[k] = { registro: k, origem: nome(mLocais, m.OrigemID), motorista: m.Motorista || '',
+               veiculo: m.Veiculo || '', motivo: m.MotivoCancel || '' };
+    ordem.push(por[k]);
+  });
+  return ordem;
 }
 
 /* A CONTAGEM DA CHEGADA, LINHA A LINHA DE UMA CARGA.
@@ -2884,7 +2948,9 @@ function montarConferenciaChegada(movs, contagens, p) {
     /* CONTAGEM DIFERENTE FORA DA MATRIZ NÃO MEXE NO SALDO (23/12/2026, a pedido): vale a
        quantidade enviada até a Matriz decidir. Senão quem confere reduz a própria dívida.
        Na chegada à Matriz a contagem dela vale na hora. */
-    if (p.locais && r.divergencia) {
+    /* No envio de filial a contagem é cega: exigir observação só quando não bate
+       contaria ao conferente o número que ele não deve ver. */
+    if (p.locais && r.divergencia && !ehEnvioDeFilial(mov, p.locais)) {
       if (!obs) { erro = 'A contagem não bate com o declarado: escreva a observação.'; return; }
       if (!ehMatriz(p.locais, mov.DestinoID)) {
         pendentes++;
@@ -3836,7 +3902,8 @@ function rotuloCiclo(m, e) {
 var CAMPOS_LEVES = ['id', 'registro', 'lote', 'dataRef', 'dataHora', 'teste', 'declaracao',
   'tipo', 'origem', 'destino', 'origemId', 'destinoId', 'rota', 'motorista', 'motoristaNome',
   'veiculo', 'tipoCaixa', 'tipoCaixaId', 'usuario', 'usuarioId', 'qtd', 'qtdEfetiva',
-  'romaneio', 'situacao', 'obs', 'cancelado'];
+  'romaneio', 'situacao', 'obs', 'cancelado', 'chegada',
+  'chegadaPor', 'chegadaEm'];
 function movimentoLeve(m) {
   var o = {};
   CAMPOS_LEVES.forEach(function (k) { if (m[k] !== undefined) o[k] = m[k]; });
@@ -4056,6 +4123,9 @@ function listaMovimentos(movimentos, locais, tipos, usuarios, p, cad) {
       declaracao: ehDeclaracao(m),
       situacao: rotuloCiclo(m, ciclo[m.ID]),
       devolvido: ciclo[m.ID] ? ciclo[m.ID].devolvido : null,
+      chegada: situacaoDoEnvio(m, locais),
+      chegadaPor: m.ChegadaConferidaEm ? nome(mUsers, m.ChegadaConferidaPor) : '',
+      chegadaEm: m.ChegadaConferidaEm ? new Date(m.ChegadaConferidaEm).toISOString() : '',
       /* A PLACA VIAJA JUNTO com o motorista, e pelo mesmo motivo: o movimento guarda
          o TEXTO dela, e nao o id do cadastro — repintar ou apagar um veiculo nao pode
          reescrever o que ja saiu do galpao. Ela era gravada e nao chegava a tela:
@@ -5086,6 +5156,8 @@ module.exports = {
   fluxoPorOrigem: fluxoPorOrigem, fluxoPorPessoa: fluxoPorPessoa,
   cicloDaCarga: cicloDaCarga, rotuloCiclo: rotuloCiclo,
   podeConferirChegada: podeConferirChegada,
+  ehEnvioDeFilial: ehEnvioDeFilial, barraRetorno: barraRetorno, situacaoDoEnvio: situacaoDoEnvio,
+  enviosCancelados: enviosCancelados, RECEBIMENTO_DESDE: RECEBIMENTO_DESDE,
   inicioDasConferencias: inicioDasConferencias,
   ehMatriz: ehMatriz,
   podeDecidirDiferenca: podeDecidirDiferenca,

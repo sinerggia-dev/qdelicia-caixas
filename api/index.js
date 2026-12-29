@@ -211,7 +211,12 @@ async function rotaGet(p) {
                    L.recorteLancamentos(d, d.usuarios, p.quem),
                    L.acharUsuario(d.usuarios, p.quem)).movimentos,
                  d.locais, d.tipos, d.usuarios,
-                 Object.assign({}, p, { inicio: inicio })) };
+                 Object.assign({}, p, { inicio: inicio })),
+               canceladas: L.enviosCancelados(
+                 L.recorteBases(
+                   L.recorteLancamentos(d, d.usuarios, p.quem),
+                   L.acharUsuario(d.usuarios, p.quem)).movimentos,
+                 d.locais, d.usuarios) };
     /* Falha fechada: sem a marca, lista vazia. Calculado sobre o livro dela INTEIRO (o par pode
        ter sido lançado por quem ela não vê), recortado pelas unidades que ela vê. */
     case 'suspeitos':
@@ -588,6 +593,15 @@ async function gravarMovimento(p) {
      cache e fila offline mandando a rota. O perfil vem do CADASTRO, não do pedido. */
   L.trocarRotaPelaFilial(p, quem && quem.Perfil, d.locais);
 
+  /* Retorno de filial com envio dela esperando conferência: ver `L.barraRetorno`. Reenvio da
+     fila (chave já gravada) passa, senão o que já entrou voltaria como erro. */
+  var reenvio = !!p.clientKey && Object.keys(existentes).some(function (k) {
+    return k.indexOf(String(p.clientKey)) === 0; });
+  if (base === 'producao' && !p.teste && !reenvio) {
+    var travado = L.barraRetorno(p, d.movimentos, d.locais, quem, agora);
+    if (travado) return travado;
+  }
+
   var op = L.operacaoDoTipo(p.tipo);
   if (quem && !L.podeOperacao(quem, op)) {
     return { ok: false, erro: 'Este usuário não está habilitado a lançar ' +
@@ -700,7 +714,8 @@ async function gravarMovimento(p) {
       throw e;
     }
   }
-  return { ok: true, criados: criados, status: r.status };
+  return { ok: true, criados: criados, status: r.status,
+           registro: (r.linhas[0] && r.linhas[0].Registro) || '' };
 }
 
 /**

@@ -1919,3 +1919,15 @@ Os botões *marcar por unidade* (usuários, motoristas, veículos) mostram o est
 pontilhados com "n de m" = parte (`pintarBotoesDeUnidade`, 29/12/2026, a pedido).
 
 Nos **usuários** (*De quem ela vê*), o botão marca só quem é exclusivamente daquela unidade (29/12/2026, a pedido); quem atende várias fica nos grupos do fim da lista e se marca à mão. Motoristas e veículos não mudam.
+
+## Envio da filial à Matriz: contagem sem ver o enviado e trava (29/12/2026, a pedido)
+
+`L.ehEnvioDeFilial`: Saída/Transferência de filial para a Matriz. Na Entrada o campo nasce **vazio**
+e sem o número enviado; observação é opcional; o enviado aparece depois de gravar. Em *Lançamentos*,
+quem mandou vê *Aguardando a Matriz* / *Recebida* / *Recebida com falta*. Com envio da filial (7 dias)
+esperando conferência, o **Retorno** dela é recusado (`L.barraRetorno`); ADMIN e a marca liberam.
+Carga conferida (qualquer uma) só se corrige, cancela ou exclui com a marca **alterarRecebida**
+(dentro de `barraUnidade`). Marcas novas valem de `RECEBIMENTO_DESDE` (29/12/2026) em diante.
+**Contagem cega só na tela de Entrada**: a quantidade aparece em Lançamentos para quem vê a filial.
+**Pendente (parte 2, aprovada):** *Falta a apurar* — filial debita o enviado, Matriz credita o contado,
+a diferença fica com o motorista até "caixa achada" ou "perda". Hoje a falta **fica na filial**.

@@ -2538,7 +2538,8 @@
     }).then(function(r){
       btn.disabled = false; btn.textContent = rotuloDaSaida();
       var av = Q.textoDoEnvio(r, total, (devolvendo ? '✓ Devolução de <b>' : '✓ Saída de <b>')+total+' caixa(s)</b> registrada.');
-      document.getElementById('sdAviso').innerHTML = '<div class="aviso-box '+av.classe+'">'+av.html+'</div>';
+      document.getElementById('sdAviso').innerHTML = '<div class="aviso-box '+av.classe+'">'+av.html+
+        (r.registro ? '<div style="font-size:26px;font-weight:700">'+Q.esc(r.registro)+'</div>' : '')+'</div>';
       Q.toast(av.toast || devolvendo ? 'Devolução registrada!' : 'Saída registrada!', r.naoGravado ? 'erro' : 'ok');
       limparSaida(true);
       SALDO_FRESCO = false;            // o saldo de antes já não vale
@@ -2676,9 +2677,26 @@
       montarOrigensDaFila();
       desenharFilaChegada();
       desenharDiferencas(r.diferencas || [], r.podeDecidir === true);
+      desenharCanceladas(r.canceladas || []);
     }).catch(function(e){
       box.innerHTML = '<div class="aviso-box erro">'+Q.esc(e.message)+'</div>';
     });
+  }
+
+  /* ENVIO CANCELADO ANTES DE CHEGAR: se as caixas aparecerem, o conferente precisa saber. */
+  function desenharCanceladas(lista){
+    var ref = document.getElementById('enDiferencas');
+    if (!ref) return;
+    var el = document.getElementById('enCanceladas');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'enCanceladas';
+      ref.parentNode.insertBefore(el, ref);
+    }
+    el.innerHTML = lista.map(function(c){
+      return '<div class="aviso-box atencao">Carga '+Q.esc(c.registro)+' cancelada · '+Q.esc(c.origem)+
+        (c.motorista ? ' · '+Q.esc(c.motorista) : '')+(c.veiculo ? ' · '+Q.esc(c.veiculo) : '')+
+        (c.motivo ? '. Motivo: '+Q.esc(c.motivo) : '')+'</div>';
+    }).join('');
   }
 
   /* AS DIFERENÇAS QUE ESPERAM A MATRIZ. Quem decide tem os dois botões; a filial só vê que
@@ -2964,10 +2982,11 @@
       if (c.lancadoPor) rastro.push('lan\u00e7ado por <b>'+Q.esc(c.lancadoPor)+'</b>');
       if (c.lancadoEm) rastro.push('em '+Q.dataHoraBR(c.lancadoEm));
       var linhas = c.linhas.map(function(l, j){
+        /* ENVIO DE FILIAL: contagem cega — campo vazio e sem o número enviado. */
         return '<div class="item">'+
-          '<span>'+Q.esc(l.caixa)+' <small>declarado '+Q.num(l.declarado)+'</small></span>'+
+          '<span>'+Q.esc(l.caixa)+(c.cega ? '' : ' <small>declarado '+Q.num(l.declarado)+'</small>')+'</span>'+
           '<input type="number" inputmode="numeric" min="0" step="1" '+
-            'id="cf_'+i+'_'+j+'" value="'+(Number(l.declarado)||0)+'" '+
+            'id="cf_'+i+'_'+j+'" value="'+(c.cega ? '' : (Number(l.declarado)||0))+'" '+
             'aria-label="Contado de '+Q.esc(l.caixa)+'">'+
           '</div>';
       }).join('');
@@ -2977,11 +2996,13 @@
           ? '<p style="margin:2px 0 8px;font-size:12.5px;color:var(--txt2)">'+
             rastro.join(' \u00b7 ')+'</p>'
           : '<div style="height:8px"></div>')+
+        (c.alteradaPor ? '<div class="aviso-box atencao">Carga alterada por '+Q.esc(c.alteradaPor)+'.</div>' : '')+
+        (c.cega ? '<p style="margin:0 0 6px;font-size:13px">Conte as caixas vazias e digite cada tipo.</p>' : '')+
         '<div class="itens">'+linhas+'</div>'+
         '<div id="cfDif_'+i+'" style="font-size:13px;margin-top:6px"></div>'+
         '<label for="cfObs_'+i+'">Observação</label>'+
         '<textarea id="cfObs_'+i+'" rows="2" maxlength="300" '+
-          'placeholder="Obrigatória se a contagem não bater"></textarea>'+
+          'placeholder="'+(c.cega ? 'Opcional' : 'Obrigatória se a contagem não bater')+'"></textarea>'+
         '<div class="linha-btn">'+
           '<button class="btn" data-conferir="'+i+'">Confirmar contagem</button>'+
         '</div></div>';
@@ -3009,7 +3030,7 @@
   function pintarDifChegada(i){
     var el = document.getElementById('cfDif_'+i);
     var c = FILA_MOSTRADA[i];
-    if (!el || !c) return;
+    if (!el || !c || c.cega) return;
     var somou = contagemDaCarga(i).reduce(function(a, x){ return a + x.qtd; }, 0);
     var dif = somou - c.declarado;
     el.innerHTML = dif === 0
@@ -3037,13 +3058,22 @@
        de ela virar numero. */
     var obs = String((document.getElementById('cfObs_'+i) || {}).value || '').trim();
     /* Cobrada aqui também: recusada só no servidor, a contagem sem rede ficaria presa na fila. */
-    if (somou !== c.declarado && !obs){
+    /* Na contagem cega todo campo é obrigatório (0 se não veio), e a confirmação repete só
+       o que a pessoa digitou. */
+    if (c.cega) {
+      var vazio = c.linhas.map(function(l, j){ return document.getElementById('cf_'+i+'_'+j); })
+        .filter(function(el){ return el && String(el.value).trim() === ''; })[0];
+      if (vazio) { Q.toast('Digite o que contou em cada tipo. Se não veio, digite 0.', 'erro'); vazio.focus(); return; }
+    } else if (somou !== c.declarado && !obs){
       Q.toast('A contagem não bate: escreva a observação.', 'erro');
       var campo = document.getElementById('cfObs_'+i);
       if (campo) campo.focus();
       return;
     }
-    var aviso = somou === c.declarado
+    var aviso = c.cega
+      ? 'Você contou: ' + c.linhas.map(function(l, j){ return l.caixa + ' ' + Q.num(contagens[j].qtd); }).join(', ') +
+        '. Depois de confirmar, só o gestor altera. Confirmar?'
+      : somou === c.declarado
       ? 'Confirmar ' + Q.num(somou) + ' caixa(s) \u2014 bate com o declarado?'
       : 'Declarado ' + Q.num(c.declarado) + ', contado ' + Q.num(somou) +
         '. Confirmar a DIFEREN\u00c7A de ' + Q.num(Math.abs(somou - c.declarado)) + '?';
@@ -3056,7 +3086,8 @@
         document.getElementById('enAviso').innerHTML =
           '<div class="aviso-box ok">\u2713 '+Q.esc(c.registro)+' conferida: '+
           Q.num(r.conferido)+' caixa(s)'+
-          (r.divergencia ? ', com diferen\u00e7a de '+Q.num(Math.abs(r.divergencia)) : '')+
+          (r.divergencia ? ', com diferen\u00e7a de '+Q.num(Math.abs(r.divergencia))+
+             (c.cega ? ' (enviado '+Q.num(r.declarado)+')' : '') : '')+
           '.' + (r.pendente ? ' O saldo segue pela quantidade enviada até a Matriz decidir.' : '') +
           '</div>';
         Q.toast('Confer\u00eancia registrada!','ok');
@@ -3534,12 +3565,34 @@
             (alt.motivo ? ' — '+alt.motivo : ''))+'">corrigido</span>';
   }
 
+  /* ONDE ESTÁ O ENVIO DA FILIAL, para quem mandou (29/12/2026, a pedido). Recebe a linha
+     ou as linhas da carga; soma enviado e contado. */
+  function situacaoDaChegada(linhas){
+    var das = linhas.filter(function(m){ return m.chegada; });
+    if (!das.length) return '';
+    if (das.some(function(m){ return m.chegada === 'aguardando'; })) {
+      return '<span class="tag amarela">Aguardando a Matriz</span>';
+    }
+    var env = 0, cont = 0;
+    das.forEach(function(m){ env += Number(m.qtd)||0; cont += Number(qtdQueConta(m))||0; });
+    var errou = das.some(function(m){ return m.chegada !== 'recebida'; });
+    var m0 = das[0];
+    var quando = m0.chegadaEm ? ' às ' + (Q.horaBR(m0.chegadaEm) || Q.dataBR(m0.chegadaEm)) : '';
+    var quem = 'Conferida' + quando + (m0.chegadaPor ? ' por ' + m0.chegadaPor : '');
+    if (!errou) return '<span class="tag verde" title="'+Q.esc(quem)+'">Recebida</span>';
+    var dif = cont - env;
+    return '<span class="tag amarela">Recebida com '+(dif > 0 ? 'sobra' : dif < 0 ? 'falta' : 'troca de tipo')+'</span>'+
+      '<div style="font-size:12px">'+Q.esc(quem)+': '+Q.num(cont)+' de '+Q.num(env)+'.</div>';
+  }
+  function comSituacao(html){ return html ? '<div>'+html+'</div>' : ''; }
+
   function linhaLanc(m, cols, s, classe, escondida){
     var ehRetorno = m.tipo === 'DEVOLUCAO';
     return '<tr data-linha="'+Q.esc(m.id)+'"'+
         (classe ? ' class="'+classe+'"' : '')+(escondida ? ' hidden' : '')+'>'+
       '<td>'+(m.registro ? '<span class="cod cod--reg">'+Q.esc(m.registro)+'</span>'
-                         : '<span class="fraco">—</span>')+'</td>'+
+                         : '<span class="fraco">—</span>')+
+        (classe ? '' : comSituacao(situacaoDaChegada([m])))+'</td>'+
       '<td>'+(m.id ? '<span class="cod">'+Q.esc(m.id)+'</span>'
                    : '<span class="fraco">—</span>')+'</td>'+
       '<td>'+Q.dataBR(m.dataRef)+'</td>'+
@@ -3613,6 +3666,7 @@
             '<polyline points="9 5 17 12 9 19"></polyline></svg></button>'+
           (g.registro ? '<span class="cod cod--reg">'+Q.esc(g.registro)+'</span>'
                       : '<span class="fraco">—</span>')+
+          comSituacao(situacaoDaChegada(filhos))+
         '</td>'+
         /* O ITEM VIRA A CONTAGEM: o código de uma linha só não existe para a carga, e
            eleger o da primeira faria a carga se chamar pelo nome de um pedaço dela. */
@@ -3862,6 +3916,8 @@
       '</div>'+
       '<h3 class="lanc__rota">'+Q.esc(g.origem||'—')+' '+seta+' '+Q.esc(g.destino||'—')+'</h3>'+
       '<p class="lanc__quem">Motorista: '+Q.esc(g.motorista||'—')+'</p>'+
+      comSituacao(situacaoDaChegada(LANC.filter(function(x){
+        return Q.chaveDoLote(x) === String(g.lote); })))+
       '<dl class="qtds">'+itens+'</dl>'+
       '<div class="lanc__total">Total de caixas <b>'+Q.num(g.total)+'</b></div>'+
       '<div class="lanc__pe">'+

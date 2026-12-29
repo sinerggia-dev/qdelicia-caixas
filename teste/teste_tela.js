@@ -118,8 +118,8 @@ function semComentarios(txt) {
     'discordar, e a Sa\u00edda continua batendo \u2014 que \u00e9 o que faz ningu\u00e9m desconfiar',
     quantas(admQ));
 
-  ok(quantas(ixQ) === 2,
-    'e no app de campo, s\u00f3 DOIS: o bal\u00e3o da diferen\u00e7a e o cart\u00e3o de quem declarou \u2014 ' +
+  ok(quantas(ixQ) === 3,
+    'e no app de campo, s\u00f3 TR\u00caS (o terceiro \u00e9 a situa\u00e7\u00e3o da carga, enviado contra contado): o bal\u00e3o da diferen\u00e7a e o cart\u00e3o de quem declarou \u2014 ' +
     'esse \u00e9 o \u00fanico em que a declarada \u00e9 mesmo a resposta, porque ele responde ' +
     '"quanto eu informei", e uma declara\u00e7\u00e3o nem chega a ter contagem: quem conta \u00e9 o ' +
     'outro lado do par', quantas(ixQ));
