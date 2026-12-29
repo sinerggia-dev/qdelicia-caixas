@@ -17814,8 +17814,13 @@
   /* Um botão por unidade: marca os dela; se já estão todos marcados, desmarca. */
   function botoesDeUnidade(caixa, cadastro, plural, aba){
     var tem = {};
+    /* Em USUÁRIOS o botão vale só para quem é EXCLUSIVAMENTE da unidade (29/12/2026, a
+       pedido): contando quem atende várias, "marcar Ceasa" trazia gente da Matriz junto.
+       Motorista e veículo de várias unidades continuam valendo em cada uma. */
+    var soDela = caixa === 'fUsuariosVistos';
     cadastro.forEach(function(x){
-      if (Q.ativo(x.Ativo)) (x.Unidades||[]).forEach(function(id){ tem[String(id)] = true; });
+      if (!Q.ativo(x.Ativo) || (soDela && (x.Unidades||[]).length !== 1)) return;
+      (x.Unidades||[]).forEach(function(id){ tem[String(id)] = true; });
     });
     var us = unidadesDaCasa().filter(function(u){ return tem[String(u.ID)]; });
     if (!us.length && caixa === 'fUsuariosVistos') return '';
@@ -17830,9 +17835,12 @@
   }
   function caixasDaUnidade(b){
     var alvo = b.getAttribute('data-unidade');
+    var soDela = b.getAttribute('data-caixa') === 'fUsuariosVistos';
     return Array.prototype.filter.call(
       document.querySelectorAll('#'+b.getAttribute('data-caixa')+' input[data-un]:not(:disabled)'),
-      function(c){ return c.getAttribute('data-un').split(',').indexOf(alvo) >= 0; });
+      function(c){
+        var un = c.getAttribute('data-un');
+        return soDela ? un === alvo : un.split(',').indexOf(alvo) >= 0; });
   }
   /* A COR DIZ O QUE ESTÁ MARCADO (29/12/2026, a pedido): cheio com ✓ = todos da unidade;
      pontilhado com "2 de 5" = parte. Lê as caixas, e não o último clique: marcar à mão,

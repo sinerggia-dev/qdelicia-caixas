@@ -1917,3 +1917,5 @@ Nenhuma tela usa `prompt()`/`confirm()`: a pergunta é `Q.perguntar` (app.js).
 
 Os botões *marcar por unidade* (usuários, motoristas, veículos) mostram o estado: cheios com ✓ = todos;
 pontilhados com "n de m" = parte (`pintarBotoesDeUnidade`, 29/12/2026, a pedido).
+
+Nos **usuários** (*De quem ela vê*), o botão marca só quem é exclusivamente daquela unidade (29/12/2026, a pedido); quem atende várias fica nos grupos do fim da lista e se marca à mão. Motoristas e veículos não mudam.
