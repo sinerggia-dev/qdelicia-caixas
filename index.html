@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=628060cb">
+<link rel="stylesheet" href="styles.css?v=467963f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -783,7 +783,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=a6b2ab89"></script>
+<script src="app.js?v=cf90d7dd"></script>
 <script>
 (function(){
   'use strict';
@@ -3478,10 +3478,14 @@
     return ' <button class="mini perigo" data-cancelar-carga="'+Q.esc(registro)+'">cancelar a carga</button>';
   }
   function cancelarCarga(registro){
-    var motivo = window.prompt('Cancelar a carga ' + registro + ' inteira? Ela sai da conta e fica ' +
-      'no histórico.\nMotivo:');
-    if (motivo === null) return;
-    if (!String(motivo).trim()) { Q.toast('Escreva o motivo do cancelamento.', 'erro'); return; }
+    Q.perguntar({ titulo:'Cancelar a carga ' + registro,
+      texto:'A carga inteira sai da conta e fica no histórico.',
+      campo:{ rotulo:'Motivo', falta:'Escreva o motivo do cancelamento.' },
+      sim:'Cancelar a carga', perigo:true }).then(function(resp){
+      if (resp) enviarCancelarCarga(registro, resp.texto);
+    });
+  }
+  function enviarCancelarCarga(registro, motivo){
     Q.post({ acao:'cancelarRegistro', registro:registro, motivo:motivo, usuarioId:Q.sessao().id })
       .then(function(r){
         if (!r.ok) throw new Error(r.erro);

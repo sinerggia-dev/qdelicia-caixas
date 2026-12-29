@@ -1319,6 +1319,80 @@
       (dup || soSaldo ? '' : ' Confira a origem, o destino e o motorista.');
   }
 
+  /* A JANELA DO APP NO LUGAR DO prompt()/confirm() DO NAVEGADOR (29/12/2026, a pedido:
+   * a caixa preta, com o endereço no título). Devolve uma promessa: null se desistiu, ou
+   * { texto, opcao }. `o`: titulo, texto, opcoes [{id, rotulo, sim}] (a primeira já vem
+   * marcada), campo {rotulo, valor, falta}, sim, nao, perigo. */
+  function perguntar(o) {
+    return new Promise(function (resolve) {
+      var antes = document.activeElement;
+      function no(tag, classe, texto) {
+        var el = document.createElement(tag);
+        if (classe) el.className = classe;
+        if (texto) el.textContent = texto;
+        return el;
+      }
+      var fundo = no('div', 'confirma-fundo pergunta-fundo');
+      var cx = no('div', 'confirma-caixa pergunta');
+      cx.setAttribute('role', 'dialog'); cx.setAttribute('aria-modal', 'true');
+      cx.setAttribute('aria-label', o.titulo);
+      cx.appendChild(no('h3', '', o.titulo));
+      if (o.texto) cx.appendChild(no('p', '', o.texto));
+      var escolhida = o.opcoes && o.opcoes.length ? o.opcoes[0].id : '';
+      var sim = no('button', 'btn' + (o.perigo ? ' perigo' : ''), o.sim || 'Confirmar');
+      var nao = no('button', 'btn neutro', o.nao || 'Voltar');
+      sim.type = nao.type = 'button';
+      (o.opcoes || []).forEach(function (op, i) {
+        var rot = no('label', 'pergunta-opcao');
+        var r = no('input'); r.type = 'radio'; r.name = 'pergunta-opcao'; r.value = op.id;
+        r.checked = !i;
+        r.addEventListener('change', function () {
+          escolhida = op.id;
+          if (op.sim) sim.textContent = op.sim;
+        });
+        rot.appendChild(r); rot.appendChild(no('span', '', op.rotulo));
+        cx.appendChild(rot);
+        if (!i && op.sim) sim.textContent = op.sim;
+      });
+      var campo = null, erro = null;
+      if (o.campo) {
+        var l = no('label', 'pergunta-rotulo', o.campo.rotulo);
+        campo = no('input'); campo.type = 'text'; campo.value = o.campo.valor || '';
+        campo.autocomplete = 'off';
+        l.appendChild(campo); cx.appendChild(l);
+        erro = no('p', 'pergunta-erro'); erro.hidden = true; cx.appendChild(erro);
+      }
+      var linha = no('div', 'linha-btn');
+      linha.appendChild(sim); linha.appendChild(nao); cx.appendChild(linha);
+      fundo.appendChild(cx);
+
+      function fim(r) {
+        document.removeEventListener('keydown', tecla, true);
+        if (fundo.parentNode) fundo.parentNode.removeChild(fundo);
+        if (antes && antes.focus) antes.focus();
+        resolve(r);
+      }
+      function confirmar() {
+        var v = campo ? String(campo.value).trim() : '';
+        if (campo && !v) {
+          erro.textContent = o.campo.falta || 'Preencha este campo.'; erro.hidden = false;
+          campo.focus(); return;
+        }
+        fim({ texto: v, opcao: escolhida });
+      }
+      /* NA CAPTURA: o Esc desta janela não pode fechar também o que está por baixo. */
+      function tecla(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(null); }
+        else if (e.key === 'Enter' && e.target === campo) { e.preventDefault(); confirmar(); }
+      }
+      document.addEventListener('keydown', tecla, true);
+      sim.addEventListener('click', confirmar);
+      nao.addEventListener('click', function () { fim(null); });
+      document.body.appendChild(fundo);
+      (campo || sim).focus();
+    });
+  }
+
   function precisaConfirmarCaixa(botao, texto, rotuloSim, aoDesistir) {
     if (marcado(botao)) return false;
 
@@ -3862,9 +3936,15 @@
         aoMudar();
       }
       function cancelarSuspeito(c, outro){
-        var motivo = window.prompt('Cancelar ' + c.registro + ' (' + c.total + ' caixas)? Ele sai da conta ' +
-          'e fica no histórico.\nMotivo:', 'Duplicado de ' + outro.registro);
-        if (motivo === null) return;
+        perguntar({ titulo: 'Cancelar ' + c.registro,
+          texto: c.total + ' caixas. Sai da conta e fica no histórico.',
+          campo: { rotulo: 'Motivo', valor: 'Duplicado de ' + outro.registro,
+                   falta: 'Escreva o motivo do cancelamento.' },
+          sim: 'Cancelar o lançamento', perigo: true }).then(function(resp){
+          if (resp) enviarSuspeito(c, resp.texto);
+        });
+      }
+      function enviarSuspeito(c, motivo){
         var s = Q.sessao() || {};
         var erro = null, feitas = 0;
         c.ids.reduce(function(fila, id){
@@ -3909,7 +3989,7 @@
     sessao: sessao, lendo: lendo, entrar: entrar, sair: sair, ehAdmin: ehAdmin, podeConferir: podeConferir,
     podeCancelar: podeCancelar, podeAcao: podeAcao,
     cache: cache, carregarDados: carregarDados, semApi: semApi,
-    precisaConfirmar: precisaConfirmar, precisaConfirmarCaixa: precisaConfirmarCaixa,
+    precisaConfirmar: precisaConfirmar, precisaConfirmarCaixa: precisaConfirmarCaixa, perguntar: perguntar,
     avisoIncomum: avisoIncomum, textoIncomum: textoIncomum,
     ativo: ativo, ordenarLocais: ordenarLocais, semRotaGemea: semRotaGemea, ordenarPorNome: ordenarPorNome,
     temTeste: temTeste, num: num, dec: dec, dataBR: dataBR, hoje: hoje,

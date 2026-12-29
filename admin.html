@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1520">
 <title>Qdelícia Frutas · Controle de Caixas</title>
-<link rel="stylesheet" href="styles.css?v=628060cb">
+<link rel="stylesheet" href="styles.css?v=467963f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A fonte do modelo. Carrega DEPOIS do styles.css e nao bloqueia nada: o app roda no
@@ -2104,7 +2104,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=a6b2ab89"></script>
+<script src="app.js?v=cf90d7dd"></script>
 <script>
 (function(){
   'use strict';
@@ -10957,15 +10957,18 @@
         /* Restaurar devolve o lançamento ao saldo, então a confirmação diz o número: é
            ele que vai voltar a contar, e é por ele que alguém percebe que restaurou o
            lançamento errado ANTES de clicar. */
-        if (!confirm('Trazer de volta o lançamento de ' + Q.num(m.qtd) + ' ' +
-              (m.tipoCaixa||'caixa') + ' (' + (m.origem||'—') + ' para ' + (m.destino||'—') +
-              ', de ' + Q.dataBR(m.dataRef) + ')?\n\n' +
-              'Ele volta a valer na lista, no saldo, no painel e no extrato.')) return;
+        Q.perguntar({ titulo:'Trazer de volta',
+          texto:'O lançamento de ' + Q.num(m.qtd) + ' ' + (m.tipoCaixa||'caixa') + ' (' +
+            (m.origem||'—') + ' para ' + (m.destino||'—') + ', de ' + Q.dataBR(m.dataRef) +
+            ') volta a valer na lista, no saldo, no painel e no extrato.',
+          sim:'Trazer de volta' }).then(function(resp){
+          if (!resp) return;
         Q.post({acao:'restaurarMovimento', id:m.id, usuarioId:Q.sessao().id}).then(function(r){
           if (!r.ok) throw new Error(r.erro);
           Q.toast('Lançamento restaurado.','ok');
           carregarLixeira(); carregarMovimentos(); carregarPainel();
         }).catch(function(e){ Q.toast(e.message,'erro'); });
+        });
       });
     });
   }
@@ -12882,15 +12885,48 @@
 
   function acaoCancelar(m){
     if (!m) return;
-    var motivo = prompt('Cancelar este movimento.\n\nEle sai do saldo, do painel e do ' +
-      'extrato, mas NÃO é apagado: fica no histórico, com o motivo e o seu nome, e dá ' +
-      'para desfazer.\n\nMotivo:');
-    if (motivo === null) return;
-    if (!String(motivo).trim()) { Q.toast('Escreva o motivo do cancelamento.', 'erro'); return; }
-    Q.post({acao:'cancelar', id:m.id, motivo:motivo, usuarioId:Q.sessao().id}).then(function(r){
-      if (!r.ok) throw new Error(r.erro);
-      Q.toast('Movimento cancelado.','ok'); depoisDeMexer(m);
-    }).catch(function(e){ Q.toast(e.message,'erro'); });
+    var reg = String(m.registro || '');
+    var opcoes = null;
+    /* LINHA OU CARGA (29/12/2026, a pedido). O servidor cancela TODAS as linhas do registro,
+       inclusive as que o filtro escondeu, e o texto diz isso. */
+    if (reg && linhasDaCarga(reg) > 1 && (MOVS||[]).indexOf(m) >= 0) {
+      opcoes = [
+        { id:'linha', rotulo:'Só esta linha: ' + Q.num(m.qtd) + ' ' + (m.tipoCaixa||''),
+          sim:'Cancelar a linha' },
+        { id:'carga', rotulo:'A carga ' + reg + ' inteira, com todas as linhas',
+          sim:'Cancelar a carga' }];
+    }
+    Q.perguntar({ titulo:'Cancelar lançamento',
+      texto:'Sai do saldo, do painel e do extrato. Não é apagado: fica no histórico, com o ' +
+            'motivo e o seu nome.',
+      opcoes:opcoes, campo:{ rotulo:'Motivo', falta:'Escreva o motivo do cancelamento.' },
+      sim:'Cancelar o lançamento', perigo:true }).then(function(resp){
+      if (!resp) return;
+      if (resp.opcao === 'carga') return enviarCancelamentoDaCarga(m, reg, resp.texto);
+      Q.post({acao:'cancelar', id:m.id, motivo:resp.texto, usuarioId:Q.sessao().id}).then(function(r){
+        if (!r.ok) throw new Error(r.erro);
+        Q.toast('Movimento cancelado.','ok'); depoisDeMexer(m);
+      }).catch(function(e){ Q.toast(e.message,'erro'); });
+    });
+  }
+  function enviarCancelamentoDaCarga(m, reg, motivo){
+    Q.post({acao:'cancelarRegistro', registro:reg, motivo:motivo, usuarioId:Q.sessao().id})
+      .then(function(r){
+        if (!r.ok) throw new Error(r.erro);
+        Q.toast('Carga ' + reg + ' cancelada: ' + r.canceladas + ' linha(s).','ok');
+        depoisDeMexer(m);
+      }).catch(function(e){ Q.toast(e.message,'erro'); });
+  }
+  function perguntarCancelarCarga(m, reg){
+    Q.perguntar({ titulo:'Cancelar a carga ' + reg,
+      texto:'Todas as linhas do registro saem do saldo, do painel e do extrato. Ficam no ' +
+            'histórico, com o motivo e o seu nome.',
+      campo:{ rotulo:'Motivo', falta:'Escreva o motivo do cancelamento.' },
+      sim:'Cancelar a carga', perigo:true }).then(function(resp){
+      if (!resp) return;
+      fecharModal();
+      enviarCancelamentoDaCarga(m, reg, resp.texto);
+    });
   }
 
   /* Excluir tira o lançamento da lista e de tudo que soma — mas ele vai para a lixeira,
@@ -12903,15 +12939,20 @@
   function acaoExcluir(m){
     if (!m) return;
     var alvo = String(m.tipoCaixa||'').trim();
-    var dito = prompt('EXCLUIR este lançamento de ' + Q.num(m.qtd) + ' ' + alvo +
-      ' (' + (m.origem||'—') + ' para ' + (m.destino||'—') + ').\n\n' +
-      'Ele sai da lista, do saldo, do painel e do extrato, e fica na LIXEIRA — de ' +
-      'onde dá para restaurar. Para deixá-lo à vista, sem valer, use o botão ' +
-      '"cancelar".\n\nEscreva ' + alvo + ' para confirmar:');
-    if (dito === null) return;
-    if (String(dito).trim().toUpperCase() !== alvo.toUpperCase()) {
-      return Q.toast('Não confere — nada foi excluído.','erro');
-    }
+    Q.perguntar({ titulo:'Excluir lançamento',
+      texto:Q.num(m.qtd) + ' ' + alvo + ' (' + (m.origem||'—') + ' para ' + (m.destino||'—') + '). ' +
+        'Sai da lista, do saldo, do painel e do extrato e vai para a lixeira, de onde dá para ' +
+        'restaurar. Para deixar à vista, sem valer, use "cancelar".',
+      campo:{ rotulo:'Escreva ' + alvo + ' para confirmar', falta:'Escreva o tipo da caixa.' },
+      sim:'Excluir', perigo:true }).then(function(resp){
+      if (!resp) return;
+      if (resp.texto.toUpperCase() !== alvo.toUpperCase()) {
+        return Q.toast('Não confere — nada foi excluído.','erro');
+      }
+      excluirComSenha(m);
+    });
+  }
+  function excluirComSenha(m){
     /* E DEPOIS DE ESCREVER O TIPO DA CAIXA, A SENHA. As duas perguntas sao diferentes:
        a primeira confere que a pessoa esta' olhando para a linha certa, e a segunda, que
        ela tem autorizacao para tirar linha da tabela. */
@@ -15769,13 +15810,16 @@
     var ops = (DADOS && DADOS.operacoesComSenha) || [];
     var op = ops.filter(function(o){ return o.id === id; })[0];
     if (!op) return;
-    if (!confirm('Tirar a senha pr\u00f3pria de \u201c' + op.nome + '\u201d?\n\n' +
-                 'A opera\u00e7\u00e3o volta a pedir a senha geral.')) return;
+    Q.perguntar({ titulo:'Tirar a senha pr\u00f3pria de \u201c' + op.nome + '\u201d',
+      texto:'A opera\u00e7\u00e3o volta a pedir a senha geral.',
+      sim:'Tirar a senha' }).then(function(resp){
+      if (!resp) return;
     Q.post({ acao:'salvarConfig', chave:chaveDaOperacao(id), valor:'' }).then(function(r){
       if (!r.ok) return Q.toast(r.erro,'erro');
       marcarOperacao(id, false);
       Q.toast('\u201c' + op.nome + '\u201d voltou a pedir a senha geral.','ok');
     }).catch(function(e){ Q.toast(e.message,'erro'); });
+    });
   }
 
   document.addEventListener('click', function(e){
@@ -17412,7 +17456,12 @@
         : 'Alguma linha desta carga está fora dos 10 minutos de conserto livre. '+
           'Informe a senha.')+
       '<div class="linha-btn"><button class="btn" id="rSalvar">Gravar correção nas '+
-        linhas.length+' linhas</button></div>');
+        linhas.length+' linhas</button>'+
+        (!daDeclaracao && Q.podeCancelar(s)
+          ? '<button class="btn perigo" type="button" id="rCancelarCarga">Cancelar a carga</button>'
+          : '')+'</div>');
+    var rCanc = document.getElementById('rCancelarCarga');
+    if (rCanc) rCanc.addEventListener('click', function(){ perguntarCancelarCarga(m, reg); });
 
     ligarVeiculoAoMotorista('rMotorista', 'rVeiculo');
     ligarSenhaDaBase('rBase', 'rSenha');

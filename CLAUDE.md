@@ -1908,3 +1908,9 @@ Só na tela. O mínimo de 6 foi confirmado pelo usuário.
 ## Filtros da Entrada numa linha (29/12/2026, a pedido)
 
 `.filtros-en`: os cinco filtros numa linha a partir de 1024px; abaixo, de dois em dois, busca na largura toda. Só na tela.
+
+## Cancelar a carga no painel, e sem caixa preta (29/12/2026, a pedido)
+
+Em *Movimentos Gerais* a carga se cancela inteira pela janela **a carga** e pelo **cancelar** da
+linha, que pergunta *só esta linha* (marcada) ou *a carga inteira* (rota `cancelarRegistro`).
+Nenhuma tela usa `prompt()`/`confirm()`: a pergunta é `Q.perguntar` (app.js).

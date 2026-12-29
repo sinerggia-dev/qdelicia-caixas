@@ -17176,8 +17176,7 @@ console.log('\n== Movimentos no celular: cartão, folha de ações e filtros =='
   ['acaoCorrigir', 'acaoCancelar', 'acaoExcluir'].forEach(function (f) {
     ok(folha.indexOf(f) > 0, 'e a folha do celular chama a MESMA ' + f);
   });
-  ok(/EXCLUIR este lançamento de/.test(adm) &&
-     (adm.match(/EXCLUIR este lançamento de/g) || []).length === 1,
+  ok((adm.match(/titulo:'Excluir lançamento'/g) || []).length === 1,
     'a confirmação escrita do excluir existe UMA vez — duas, e uma delas envelhece');
 
   /* O CONTEXTO ANTES DAS OPÇÕES. No celular o cartão sai da vista quando a folha sobe:
@@ -19261,12 +19260,12 @@ console.log('\n== a lixeira: o que foi excluído tem por onde voltar ==');
   /* O AVISO DIZIA "NÃO TEM VOLTA". Dizia a verdade quando apagava; agora mentiria ao
      contrário, e assustar sem motivo custa o uso do botão certo. */
   var iBot = adm.indexOf("data-excluir]").valueOf();
-  var trechoAviso = adm.slice(adm.indexOf('EXCLUIR este lançamento') - 200,
-                              adm.indexOf('para confirmar:') + 40);
+  var iExc = adm.indexOf("titulo:'Excluir lançamento'");
+  var trechoAviso = adm.slice(iExc, adm.indexOf('function excluirComSenha', iExc));
   ok(iBot > 0 && trechoAviso.indexOf('não tem volta') < 0 &&
      trechoAviso.indexOf('Isto não tem volta') < 0,
     'a confirmação não diz mais "não tem volta" — e tem');
-  ok(/LIXEIRA/.test(trechoAviso),
+  ok(/lixeira/.test(trechoAviso),
     'ela diz para onde o lançamento vai, que é a pergunta seguinte de quem hesita');
   ok(trechoAviso.indexOf('Escreva') > 0,
     'e a confirmação escrita ficou: o lançamento sai do saldo de alguém no instante do ' +
@@ -21979,13 +21978,27 @@ console.log('\n== Motorista/Conferente ==');
   (function () {
     var i = adm.indexOf('  function acaoCancelar(m){');
     var corpo = i < 0 ? '' : adm.slice(i, adm.indexOf('\n  }\n', i));
-    ok(/if \(!String\(motivo\)\.trim\(\)\)/.test(corpo),
+    ok(/campo:\{ rotulo:'Motivo', falta:/.test(corpo) &&
+       /if \(campo && !v\)/.test(fs.readFileSync(__dirname + '/../app.js', 'utf8')),
       'cancelar sem motivo e recusado na tela, antes de ir ao servidor — a linha fica no ' +
       'historico para sempre, e fora da conta sem explicacao e o que o historico existe ' +
       'para nao deixar', corpo.length);
-    ok(/NÃO é apagado/.test(corpo),
+    ok(/Não é apagado/.test(corpo),
       'e a pergunta diz que NAO apaga: quem cancela precisa saber que a linha continua ' +
       'no historico, senao vai procurar o excluir achando que cancelar nao basta');
+  })();
+
+  /* ---- NENHUMA CAIXA PRETA DO NAVEGADOR, E A CARGA SE CANCELA INTEIRA (29/12/2026) ---- */
+  (function () {
+    var tres = ['admin.html', 'index.html', 'app.js'].map(function (a) {
+      return fs.readFileSync(__dirname + '/../' + a, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
+    });
+    ok(tres.every(function (t) { return !/(^|[^.\w])(prompt|confirm)\(|window\.(prompt|confirm)\(/.test(t); }),
+      'nenhum prompt() ou confirm() do navegador nas telas: a pergunta é a janela do app');
+    ok(/id="rCancelarCarga">Cancelar a carga/.test(tres[0]) &&
+       /acao:'cancelarRegistro', registro:reg/.test(tres[0]),
+      'o painel cancela a carga inteira, pela janela "a carga" e pelo cancelar da linha');
   })();
 
   /* ---- E EM MOVIMENTOS, A LINHA CANCELADA TROCA DE BOTOES ----
