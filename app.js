@@ -3519,7 +3519,7 @@
      O <select> CONTINUA SENDO O CAMPO: quem monta as opções, limpa, marca obrigatório e lê o
      valor não muda nada. Só a lista de fábrica é trocada por uma com campo de busca, lida das
      próprias opções na hora de abrir; escolher grava o valor e dispara input e change.
-     Vale a partir de 6 opções: com menos, o teclado do celular subiria para escolher entre duas. */
+     Vale a partir de 6 opções, no app de campo e no painel: com menos, a busca só atrapalha. */
   var BUSCA_MINIMO = 6;
   function buscaNasListas() {
     var aberta = null;
