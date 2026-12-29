@@ -1267,17 +1267,36 @@ async function conferirChegada(p) {
                               'Fale com o escrit\u00f3rio.' };
   }
   var contagens = Array.isArray(p.contagens) ? p.contagens : [];
+  var movs = d.movimentos, novas = [];
+  if (Array.isArray(p.porTipo)) {
+    var t = L.contagemPorTipo(movs, p.ids, p.porTipo,
+      { locais: d.locais, movimentosBase: await comMaiorId(movs) });
+    if (!t.ok) return t;
+    var tipos = d.tipos.map(function (x) { return String(x.ID); });
+    if (t.novas.some(function (n) { return tipos.indexOf(n.TipoCaixaID) < 0; })) {
+      return { ok: false, erro: 'Tipo de caixa desconhecido.' };
+    }
+    contagens = t.contagens; novas = t.novas; movs = movs.concat(novas);
+  }
   if (!contagens.length) return { ok: false, erro: 'Informe o que foi contado.' };
-  var r = L.montarConferenciaChegada(d.movimentos, contagens,
+  var r = L.montarConferenciaChegada(movs, contagens,
                                      Object.assign({}, p, { locais: d.locais }));
   if (!r.ok) return r;
+  /* A linha do tipo que a filial não informou entra já conferida. */
+  var porIdNova = {};
+  novas.forEach(function (n) { porIdNova[n.ID] = n; });
+  if (novas.length) {
+    await db.insert('movimentos', r.patches.filter(function (x) { return porIdNova[x.id]; })
+      .map(function (x) { return db.MOV.para(Object.assign({}, porIdNova[x.id], x.patch)); }));
+  }
   for (var i = 0; i < r.patches.length; i++) {
+    if (porIdNova[r.patches[i].id]) continue;
     await db.update('movimentos', r.patches[i].id, db.MOV.para(r.patches[i].patch));
   }
   /* A falta (ou sobra) do envio de filial vira linha própria: ver `L.montarFaltas`. Vem depois
      da contagem; se falhar, o erro volta e nada se esconde. */
-  var f = L.montarFaltas(d.movimentos, r.patches, { locais: d.locais, obs: p.obs,
-    usuarioId: euConf.ID, movimentosBase: await comMaiorId(d.movimentos) });
+  var f = L.montarFaltas(movs, r.patches, { locais: d.locais, obs: p.obs,
+    usuarioId: euConf.ID, movimentosBase: (await comMaiorId(d.movimentos)).concat(novas) });
   if (f.novas.length) await db.insert('movimentos', f.novas.map(db.MOV.para));
   for (var k = 0; k < f.acertos.length; k++) {
     await db.update('movimentos', f.acertos[k].id, db.MOV.para(f.acertos[k].patch));

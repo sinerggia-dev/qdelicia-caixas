@@ -37,5 +37,26 @@ ok(L.escondeEnvio(envio,conf,locais),'esconde do conferente');
 ok(!L.escondeEnvio(envio,Object.assign({},conf,{Acoes:['verEnviado']}),locais),'com marca ve');
 ok(!L.escondeEnvio(envio,Object.assign({},conf,{ID:'x',Saidas:['C']}),locais),'filial ve');
 ok(!L.escondeEnvio(m[0],conf,locais),'conferida aparece');
+/* Tipo que a filial não lançou: enviou 100 do T001, chegaram 90 dele e 10 do T002. */
+(function () {
+  const L = require(require('path').join(__dirname, '..', 'api', '_logica.js'));
+  const locais = [{ ID: 'M', Tipo: 'FILIAL', Nome: 'Matriz' }, { ID: 'F', Tipo: 'FILIAL', Nome: 'Filial X' }];
+  const mov = { ID: 'M000001', Registro: 'R000001', Tipo: 'TRANSFERENCIA', OrigemID: 'F', DestinoID: 'M',
+    TipoCaixaID: 'T001', Qtd: 100, Status: 'CONFIRMADO', Cancelado: false, UsuarioID: 'U9',
+    DataHora: new Date('2026-12-29T12:00:00'), DataRef: new Date('2026-12-29T00:00:00') };
+  const t = L.contagemPorTipo([mov], ['M000001'],
+    [{ tipoCaixaId: 'T001', qtd: 90 }, { tipoCaixaId: 'T002', qtd: 10 }], { locais });
+  ok(t.ok && t.novas.length === 1 && t.novas[0].Qtd === 0, 'tipo novo vira linha com enviado zero');
+  const movs = [mov].concat(t.novas);
+  const r = L.montarConferenciaChegada(movs, t.contagens, { locais, usuarioId: 'U1' });
+  const f = L.montarFaltas(movs, r.patches, { locais, usuarioId: 'U1' });
+  ok(r.ok && f.falta === 10 && f.sobra === 10, 'falta 10 de um tipo e sobra 10 do outro');
+  r.patches.forEach(x => Object.assign(movs.find(m => m.ID === x.id), x.patch));
+  const s = L.saldos(movs.concat(f.novas));
+  ok(s.F.T001 === -100 && (s.F.T002 || 0) === 0, 'a filial baixa só o que enviou');
+  ok(s.M.T001 === 90 && s.M.T002 === 10, 'a Matriz recebe o que contou');
+  ok(!L.contagemPorTipo(movs, ['M000001'], [{ tipoCaixaId: 'T001', qtd: 1 }], { locais }).ok,
+    'carga já conferida não se conta de novo');
+})();
 console.log(n+' conferencias, '+bad+' falhas');
 process.exit(bad?1:0);

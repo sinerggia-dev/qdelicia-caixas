@@ -1939,6 +1939,9 @@ não abate falta de outra carga. Fica no alto da **Entrada**: *Caixa achada* (va
 contou não confirma a própria), *Dar como perda* (marca **darPerda**, motivo obrigatório, vira
 PERDA) e *Confirmar sobra*. `client_key` `falta:<id>` / `apurado:<id>` amarra à carga: cancelar ou
 excluir a carga derruba as duas (`amarrarApuracao`, em `_supabase.js`).
+**Contagem por tipo:** na carga de filial o cartão mostra **todos os tipos ativos**, vazios (vazio =
+zero). Tipo que a filial não lançou nasce como linha de enviado 0 (`extra:<id>:<tipo>`) e vira sobra
+(`L.contagemPorTipo`; o pedido leva `ids` + `porTipo`).
 **Marca verEnviado** (desmarcada por padrão): sem ela, quem confere não vê a carga da filial em
 Lançamentos/Movimentos/extrato antes de contar, nem o número viaja na Entrada. Os **saldos** ainda
 mudam no envio, então quem vê o painel consegue deduzir a quantidade.

@@ -3031,12 +3031,17 @@
       var rastro = [];
       if (c.lancadoPor) rastro.push('lan\u00e7ado por <b>'+Q.esc(c.lancadoPor)+'</b>');
       if (c.lancadoEm) rastro.push('em '+Q.dataHoraBR(c.lancadoEm));
-      var linhas = c.linhas.map(function(l, j){
-        /* ENVIO DE FILIAL: contagem cega — campo vazio e sem o número enviado. */
+      /* ENVIO DE FILIAL: contagem cega — todos os tipos ativos, campo vazio. Mostrar só os
+         enviados contaria o que foi mandado, e tipo a mais não teria onde ser digitado. */
+      var linhas = c.cega ? tiposDaContagem(c).map(function(t, j){
+        return '<div class="item"><span>'+Q.esc(t.nome)+'</span>'+
+          '<input type="number" inputmode="numeric" min="0" step="1" id="cf_'+i+'_'+j+'" value="" '+
+            'aria-label="Contado de '+Q.esc(t.nome)+'"></div>';
+      }).join('') : c.linhas.map(function(l, j){
         return '<div class="item">'+
-          '<span>'+Q.esc(l.caixa)+(c.cega ? '' : ' <small>declarado '+Q.num(l.declarado)+'</small>')+'</span>'+
+          '<span>'+Q.esc(l.caixa)+' <small>declarado '+Q.num(l.declarado)+'</small></span>'+
           '<input type="number" inputmode="numeric" min="0" step="1" '+
-            'id="cf_'+i+'_'+j+'" value="'+(c.cega ? '' : (Number(l.declarado)||0))+'" '+
+            'id="cf_'+i+'_'+j+'" value="'+(Number(l.declarado)||0)+'" '+
             'aria-label="Contado de '+Q.esc(l.caixa)+'">'+
           '</div>';
       }).join('');
@@ -3047,7 +3052,7 @@
             rastro.join(' \u00b7 ')+'</p>'
           : '<div style="height:8px"></div>')+
         (c.alteradaPor ? '<div class="aviso-box atencao">Carga alterada por '+Q.esc(c.alteradaPor)+'.</div>' : '')+
-        (c.cega ? '<p style="margin:0 0 6px;font-size:13px">Conte as caixas vazias e digite cada tipo.</p>' : '')+
+        (c.cega ? '<p style="margin:0 0 6px;font-size:13px">Conte as caixas vazias e digite cada tipo que chegou.</p>' : '')+
         '<div class="itens">'+linhas+'</div>'+
         '<div id="cfDif_'+i+'" style="font-size:13px;margin-top:6px"></div>'+
         '<label for="cfObs_'+i+'">Observação</label>'+
@@ -3062,6 +3067,18 @@
        contagem de outra — o defeito mais caro que esta tela poderia ter. */
     FILA_MOSTRADA = mostrando;
     mostrando.forEach(function(c, i){ pintarDifChegada(i); });
+  }
+
+  /* Os tipos ativos, mais o que a carga tiver e hoje esteja inativo. */
+  function tiposDaContagem(c){
+    var lista = Q.ordenarPorNome((DADOS.tipos||[]).filter(function(t){ return Q.ativo(t.Ativo); }))
+      .map(function(t){ return { id: String(t.ID), nome: t.Nome }; });
+    c.linhas.forEach(function(l){
+      if (!lista.some(function(t){ return t.id === String(l.tipoCaixaId); })) {
+        lista.push({ id: String(l.tipoCaixaId), nome: l.caixa });
+      }
+    });
+    return lista;
   }
 
   function contagemDaCarga(i){
@@ -3101,19 +3118,24 @@
     var i = Number(b.getAttribute('data-conferir'));
     var c = FILA_MOSTRADA[i];
     if (!c) return;
-    var contagens = contagemDaCarga(i);
+    var porTipo = !c.cega ? null : tiposDaContagem(c).map(function(t, j){
+      var v = String((document.getElementById('cf_'+i+'_'+j) || {}).value || '').trim();
+      return { tipoCaixaId: t.id, nome: t.nome, digitado: v !== '', qtd: v === '' ? 0 : Math.round(Number(v)) || 0 };
+    });
+    var contagens = c.cega ? [] : contagemDaCarga(i);
     var somou = contagens.reduce(function(a, x){ return a + x.qtd; }, 0);
     /* A CONFIRMACAO DIZ A DIFERENCA, e nao so' o total: gravar uma divergencia e' o que
        esta tela existe para fazer, e e' a ultima vez que alguem pode olhar a carga antes
        de ela virar numero. */
     var obs = String((document.getElementById('cfObs_'+i) || {}).value || '').trim();
     /* Cobrada aqui também: recusada só no servidor, a contagem sem rede ficaria presa na fila. */
-    /* Na contagem cega todo campo é obrigatório (0 se não veio), e a confirmação repete só
-       o que a pessoa digitou. */
+    /* Na contagem cega campo vazio vale zero; a confirmação repete só o que a pessoa digitou. */
     if (c.cega) {
-      var vazio = c.linhas.map(function(l, j){ return document.getElementById('cf_'+i+'_'+j); })
-        .filter(function(el){ return el && String(el.value).trim() === ''; })[0];
-      if (vazio) { Q.toast('Digite o que contou em cada tipo. Se não veio, digite 0.', 'erro'); vazio.focus(); return; }
+      if (!porTipo.some(function(x){ return x.digitado; })) {
+        Q.toast('Digite o que contou.', 'erro');
+        var um = document.getElementById('cf_'+i+'_0'); if (um) um.focus();
+        return;
+      }
     } else if (somou !== c.declarado && !obs){
       Q.toast('A contagem não bate: escreva a observação.', 'erro');
       var campo = document.getElementById('cfObs_'+i);
@@ -3121,8 +3143,8 @@
       return;
     }
     var aviso = c.cega
-      ? 'Você contou: ' + c.linhas.map(function(l, j){ return l.caixa + ' ' + Q.num(contagens[j].qtd); }).join(', ') +
-        '. Depois de confirmar, só o gestor altera. Confirmar?'
+      ? 'Você contou: ' + porTipo.filter(function(x){ return x.digitado; }).map(function(x){ return x.nome + ' ' + Q.num(x.qtd); }).join(', ') +
+        '. Os outros tipos ficam como zero. Depois de confirmar, só o gestor altera. Confirmar?'
       : somou === c.declarado
       ? 'Confirmar ' + Q.num(somou) + ' caixa(s) \u2014 bate com o declarado?'
       : 'Declarado ' + Q.num(c.declarado) + ', contado ' + Q.num(somou) +
@@ -3130,7 +3152,12 @@
     if (Q.precisaConfirmarCaixa(b, aviso, 'Confirmar')) return;
     var s = Q.sessao();
     b.disabled = true; b.textContent = 'Salvando\u2026';
-    Q.enviar({ acao:'conferirChegada', contagens: contagens, obs: obs, usuarioId: s.id })
+    var pedido = { acao:'conferirChegada', contagens: contagens, obs: obs, usuarioId: s.id };
+    if (c.cega) {
+      pedido.ids = c.linhas.map(function(l){ return l.id; });
+      pedido.porTipo = porTipo.map(function(x){ return { tipoCaixaId: x.tipoCaixaId, qtd: x.qtd }; });
+    }
+    Q.enviar(pedido)
       .then(function(r){
         if (!r.ok) throw new Error(r.erro);
         document.getElementById('enAviso').innerHTML =

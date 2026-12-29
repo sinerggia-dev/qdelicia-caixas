@@ -3046,6 +3046,52 @@ function semEnviosAConferir(dados, u, locais) {
   return copia;
 }
 
+/* NO ENVIO DE FILIAL QUEM CONTA DIGITA POR TIPO, qualquer tipo — inclusive um que a filial não
+ * lançou, senão a caixa não tem onde ser contada. Aqui a contagem vira linha: as linhas do tipo
+ * recebem o contado (até o enviado; a última leva o resto) e tipo sem linha nasce com enviado 0,
+ * o que vira sobra em `montarFaltas`. */
+function contagemPorTipo(movs, ids, porTipo, p) {
+  var porId = {};
+  movs.forEach(function (m) { porId[String(m.ID)] = m; });
+  var linhas = (ids || []).map(function (id) { return porId[String(id)]; });
+  var um = linhas[0];
+  if (!um || linhas.some(function (m) {
+    return !m || m.Cancelado || m.ExcluidoEm || m.ChegadaConferidaEm ||
+      !ehEnvioDeFilial(m, p.locais) || String(m.Registro || m.ID) !== String(um.Registro || um.ID);
+  })) return { ok: false, erro: 'Essa carga mudou ou já foi conferida. Atualize a tela.' };
+  var contado = {}, total = 0, ruim = false;
+  (porTipo || []).forEach(function (c) {
+    var q = Number(c.qtd);
+    if (!c.tipoCaixaId || !(q >= 0) || q !== Math.round(q)) { ruim = true; return; }
+    contado[String(c.tipoCaixaId)] = (contado[String(c.tipoCaixaId)] || 0) + q;
+    total += q;
+  });
+  if (ruim || !Object.keys(contado).length) return { ok: false, erro: 'Informe o que foi contado.' };
+  var contagens = [], novas = [], base = (p.movimentosBase || movs).slice();
+  var doTipo = {};
+  linhas.forEach(function (m) { (doTipo[String(m.TipoCaixaID)] = doTipo[String(m.TipoCaixaID)] || []).push(m); });
+  Object.keys(doTipo).forEach(function (t) {
+    var resta = contado[t] || 0;
+    doTipo[t].forEach(function (m, i) {
+      var q = i === doTipo[t].length - 1 ? resta : Math.min(Number(m.Qtd) || 0, resta);
+      resta -= q;
+      contagens.push({ id: m.ID, qtd: q });
+    });
+  });
+  Object.keys(contado).forEach(function (t) {
+    if (doTipo[t] || !contado[t]) return;
+    var nova = {};
+    Object.keys(um).forEach(function (k) { nova[k] = um[k]; });
+    nova.ID = novoId('M', base);
+    nova.TipoCaixaID = t; nova.Qtd = 0; nova.Obs = 'Tipo não informado no envio';
+    nova.ClientKey = 'extra:' + um.ID + ':' + t;
+    nova.QtdConferida = null; nova.QtdContada = null; nova.Diferenca = '';
+    base.push(nova); novas.push(nova);
+    contagens.push({ id: nova.ID, qtd: contado[t] });
+  });
+  return { ok: true, contagens: contagens, novas: novas, total: total };
+}
+
 /* A CONTAGEM DA CHEGADA, LINHA A LINHA DE UMA CARGA.
  *
  * Reaproveita `montarConferencia` — e' a mesma gravacao, e duas copias dela divergiriam
@@ -5283,7 +5329,7 @@ module.exports = {
   podeConferirChegada: podeConferirChegada,
   ehEnvioDeFilial: ehEnvioDeFilial, barraRetorno: barraRetorno, situacaoDoEnvio: situacaoDoEnvio,
   enviosCancelados: enviosCancelados, RECEBIMENTO_DESDE: RECEBIMENTO_DESDE,
-  LOCAL_APURAR: LOCAL_APURAR, montarFaltas: montarFaltas, faltasAbertas: faltasAbertas,
+  LOCAL_APURAR: LOCAL_APURAR, contagemPorTipo: contagemPorTipo, montarFaltas: montarFaltas, faltasAbertas: faltasAbertas,
   montarDesfecho: montarDesfecho, escondeEnvio: escondeEnvio, semEnviosAConferir: semEnviosAConferir,
   inicioDasConferencias: inicioDasConferencias,
   ehMatriz: ehMatriz,
