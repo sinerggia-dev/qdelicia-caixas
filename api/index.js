@@ -184,6 +184,18 @@ async function rotaGet(p) {
        LISTA VAZIA, e nao recusa: esta rota tambem e' chamada quando a tela abre sozinha,
        e um erro ali apareceria como falha do sistema para quem simplesmente nao tem a
        funcao. */
+    case 'aCaminho':
+      var aviso = L.enviosACaminho(d.movimentos, d.locais, d.usuarios,
+                    L.acharUsuario(d.usuarios, p.quem));
+      /* O aviso vai a todos da Matriz; o botão só a quem tem a carga na fila de Entrada
+         (mesmos recortes de `aConferir`), senão ele abriria uma tela vazia. */
+      var fila = {};
+      L.aConferirNaChegada(
+        L.recorteBases(L.recorteLancamentos(d, d.usuarios, p.quem),
+                       L.acharUsuario(d.usuarios, p.quem)).movimentos,
+        d.locais, d.tipos, d.usuarios, {}).forEach(function (c) { fila[c.registro] = true; });
+      aviso.forEach(function (c) { c.naFila = !!fila[c.registro]; });
+      return { ok: true, cargas: aviso };
     case 'aConferir':
       if (!L.podeConferirChegada(L.acharUsuario(d.usuarios, p.quem))) {
         return { ok: true, cargas: [] };

@@ -58,5 +58,18 @@ ok(!L.escondeEnvio(m[0],conf,locais),'conferida aparece');
   ok(!L.contagemPorTipo(movs, ['M000001'], [{ tipoCaixaId: 'T001', qtd: 1 }], { locais }).ok,
     'carga já conferida não se conta de novo');
 })();
+(function () {
+  const L = require(require('path').join(__dirname, '..', 'api', '_logica.js'));
+  const locais = [{ ID: 'M', Tipo: 'FILIAL', Nome: 'Matriz' }, { ID: 'F', Tipo: 'FILIAL', Nome: 'Filial X' }];
+  const mov = { ID: 'M1', Registro: 'R1', Tipo: 'TRANSFERENCIA', OrigemID: 'F', DestinoID: 'M', Qtd: 100,
+    TipoCaixaID: 'T001', UsuarioID: 'U9', Motorista: 'Nestor', DataHora: new Date('2026-12-29T12:00:00') };
+  const lista = u => L.enviosACaminho([mov], locais, [], u);
+  const c = lista({ ID: 'U1', Unidades: ['M'] });
+  ok(c.length === 1 && c[0].registro === 'R1' && c[0].qtd === undefined, 'a Matriz é avisada, sem quantidade');
+  ok(lista({ ID: 'U2' }).length === 1, 'quem não tem unidade marcada também');
+  ok(lista({ ID: 'U9', Unidades: ['F'] }).length === 0, 'quem é só de filial não');
+  mov.ChegadaConferidaEm = new Date();
+  ok(lista({ ID: 'U1' }).length === 0, 'conferida sai do aviso');
+})();
 console.log(n+' conferencias, '+bad+' falhas');
 process.exit(bad?1:0);

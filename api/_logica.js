@@ -2909,6 +2909,24 @@ function situacaoDoEnvio(m, locais) {
   var c = efetiva(m), q = Number(m.Qtd) || 0;
   return c < q ? 'falta' : (c > q ? 'sobra' : 'recebida');
 }
+/* O QUE AS FILIAIS DESPACHARAM E A MATRIZ AINDA NÃO CONTOU, para o aviso de todos da Matriz.
+ * Sem quantidade nem tipo: a contagem é cega. Quem é só de filial não recebe. */
+function enviosACaminho(movimentos, locais, usuarios, u) {
+  var unidades = ((u && u.Unidades) || []).map(String);
+  if (!u || u.Ativo === false ||
+      (unidades.length && !unidades.some(function (id) { return ehMatriz(locais, id); }))) return [];
+  var mLocais = mapaNomes(locais), mUsers = mapaNomes(usuarios), por = {}, ordem = [];
+  movimentos.forEach(function (m) {
+    if (m.Cancelado || m.ExcluidoEm || m.Teste || m.Declaracao || m.ChegadaConferidaEm) return;
+    if (!doFluxoNovo(m) || !ehEnvioDeFilial(m, locais)) return;
+    var k = String(m.Registro || m.ID);
+    if (por[k]) return;
+    por[k] = { registro: k, origem: nome(mLocais, m.OrigemID), motorista: m.Motorista || '',
+      veiculo: m.Veiculo || '', enviadoPor: nome(mUsers, m.UsuarioID), lancadoEm: iso(m.DataHora) };
+    ordem.push(por[k]);
+  });
+  return ordem;
+}
 /* Cargas de filial canceladas há pouco: o conferente precisa saber se as caixas chegarem. */
 function enviosCancelados(movimentos, locais, usuarios, agora) {
   var desde = (agora || new Date()).getTime() - 2 * 864e5;
@@ -5328,7 +5346,7 @@ module.exports = {
   cicloDaCarga: cicloDaCarga, rotuloCiclo: rotuloCiclo,
   podeConferirChegada: podeConferirChegada,
   ehEnvioDeFilial: ehEnvioDeFilial, barraRetorno: barraRetorno, situacaoDoEnvio: situacaoDoEnvio,
-  enviosCancelados: enviosCancelados, RECEBIMENTO_DESDE: RECEBIMENTO_DESDE,
+  enviosCancelados: enviosCancelados, enviosACaminho: enviosACaminho, RECEBIMENTO_DESDE: RECEBIMENTO_DESDE,
   LOCAL_APURAR: LOCAL_APURAR, contagemPorTipo: contagemPorTipo, montarFaltas: montarFaltas, faltasAbertas: faltasAbertas,
   montarDesfecho: montarDesfecho, escondeEnvio: escondeEnvio, semEnviosAConferir: semEnviosAConferir,
   inicioDasConferencias: inicioDasConferencias,

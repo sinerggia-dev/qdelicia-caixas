@@ -3732,7 +3732,7 @@ console.log('\n== painel restrito: so os proprios lancamentos ==');
        Natal, Caruaru e Recife ali, com a permissao marcada.
        A CONTA E ESCRITA DE PROPOSITO: ela e' o tropeco que obriga quem acrescenta uma
        rota de listagem a lembrar do recorte. */
-    ok((rotaU.match(/L\.recorteLancamentos\(/g) || []).length === 10, // + cargas canceladas na Entrada
+    ok((rotaU.match(/L\.recorteLancamentos\(/g) || []).length === 11, // + cargas canceladas na Entrada e o botão do aviso a caminho
       'as rotas que listam lan\u00e7amento chamam `recorteLancamentos` \u2014 a pe\u00e7a existiria ' +
       'e nada chegaria nela, e a filial seguiria vendo a opera\u00e7\u00e3o inteira',
       (rotaU.match(/L\.recorteLancamentos\(/g) || []).length);

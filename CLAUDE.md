@@ -1945,3 +1945,13 @@ zero). Tipo que a filial não lançou nasce como linha de enviado 0 (`extra:<id>
 **Marca verEnviado** (desmarcada por padrão): sem ela, quem confere não vê a carga da filial em
 Lançamentos/Movimentos/extrato antes de contar, nem o número viaja na Entrada. Os **saldos** ainda
 mudam no envio, então quem vê o painel consegue deduzir a quantidade.
+
+## Aviso de envio a caminho (29/12/2026, a pedido)
+
+Nasce **fechado**. *Conferir* limpa os filtros da Entrada e só aparece se a carga está na fila da
+pessoa (`naFila`, mesmos recortes de `aConferir`); senão o aviso diz para conferir *De quem ela vê*.
+
+Todo envio de filial ainda não conferido aparece no topo do **app de campo**, em qualquer página,
+para quem não é só de filial: registro, filial, motorista, placa e quem lançou, **sem quantidade**
+(rota `aCaminho` → `L.enviosACaminho`). Quem confere toca em *Conferir* e a Entrada abre com o
+registro na busca. Atualiza ao trocar de página e a cada 60s. Não há notificação com o app fechado.

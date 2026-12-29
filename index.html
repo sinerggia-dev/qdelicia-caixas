@@ -424,6 +424,9 @@
 
     <div class="corpo-pagina">
 
+  <!-- Envio de filial esperando a Matriz: aparece em qualquer página, sem quantidades. -->
+  <div id="avisoCaminho"></div>
+
   <!-- ---------- SAÍDA ---------- -->
   <section id="pgSaida" class="pagina ativa">
     <div class="card">
@@ -950,6 +953,7 @@
     }
     Q.carregarDados().then(function(d){ DADOS = d; montarFormularios(); nomearEntrada(Q.sessao()); }).catch(function(e){ Q.toast(e.message,'erro'); });
     carregarPainel();
+    carregarACaminho();
     renovarSessao();
   }
 
@@ -1046,7 +1050,52 @@
     Q.sair();
   });
 
+  var CAMINHO_ABERTO = null, CAMINHO_VISTO = '';
+  function carregarACaminho(){
+    var el = document.getElementById('avisoCaminho');
+    if (!el || !Q.sessao()) return;
+    Q.get(Q.lendo({ acao:'aCaminho' })).then(function(r){
+      if (!r.ok) return;
+      var lista = r.cargas || [];
+      /* Só redesenha quando muda, senão o toque de quem está lendo se perde. */
+      var chave = lista.map(function(c){ return c.registro + (c.naFila ? '' : '!'); }).join(',');
+      if (chave === CAMINHO_VISTO && el.innerHTML) return;
+      CAMINHO_VISTO = chave;
+      if (!lista.length) { el.innerHTML = ''; return; }
+      var aba = document.querySelector('#abas button[data-pagina="pgEntrada"]');
+      var confere = !!aba && aba.style.display !== 'none';
+      /* Nasce fechado: aberto, cobria a tela de Saída e parecia pedir uma escolha. */
+      var aberto = CAMINHO_ABERTO === true;
+      el.innerHTML = '<details class="aviso-box atencao"'+(aberto ? ' open' : '')+'><summary><b>'+
+        (lista.length === 1 ? '1 envio de filial' : lista.length+' envios de filial')+
+        ' a caminho da Matriz</b></summary>'+
+        lista.map(function(c){
+          return '<div style="margin-top:8px"><b>'+Q.esc(c.registro)+'</b> · '+Q.esc(c.origem)+
+            (c.motorista ? ' · '+Q.esc(c.motorista) : '')+(c.veiculo ? ' · '+Q.esc(c.veiculo) : '')+
+            '<br><small>lançado por '+Q.esc(c.enviadoPor || '—')+' em '+Q.dataHoraBR(c.lancadoEm)+'</small>'+
+            (!confere ? '' : c.naFila
+              ? '<br><button class="btn sec" type="button" data-caminho="'+Q.esc(c.registro)+'" style="margin-top:4px">Conferir</button>'
+              : '<br><small>Não está na sua Entrada: peça ao administrador para conferir o seu cadastro (<b>De quem você vê</b>).</small>')+
+            '</div>';
+        }).join('')+'</details>';
+      el.querySelector('summary').onclick = function(){ CAMINHO_ABERTO = !this.parentNode.open; };
+    }).catch(function(){ /* sem rede não há aviso; a Entrada continua mostrando a fila */ });
+  }
+  /* Conferir pelo registro: abre a Entrada já com a busca preenchida. */
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-caminho]');
+    if (!b) return;
+    /* Período ou origem esquecidos num filtro esconderiam a carga procurada. */
+    limparFiltrosDaEntrada();
+    var busca = document.getElementById('enBusca');
+    if (busca) busca.value = b.getAttribute('data-caminho');
+    var aba = document.querySelector('#abas button[data-pagina="pgEntrada"]');
+    if (aba) aba.click();
+  });
+  setInterval(function(){ if (!document.hidden) carregarACaminho(); }, 60000);
+
   window.aoAbrirAba = function(pagina){
+    carregarACaminho();
     if (pagina === 'pgSaldo') carregarLanc();
     if (pagina === 'pgDevolucao') mostrarSaldoDoOrigem('dv');
     /* A FILA DA DOCA E' LIDA DO SERVIDOR a cada vez que a tela abre: ela muda sozinha
